@@ -190,6 +190,28 @@ export async function selectDesignSystem(
   });
 }
 
+export async function selectProjectDesignSystem(
+  options: PromptOptions<string> = {}
+): Promise<StepResult<string>> {
+  return promptWithBack<string>({
+    type: "list",
+    name: "designSystem",
+    message: "¿Qué sistema de diseño querés usar?",
+    theme: withEscHint(selectionTheme, options.canGoBack),
+    default: options.defaultValue,
+    choices: [
+      {
+        ...describeChoice("Ninguno", "sin sistema de diseño"),
+        value: "none",
+      },
+      ...getDesignSystemTemplates().map((t) => ({
+        ...describeChoice(t.name, t.description),
+        value: t.folder.toLowerCase(),
+      })),
+    ],
+  });
+}
+
 export async function selectDashboardApp(
   template: Template,
   options: PromptOptions<string> = {}

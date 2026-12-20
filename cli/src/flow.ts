@@ -25,6 +25,7 @@ export type FlowStepId =
   | "scope"
   | "backend-template"
   | "frontend-template"
+  | "design-system"
   | "dashboard-app"
   | "project-name"
   | "package-manager"
@@ -43,6 +44,7 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
   "scope",
   "backend-template",
   "frontend-template",
+  "design-system",
   "dashboard-app",
   "project-name",
   "package-manager",
@@ -91,6 +93,8 @@ export interface FlowFlags {
   frontendTemplate?: string;
   /** `-o, --org` (Flutter). */
   org?: string;
+  /** `--design-system <sistema|none>`. */
+  designSystem?: string;
   app?: string;
 }
 
@@ -145,6 +149,14 @@ export function planSteps(input: PlanInput): FlowStepId[] {
 
   const dashboard =
     !isFullStack && template !== undefined && isDashboardTemplate(template);
+
+  if (
+    (isFullStack || scope === "frontend") &&
+    !dashboard &&
+    flags.designSystem === undefined
+  ) {
+    steps.push("design-system");
+  }
 
   if (dashboard && flags.app === undefined) steps.push("dashboard-app");
 
@@ -202,6 +214,7 @@ export interface FlowAnswers {
   template?: Template;
   backendTemplate?: Template;
   frontendTemplate?: Template;
+  designSystem?: string;
   dashboardApp?: string;
   projectName?: string;
   packageManager?: PackageManager;
@@ -269,6 +282,7 @@ export function applyAnswer(
       delete next.backendTemplate;
       delete next.frontendTemplate;
       delete next.dashboardApp;
+      delete next.designSystem;
       delete next.layerLayout;
       delete next.org;
       next.scope = scope;
@@ -287,6 +301,9 @@ export function applyAnswer(
       if (answers[key] === selected) break;
       next[key] = selected;
       delete next.dashboardApp;
+      if (step === "frontend-template" || isDashboardTemplate(selected)) {
+        delete next.designSystem;
+      }
       const runtimes = selectionRuntimes(next);
       if (!runtimes.includes("flutter")) delete next.org;
       if (runtimes.length > 0 && !runtimes.some(usesPackageManager)) {
@@ -294,6 +311,9 @@ export function applyAnswer(
       }
       break;
     }
+    case "design-system":
+      next.designSystem = value as string;
+      break;
     case "dashboard-app":
       next.dashboardApp = value as string;
       break;
@@ -335,6 +355,8 @@ export function answerFor(step: FlowStepId, answers: FlowAnswers): unknown {
       return answers.scope === "fullstack"
         ? answers.frontendTemplate
         : answers.template;
+    case "design-system":
+      return answers.designSystem;
     case "dashboard-app":
       return answers.dashboardApp;
     case "project-name":

@@ -49,6 +49,10 @@ fwinit fullstack mi-proyecto
 # Elegir los templates sin preguntas (modo scripting/CI)
 fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
 
+# Sistema de diseño de referencia: copia su galería en design-system/<id>/index.html
+fwinit astro mi-app --design-system md3
+fwinit astro mi-app --design-system none
+
 # Ver templates disponibles (agrupados por capa)
 fwinit list
 
@@ -157,8 +161,9 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
   Abrir studio (skills instaladas y specs en el navegador)
 ```
 
-- **Full stack**: te pregunta primero el backend y después el frontend, y arma el monorepo completo.
-- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
+- **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño, y arma el monorepo completo.
+- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño después de elegir el template. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
+- **Sistema de diseño**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 7 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`). Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
 - **System design**: elegís uno de los 7 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
 - **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
 - **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
@@ -224,7 +229,11 @@ Para scripting o CI, elegí los templates con flags (saltean las preguntas):
 fwinit fullstack mi-proyecto --backend-template fastify --frontend-template react-native --pm pnpm
 # ó con atajos
 fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
+# con sistema de diseño de referencia
+fwinit fullstack mi-proyecto -b fastify -f astro --design-system hig --pm pnpm
 ```
+
+Flags del flujo de creación: `-p, --pm <npm|pnpm|bun>`, `--backend` / `--no-backend`, `-b, --backend-template <tpl>`, `-f, --frontend-template <tpl>`, `--design-system <sistema|none>`, `--app <slug>`, `-o, --org <domain>` y `--git` / `--no-git`.
 
 ### Layout de capa (monorepo liviano)
 

@@ -1,7 +1,7 @@
 /** Design-system templates: registry order, flow plan and `fwinit design` CLI contracts. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getDesignSystemTemplates } from "./templates.js";
@@ -64,6 +64,111 @@ describe("design system flow", () => {
     expect(
       planSteps({ scope: "design", isFullStack: false, flags: {} })
     ).toEqual([]);
+  });
+});
+
+describe("project design system flow", () => {
+  test("--design-system md3 copies its gallery into design-system/md3", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "md3",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+
+    const project = join(cwd, "mi-app");
+    const htmlPath = join(project, "design-system", "md3", "index.html");
+    const jsonPath = join(project, "design-system", "md3", "design.json");
+    expect(existsSync(htmlPath)).toBe(true);
+    expect(existsSync(jsonPath)).toBe(true);
+    expect(readFileSync(htmlPath, "utf-8")).toContain(
+      "Material Design 3 · Galería de componentes"
+    );
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "Sistema de diseño: MD3 → design-system/md3/index.html"
+    );
+  });
+
+  test("--design-system none creates no design-system directory", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "none",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(join(cwd, "mi-app"))).toBe(true);
+    expect(existsSync(join(cwd, "mi-app", "design-system"))).toBe(false);
+  });
+
+  test("--design-system fantasma exits 1 listing none and the seven systems and creates nothing", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "fantasma",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status).toBe(1);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).toContain("fantasma");
+    expect(output).toContain("none");
+    for (const slug of DESIGN_SYSTEMS) {
+      expect(output).toContain(slug);
+    }
+    expect(existsSync(join(cwd, "mi-app"))).toBe(false);
+  });
+
+  test("fullstack with --design-system hig copies the gallery into design-system/hig", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "fullstack",
+        "mi-app",
+        "-b",
+        "fastify",
+        "-f",
+        "astro",
+        "--design-system",
+        "hig",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      existsSync(join(cwd, "mi-app", "design-system", "hig", "index.html"))
+    ).toBe(true);
+    expect(
+      existsSync(join(cwd, "mi-app", "design-system", "hig", "design.json"))
+    ).toBe(false);
   });
 });
 

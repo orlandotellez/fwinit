@@ -10,6 +10,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   FLOW_STEP_ORDER,
+  answerFor,
   applyAnswer,
   planSteps,
   runFlow,
@@ -26,6 +27,7 @@ const FASTIFY = findTemplate("fastify")!;
 const ASPNET = findTemplate("aspnet")!;
 const ASTRO = findTemplate("astro")!;
 const FLUTTER = findTemplate("flutter")!;
+const MD3 = findTemplate("md3")!;
 
 function value<T>(result: T): StepResult<T> {
   return { kind: "value", value: result };
@@ -81,6 +83,12 @@ describe("planSteps", () => {
   test("the canonical order covers every step exactly once", () => {
     expect(new Set(FLOW_STEP_ORDER).size).toBe(FLOW_STEP_ORDER.length);
     expect(FLOW_STEP_ORDER).toContain("global-skills");
+    expect(FLOW_STEP_ORDER.indexOf("design-system")).toBe(
+      FLOW_STEP_ORDER.indexOf("frontend-template") + 1
+    );
+    expect(FLOW_STEP_ORDER.indexOf("design-system")).toBeLessThan(
+      FLOW_STEP_ORDER.indexOf("dashboard-app")
+    );
   });
 
   test("no flags with a backend asks the layer template first", () => {
@@ -120,12 +128,68 @@ describe("planSteps", () => {
         flags: {},
       })
     ).toEqual([
+      "design-system",
       "project-name",
       "package-manager",
       "layer-layout",
       "git",
       "global-skills",
     ]);
+  });
+
+  test("Solo frontend plans design-system right after the frontend template", () => {
+    expect(
+      planSteps({ scope: "frontend", isFullStack: false, flags: {} })
+    ).toEqual([
+      "frontend-template",
+      "design-system",
+      "project-name",
+      "package-manager",
+      "layer-layout",
+      "git",
+      "global-skills",
+    ]);
+  });
+
+  test("design-system is skipped for backend scopes and dashboard templates", () => {
+    expect(
+      planSteps({
+        scope: "backend",
+        isFullStack: false,
+        template: EXPRESS,
+        flags: {},
+      })
+    ).not.toContain("design-system");
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: MD3,
+        flags: {},
+      })
+    ).not.toContain("design-system");
+  });
+
+  test("design-system is skipped when the flag is already set", () => {
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: { designSystem: "md3" },
+      })
+    ).not.toContain("design-system");
+    expect(
+      planSteps({
+        scope: "fullstack",
+        isFullStack: true,
+        flags: {
+          backendTemplate: "fastify",
+          frontendTemplate: "astro",
+          designSystem: "none",
+        },
+      })
+    ).not.toContain("design-system");
   });
 
   test("the main menu is the first step while the scope is unknown", () => {
@@ -145,6 +209,7 @@ describe("planSteps", () => {
     expect(planSteps({ scope: "fullstack", isFullStack: true, flags: {} })).toEqual([
       "backend-template",
       "frontend-template",
+      "design-system",
       "project-name",
       "package-manager",
       "git",
@@ -161,6 +226,7 @@ describe("planSteps", () => {
       })
     ).toEqual([
       "frontend-template",
+      "design-system",
       "project-name",
       "package-manager",
       "git",
@@ -176,6 +242,7 @@ describe("planSteps", () => {
         flags: { backendTemplate: "fastify", frontendTemplate: "astro" },
       })
     ).toEqual([
+      "design-system",
       "project-name",
       "package-manager",
       "git",
@@ -191,7 +258,7 @@ describe("planSteps", () => {
         template: ASTRO,
         flags: { pm: "bun", git: true },
       })
-    ).toEqual(["project-name", "layer-layout"]);
+    ).toEqual(["design-system", "project-name", "layer-layout"]);
   });
 
   test("Flutter asks the org and no package manager", () => {
@@ -203,6 +270,7 @@ describe("planSteps", () => {
         flags: {},
       })
     ).toEqual([
+      "design-system",
       "project-name",
       "layer-layout",
       "flutter-org",
@@ -219,7 +287,13 @@ describe("planSteps", () => {
         template: FLUTTER,
         flags: { org: "ar.miempresa" },
       })
-    ).toEqual(["project-name", "layer-layout", "git", "global-skills"]);
+    ).toEqual([
+      "design-system",
+      "project-name",
+      "layer-layout",
+      "git",
+      "global-skills",
+    ]);
   });
 
   test("a flag-driven complete run leaves an empty plan", () => {
@@ -235,6 +309,7 @@ describe("planSteps", () => {
           backendTemplate: "fastify",
           frontendTemplate: "astro",
           org: "ar.miempresa",
+          designSystem: "none",
         },
       })
     ).toEqual([]);
@@ -299,17 +374,20 @@ describe("runFlow", () => {
   test("going back past the template drops the Flutter org", async () => {
     const { ask, asked } = scripted([
       value(FLUTTER),
+      value("none"),
       value("demo"),
       value(true),
       value("ar.miempresa"),
       value(true),
-      // back five times: global skills → git → org → layout → name → template
+      // back six times: global skills → git → org → layout → name → design-system → template
+      back,
       back,
       back,
       back,
       back,
       back,
       value(ASTRO),
+      value("none"),
       value("bun"),
       value(true),
       value(true),
@@ -354,6 +432,7 @@ describe("runFlow", () => {
       value("fullstack"),
       value(FASTIFY),
       value(ASTRO),
+      value("none"),
     ]);
 
     const outcome = await runFlow({
@@ -374,6 +453,7 @@ describe("runFlow", () => {
       "scope",
       "backend-template",
       "frontend-template",
+      "design-system",
     ]);
     expect(outcome.answers.scope).toBe("fullstack");
     expect(outcome.answers.template).toBeUndefined();
@@ -391,6 +471,7 @@ describe("runFlow", () => {
         backendTemplate: "fastify",
         frontendTemplate: "astro",
         org: "ar.miempresa",
+        designSystem: "none",
       }, "demo"),
       ask: async () => {
         asked += 1;
@@ -432,5 +513,32 @@ describe("runFlow", () => {
     expect(answers.projectName).toBe("api");
     expect(answers.template).toBe(EXPRESS);
     expect(answers.org).toBeUndefined();
+  });
+
+  test("stores designSystem and clears it on scope or frontend template changes", () => {
+    const chosen = applyAnswer(
+      { scope: "frontend", template: ASTRO },
+      "design-system",
+      "md3"
+    );
+    expect(chosen.designSystem).toBe("md3");
+    expect(answerFor("design-system", chosen)).toBe("md3");
+    expect(applyAnswer(chosen, "scope", "backend").designSystem).toBeUndefined();
+
+    const changed = applyAnswer(chosen, "frontend-template", FLUTTER);
+    expect(changed.designSystem).toBeUndefined();
+
+    const dashboard = applyAnswer(chosen, "frontend-template", MD3);
+    expect(dashboard.designSystem).toBeUndefined();
+
+    const fullStack = applyAnswer(
+      { scope: "fullstack", frontendTemplate: ASTRO },
+      "design-system",
+      "hig"
+    );
+    expect(fullStack.designSystem).toBe("hig");
+    expect(
+      applyAnswer(fullStack, "frontend-template", FLUTTER).designSystem
+    ).toBeUndefined();
   });
 });

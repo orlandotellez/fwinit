@@ -4,7 +4,7 @@ import { Command } from "commander";
 import ora from "ora";
 import chalk from "chalk";
 import { readFileSync } from "node:fs";
-import { mkdir, cp, readFile } from "fs/promises";
+import { mkdir, cp, readFile, readdir } from "fs/promises";
 import { join, basename } from "path";
 import {
   TEMPLATES,
@@ -36,6 +36,7 @@ import {
   selectScope,
   selectTemplateFromLayer,
   selectDesignSystem,
+  selectProjectDesignSystem,
   selectDashboardApp,
   askProjectName,
   selectPackageManager,
@@ -87,6 +88,10 @@ import {
 const program = new Command();
 
 const PACKAGE_MANAGERS = ["npm", "pnpm", "bun"] as const;
+const DESIGN_SYSTEM_VALUES = [
+  "none",
+  ...getDesignSystemTemplates().map((t) => t.folder.toLowerCase()),
+] as const;
 
 // --no-color tiene que ganarle a la detección automática de chalk antes de que
 // se imprima cualquier cosa: el nivel 0 apaga también los prompts y los
@@ -358,6 +363,61 @@ async function readTemplatePostInit(
   }
 }
 
+async function copyDesignSystemGallery(
+  repoRoot: string,
+  systemId: string,
+  projectPath: string
+): Promise<void> {
+  const sourceDir = join(
+    repoRoot,
+    "material-web",
+    "design",
+    `${systemId}-gallery`
+  );
+  let entries: string[];
+  try {
+    entries = (await readdir(sourceDir, { withFileTypes: true }))
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+  } catch {
+    throw new Error(
+      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery`
+    );
+  }
+
+  let htmlFile: string | undefined;
+  const hasDesignJson = entries.includes("design.json");
+  if (hasDesignJson) {
+    try {
+      const parsed = JSON.parse(
+        await readFile(join(sourceDir, "design.json"), "utf-8")
+      ) as { artboards?: Array<{ file?: unknown }> };
+      const candidate = parsed.artboards?.[0]?.file;
+      if (typeof candidate === "string" && entries.includes(candidate)) {
+        htmlFile = candidate;
+      }
+    } catch {}
+  }
+  if (htmlFile === undefined) {
+    const galleryFiles = entries
+      .filter((name) => /^01-galeria-.*\.html$/.test(name))
+      .sort();
+    if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
+  }
+  if (htmlFile === undefined) {
+    throw new Error(
+      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery`
+    );
+  }
+
+  const targetDir = join(projectPath, "design-system", systemId);
+  await mkdir(targetDir, { recursive: true });
+  await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
+  if (hasDesignJson) {
+    await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
+  }
+}
+
 // Modo fullstack: un solo fetch del repo, dos templates copiados como
 // backend/ y frontend/, y archivos raíz (.gitignore + README). La DB
 // viene incluida en el template backend (Prisma o EF).
@@ -366,7 +426,8 @@ async function createFullStackProject(
   backendTpl: Template,
   frontendTpl: Template,
   pm: PackageManager,
-  org: string | undefined
+  org: string | undefined,
+  designSystem: string | undefined
 ): Promise<void> {
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
   const projectName = basename(projectPath);
@@ -389,6 +450,9 @@ async function createFullStackProject(
     org,
   });
   await installAgentSkills(repoRoot, projectPath);
+  if (designSystem !== undefined) {
+    await copyDesignSystemGallery(repoRoot, designSystem, projectPath);
+  }
 
   // Template nativo de bun + npm/pnpm → portar a runtime node
   if (backendTpl.runtime === "bun" && pm !== "bun") {
@@ -441,6 +505,7 @@ interface Creation {
   backendTpl?: Template;
   frontendTpl?: Template;
   dashboardApp?: string;
+  designSystem?: string;
   projectName: string;
   pm?: PackageManager;
   org?: string;
@@ -482,7 +547,8 @@ async function createFromSelection(sel: Creation): Promise<void> {
       sel.backendTpl!,
       sel.frontendTpl!,
       sel.pm ?? "npm",
-      sel.org
+      sel.org,
+      sel.designSystem
     );
     spinner.succeed("Template descargado");
   } else {
@@ -509,6 +575,9 @@ async function createFromSelection(sel: Creation): Promise<void> {
       ? await readTemplatePostInit(templatePath)
       : await readTemplatePostInit(codePath);
     await installAgentSkills(repoRoot, projectPath);
+    if (sel.designSystem !== undefined) {
+      await copyDesignSystemGallery(repoRoot, sel.designSystem, projectPath);
+    }
 
     // Con layout de capa, .opencode/, .pi/, .agents/ y specs/ viven fuera de
     // la carpeta del template → .gitignore raíz que solo ignora el estado
@@ -543,6 +612,16 @@ async function createFromSelection(sel: Creation): Promise<void> {
         )
       );
     }
+  }
+
+  if (sel.designSystem !== undefined) {
+    const label =
+      findTemplate(sel.designSystem)?.name ?? sel.designSystem.toUpperCase();
+    console.log(
+      chalk.dim(
+        `  Sistema de diseño: ${label} → design-system/${sel.designSystem}/index.html`
+      )
+    );
   }
 
   // Inicializar el repositorio git en la raíz del proyecto
@@ -960,6 +1039,10 @@ program
   .option("-b, --backend-template <tpl>", "Backend a usar en fullstack (saltea la pregunta)")
   .option("-f, --frontend-template <tpl>", "Frontend a usar en fullstack (saltea la pregunta)")
   .option("--app <slug>", "App del dashboard a instalar (con dos argumentos posicionales)")
+  .option(
+    "--design-system <sistema>",
+    "Sistema de diseño de referencia: md3, hig, skillset, skeleton, pastel, console, fluent o none (saltea la pregunta)"
+  )
   .option("--git", "Inicializar un repositorio git (saltea la pregunta)")
   .option("--no-git", "No inicializar git (saltea la pregunta)")
   .action(
@@ -1008,6 +1091,7 @@ program
           frontendTemplate,
           app: appFlag,
           git,
+          designSystem: designSystemArg,
         } = program.opts<{
           pm?: string;
           org?: string;
@@ -1016,6 +1100,7 @@ program
           frontendTemplate?: string;
           app?: string;
           git?: boolean;
+          designSystem?: string;
         }>();
 
         // Validar el flag --pm si se proporcionó
@@ -1026,6 +1111,20 @@ program
             )
           );
           process.exit(1);
+        }
+
+        let designSystemFlag: string | undefined;
+        if (designSystemArg !== undefined) {
+          const normalized = designSystemArg.trim().toLowerCase();
+          if (!DESIGN_SYSTEM_VALUES.includes(normalized as never)) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Sistema de diseño "${designSystemArg}" inválido. Usá: ${DESIGN_SYSTEM_VALUES.join(", ")}\n`
+              )
+            );
+            process.exit(1);
+          }
+          designSystemFlag = normalized;
         }
 
         // ---- Flujo interactivo (S9) ----
@@ -1154,10 +1253,14 @@ program
           pm: pmArg as PackageManager | undefined,
           git:
             dashboardNonInteractive && git === undefined ? false : git,
-          layerLayout: backend,
+          layerLayout:
+            !hasInteractiveTTY() && backend === undefined ? true : backend,
           backendTemplate,
           frontendTemplate,
           org: orgArg,
+          designSystem:
+            designSystemFlag ??
+            (!hasInteractiveTTY() ? "none" : undefined),
           app: dashboardAppArg,
         };
 
@@ -1251,6 +1354,14 @@ program
             !fullStack &&
             template !== undefined &&
             isDashboardTemplate(template);
+          const designSystemChoice =
+            answers.designSystem ?? cliFlags.designSystem;
+          const designSystem =
+            (fullStack || (scope === "frontend" && !dashboard)) &&
+            designSystemChoice !== undefined &&
+            designSystemChoice !== "none"
+              ? designSystemChoice
+              : undefined;
 
           return {
             fullStack,
@@ -1260,6 +1371,7 @@ program
             dashboardApp: dashboard
               ? answers.dashboardApp ?? dashboardAppArg
               : undefined,
+            designSystem,
             // El paso del nombre garantiza un valor (o vino como argumento).
             projectName: answers.projectName ?? effectiveProjectName ?? "",
             pm: answers.packageManager ?? (pmArg as PackageManager | undefined),
@@ -1306,6 +1418,12 @@ program
             case "frontend-template":
               return selectTemplateFromLayer("frontend", {
                 defaultValue: previous as Template | undefined,
+                canGoBack: context.canGoBack,
+              });
+            case "design-system":
+              return selectProjectDesignSystem({
+                defaultValue:
+                  typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
               });
             case "dashboard-app": {
