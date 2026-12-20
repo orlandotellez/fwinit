@@ -26,6 +26,7 @@ export type FlowStepId =
   | "backend-template"
   | "frontend-template"
   | "design-system"
+  | "design-dashboard"
   | "dashboard-app"
   | "project-name"
   | "package-manager"
@@ -45,6 +46,7 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
   "backend-template",
   "frontend-template",
   "design-system",
+  "design-dashboard",
   "dashboard-app",
   "project-name",
   "package-manager",
@@ -95,6 +97,7 @@ export interface FlowFlags {
   org?: string;
   /** `--design-system <sistema|none>`. */
   designSystem?: string;
+  designDashboard?: string;
   app?: string;
 }
 
@@ -158,6 +161,20 @@ export function planSteps(input: PlanInput): FlowStepId[] {
     steps.push("design-system");
   }
 
+  const frontendDashboard = isFullStack
+    ? frontendTpl !== undefined && isDashboardTemplate(frontendTpl)
+    : dashboard;
+
+  if (
+    (isFullStack || scope === "frontend") &&
+    !frontendDashboard &&
+    flags.designSystem !== undefined &&
+    flags.designSystem !== "none" &&
+    flags.designDashboard === undefined
+  ) {
+    steps.push("design-dashboard");
+  }
+
   if (dashboard && flags.app === undefined) steps.push("dashboard-app");
 
   if (projectName === undefined) steps.push("project-name");
@@ -215,6 +232,7 @@ export interface FlowAnswers {
   backendTemplate?: Template;
   frontendTemplate?: Template;
   designSystem?: string;
+  designDashboard?: string;
   dashboardApp?: string;
   projectName?: string;
   packageManager?: PackageManager;
@@ -283,6 +301,7 @@ export function applyAnswer(
       delete next.frontendTemplate;
       delete next.dashboardApp;
       delete next.designSystem;
+      delete next.designDashboard;
       delete next.layerLayout;
       delete next.org;
       next.scope = scope;
@@ -303,6 +322,7 @@ export function applyAnswer(
       delete next.dashboardApp;
       if (step === "frontend-template" || isDashboardTemplate(selected)) {
         delete next.designSystem;
+        delete next.designDashboard;
       }
       const runtimes = selectionRuntimes(next);
       if (!runtimes.includes("flutter")) delete next.org;
@@ -311,8 +331,15 @@ export function applyAnswer(
       }
       break;
     }
-    case "design-system":
-      next.designSystem = value as string;
+    case "design-system": {
+      const selected = value as string;
+      if (answers.designSystem === selected) break;
+      next.designSystem = selected;
+      delete next.designDashboard;
+      break;
+    }
+    case "design-dashboard":
+      next.designDashboard = value as string;
       break;
     case "dashboard-app":
       next.dashboardApp = value as string;
@@ -357,6 +384,8 @@ export function answerFor(step: FlowStepId, answers: FlowAnswers): unknown {
         : answers.template;
     case "design-system":
       return answers.designSystem;
+    case "design-dashboard":
+      return answers.designDashboard;
     case "dashboard-app":
       return answers.dashboardApp;
     case "project-name":

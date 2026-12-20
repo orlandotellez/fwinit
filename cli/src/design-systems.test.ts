@@ -1,7 +1,15 @@
 /** Design-system templates: registry order, flow plan and `fwinit design` CLI contracts. */
 import { afterEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { getDesignSystemTemplates } from "./templates.js";
@@ -96,6 +104,135 @@ describe("project design system flow", () => {
     expect(`${result.stdout}${result.stderr}`).toContain(
       "Sistema de diseño: MD3 → design-system/md3/index.html"
     );
+    expect(existsSync(join(project, "design-system", "md3", "dashboard"))).toBe(
+      false
+    );
+  });
+
+  test("--dashboard pos copies the POS example dashboard inside design-system/md3/dashboard/pos", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "md3",
+        "--dashboard",
+        "pos",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+
+    const project = join(cwd, "mi-app");
+    const dashboardDir = join(
+      project,
+      "design-system",
+      "md3",
+      "dashboard",
+      "pos"
+    );
+    expect(existsSync(join(dashboardDir, "index.html"))).toBe(true);
+    expect(readFileSync(join(dashboardDir, "index.html"), "utf-8")).toContain(
+      "Punto de venta"
+    );
+    expect(existsSync(join(dashboardDir, "ventas.html"))).toBe(true);
+    expect(existsSync(join(dashboardDir, "assets", "pos.js"))).toBe(true);
+    expect(existsSync(join(dashboardDir, "assets", "styles.css"))).toBe(true);
+    expect(existsSync(join(dashboardDir, "template.json"))).toBe(false);
+    expect(
+      existsSync(join(project, "design-system", "md3", "index.html"))
+    ).toBe(true);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "Dashboard de ejemplo: Punto de venta → design-system/md3/dashboard/pos/"
+    );
+  });
+
+  test("--dashboard none creates no dashboard folder", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "md3",
+        "--dashboard",
+        "none",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+
+    const project = join(cwd, "mi-app");
+    expect(
+      existsSync(join(project, "design-system", "md3", "index.html"))
+    ).toBe(true);
+    expect(existsSync(join(project, "design-system", "md3", "dashboard"))).toBe(
+      false
+    );
+  });
+
+  test("--dashboard fantasma exits 1 listing none and the eight apps and creates nothing", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "md3",
+        "--dashboard",
+        "fantasma",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status).toBe(1);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).toContain("fantasma");
+    expect(output).toContain("none");
+    for (const app of DESIGN_APPS) {
+      expect(output).toContain(app);
+    }
+    expect(existsSync(join(cwd, "mi-app"))).toBe(false);
+  });
+
+  test("--dashboard pos without a real design system exits 1 listing the seven systems", () => {
+    for (const extra of [["--design-system", "none"], []]) {
+      const cwd = tempWorkspace();
+      const result = runCli(
+        [
+          "astro",
+          "mi-app",
+          "--dashboard",
+          "pos",
+          ...extra,
+          "--pm",
+          "pnpm",
+          "--no-git",
+          "--no-color",
+        ],
+        cwd
+      );
+      expect(result.status).toBe(1);
+      const output = `${result.stdout}${result.stderr}`;
+      expect(output).toContain("sistema de diseño");
+      expect(output).toContain("--design-system");
+      for (const slug of DESIGN_SYSTEMS) {
+        expect(output).toContain(slug);
+      }
+      expect(existsSync(join(cwd, "mi-app"))).toBe(false);
+    }
   });
 
   test("--design-system none creates no design-system directory", () => {
@@ -169,6 +306,41 @@ describe("project design system flow", () => {
     expect(
       existsSync(join(cwd, "mi-app", "design-system", "hig", "design.json"))
     ).toBe(false);
+  });
+
+  test("fullstack with --design-system hig --dashboard crm copies the CRM example dashboard", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "fullstack",
+        "mi-app",
+        "-b",
+        "fastify",
+        "-f",
+        "astro",
+        "--design-system",
+        "hig",
+        "--dashboard",
+        "crm",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      existsSync(
+        join(cwd, "mi-app", "design-system", "hig", "dashboard", "crm", "index.html")
+      )
+    ).toBe(true);
+    expect(
+      existsSync(join(cwd, "mi-app", "design-system", "hig", "index.html"))
+    ).toBe(true);
+    expect(`${result.stdout}${result.stderr}`).toContain(
+      "Dashboard de ejemplo: CRM → design-system/hig/dashboard/crm/"
+    );
   });
 });
 
@@ -257,5 +429,56 @@ describe("fwinit design", () => {
     expect(existsSync(join(project, "assets", "app.js"))).toBe(true);
     expect(existsSync(join(project, "inventario"))).toBe(false);
     expect(existsSync(join(project, "template.json"))).toBe(false);
+  });
+});
+
+describe("design system gallery fallback", () => {
+  test("copies the landing public gallery when material-web is absent from the repo zip", () => {
+    const repoRoot = join(import.meta.dir, "..", "..");
+    const fakeRepo = tempWorkspace();
+    symlinkSync(join(repoRoot, "templates"), join(fakeRepo, "templates"));
+    symlinkSync(join(repoRoot, "skills"), join(fakeRepo, "skills"));
+    mkdirSync(join(fakeRepo, "landing-page", "public", "sistemas"), {
+      recursive: true,
+    });
+    symlinkSync(
+      join(repoRoot, "landing-page", "public", "sistemas", "md3"),
+      join(fakeRepo, "landing-page", "public", "sistemas", "md3")
+    );
+    mkdirSync(join(fakeRepo, "cli"), { recursive: true });
+    cpSync(join(repoRoot, "cli", "src"), join(fakeRepo, "cli", "src"), {
+      recursive: true,
+    });
+    cpSync(join(repoRoot, "cli", "package.json"), join(fakeRepo, "cli", "package.json"));
+    symlinkSync(join(repoRoot, "cli", "node_modules"), join(fakeRepo, "cli", "node_modules"));
+
+    const cwd = tempWorkspace();
+    const result = spawnSync(
+      process.execPath,
+      [
+        join(fakeRepo, "cli", "src", "index.ts"),
+        "astro",
+        "mi-app",
+        "--design-system",
+        "md3",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      {
+        cwd,
+        encoding: "utf-8",
+        stdio: ["ignore", "pipe", "pipe"],
+        env: { ...process.env, NO_COLOR: "1" },
+      }
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const gallery = join(cwd, "mi-app", "design-system", "md3", "index.html");
+    expect(existsSync(gallery)).toBe(true);
+    expect(readFileSync(gallery, "utf-8")).toContain(
+      "Material Design 3 · Galería de componentes"
+    );
+    expect(existsSync(join(cwd, "mi-app", "design-system", "md3", "design.json"))).toBe(false);
   });
 });

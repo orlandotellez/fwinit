@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, cp, readFile, readdir } from "fs/promises";
 import { join, basename } from "path";
 import {
+  DASHBOARD_APPS,
   TEMPLATES,
   findDashboardApp,
   findTemplate,
@@ -37,6 +38,7 @@ import {
   selectTemplateFromLayer,
   selectDesignSystem,
   selectProjectDesignSystem,
+  selectDesignDashboard,
   selectDashboardApp,
   askProjectName,
   selectPackageManager,
@@ -91,6 +93,10 @@ const PACKAGE_MANAGERS = ["npm", "pnpm", "bun"] as const;
 const DESIGN_SYSTEM_VALUES = [
   "none",
   ...getDesignSystemTemplates().map((t) => t.folder.toLowerCase()),
+] as const;
+const DASHBOARD_VALUES = [
+  "none",
+  ...DASHBOARD_APPS.map((app) => app.slug),
 ] as const;
 
 // --no-color tiene que ganarle a la detección automática de chalk antes de que
@@ -363,6 +369,45 @@ async function readTemplatePostInit(
   }
 }
 
+async function copyDesignSystemDashboard(
+  repoRoot: string,
+  systemId: string,
+  appSlug: string,
+  projectPath: string
+): Promise<void> {
+  const system = findTemplate(systemId);
+  if (system === undefined || !isDashboardTemplate(system)) {
+    throw new Error(
+      `Sistema de diseño "${systemId}" inválido para copiar un dashboard de ejemplo`
+    );
+  }
+  const app = findDashboardApp(system, appSlug);
+  if (app === undefined) {
+    const validApps = (system.apps ?? [])
+      .map((entry) => entry.slug)
+      .join(", ");
+    throw new Error(
+      `App "${appSlug}" inválida para el sistema de diseño "${systemId}". Apps válidas: ${validApps}`
+    );
+  }
+  const sourceDir = join(repoRoot, "templates", system.folder, app.slug);
+  try {
+    await readdir(sourceDir);
+  } catch {
+    throw new Error(
+      `No se encontró el dashboard de ejemplo "${app.slug}" en templates/${system.folder}/${app.slug}`
+    );
+  }
+  const targetParent = join(
+    projectPath,
+    "design-system",
+    systemId,
+    "dashboard"
+  );
+  await mkdir(targetParent, { recursive: true });
+  await copyTemplate(sourceDir, join(targetParent, app.slug));
+}
+
 async function copyDesignSystemGallery(
   repoRoot: string,
   systemId: string,
@@ -374,48 +419,60 @@ async function copyDesignSystemGallery(
     "design",
     `${systemId}-gallery`
   );
-  let entries: string[];
+  let entries: string[] = [];
+  let hasDesignJson = false;
+  let htmlFile: string | undefined;
   try {
     entries = (await readdir(sourceDir, { withFileTypes: true }))
       .filter((entry) => entry.isFile())
       .map((entry) => entry.name);
-  } catch {
-    throw new Error(
-      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery`
-    );
-  }
-
-  let htmlFile: string | undefined;
-  const hasDesignJson = entries.includes("design.json");
-  if (hasDesignJson) {
-    try {
-      const parsed = JSON.parse(
-        await readFile(join(sourceDir, "design.json"), "utf-8")
-      ) as { artboards?: Array<{ file?: unknown }> };
-      const candidate = parsed.artboards?.[0]?.file;
-      if (typeof candidate === "string" && entries.includes(candidate)) {
-        htmlFile = candidate;
-      }
-    } catch {}
-  }
-  if (htmlFile === undefined) {
-    const galleryFiles = entries
-      .filter((name) => /^01-galeria-.*\.html$/.test(name))
-      .sort();
-    if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
-  }
-  if (htmlFile === undefined) {
-    throw new Error(
-      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery`
-    );
-  }
+    hasDesignJson = entries.includes("design.json");
+    if (hasDesignJson) {
+      try {
+        const parsed = JSON.parse(
+          await readFile(join(sourceDir, "design.json"), "utf-8")
+        ) as { artboards?: Array<{ file?: unknown }> };
+        const candidate = parsed.artboards?.[0]?.file;
+        if (typeof candidate === "string" && entries.includes(candidate)) {
+          htmlFile = candidate;
+        }
+      } catch {}
+    }
+    if (htmlFile === undefined) {
+      const galleryFiles = entries
+        .filter((name) => /^01-galeria-.*\.html$/.test(name))
+        .sort();
+      if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
+    }
+  } catch {}
 
   const targetDir = join(projectPath, "design-system", systemId);
-  await mkdir(targetDir, { recursive: true });
-  await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
-  if (hasDesignJson) {
-    await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
+  if (htmlFile !== undefined) {
+    await mkdir(targetDir, { recursive: true });
+    await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
+    if (hasDesignJson) {
+      await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
+    }
+    return;
   }
+
+  const publicGallery = join(
+    repoRoot,
+    "landing-page",
+    "public",
+    "sistemas",
+    systemId,
+    "index.html"
+  );
+  try {
+    await readFile(publicGallery);
+  } catch {
+    throw new Error(
+      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
+    );
+  }
+  await mkdir(targetDir, { recursive: true });
+  await cp(publicGallery, join(targetDir, "index.html"));
 }
 
 // Modo fullstack: un solo fetch del repo, dos templates copiados como
@@ -427,7 +484,8 @@ async function createFullStackProject(
   frontendTpl: Template,
   pm: PackageManager,
   org: string | undefined,
-  designSystem: string | undefined
+  designSystem: string | undefined,
+  designDashboard: string | undefined
 ): Promise<void> {
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
   const projectName = basename(projectPath);
@@ -452,6 +510,14 @@ async function createFullStackProject(
   await installAgentSkills(repoRoot, projectPath);
   if (designSystem !== undefined) {
     await copyDesignSystemGallery(repoRoot, designSystem, projectPath);
+    if (designDashboard !== undefined) {
+      await copyDesignSystemDashboard(
+        repoRoot,
+        designSystem,
+        designDashboard,
+        projectPath
+      );
+    }
   }
 
   // Template nativo de bun + npm/pnpm → portar a runtime node
@@ -506,6 +572,7 @@ interface Creation {
   frontendTpl?: Template;
   dashboardApp?: string;
   designSystem?: string;
+  designDashboard?: string;
   projectName: string;
   pm?: PackageManager;
   org?: string;
@@ -548,7 +615,8 @@ async function createFromSelection(sel: Creation): Promise<void> {
       sel.frontendTpl!,
       sel.pm ?? "npm",
       sel.org,
-      sel.designSystem
+      sel.designSystem,
+      sel.designDashboard
     );
     spinner.succeed("Template descargado");
   } else {
@@ -577,6 +645,14 @@ async function createFromSelection(sel: Creation): Promise<void> {
     await installAgentSkills(repoRoot, projectPath);
     if (sel.designSystem !== undefined) {
       await copyDesignSystemGallery(repoRoot, sel.designSystem, projectPath);
+      if (sel.designDashboard !== undefined) {
+        await copyDesignSystemDashboard(
+          repoRoot,
+          sel.designSystem,
+          sel.designDashboard,
+          projectPath
+        );
+      }
     }
 
     // Con layout de capa, .opencode/, .pi/, .agents/ y specs/ viven fuera de
@@ -615,13 +691,26 @@ async function createFromSelection(sel: Creation): Promise<void> {
   }
 
   if (sel.designSystem !== undefined) {
+    const designSystemTemplate = findTemplate(sel.designSystem);
     const label =
-      findTemplate(sel.designSystem)?.name ?? sel.designSystem.toUpperCase();
+      designSystemTemplate?.name ?? sel.designSystem.toUpperCase();
     console.log(
       chalk.dim(
         `  Sistema de diseño: ${label} → design-system/${sel.designSystem}/index.html`
       )
     );
+    if (sel.designDashboard !== undefined) {
+      const appLabel =
+        designSystemTemplate !== undefined
+          ? findDashboardApp(designSystemTemplate, sel.designDashboard)?.label ??
+            sel.designDashboard
+          : sel.designDashboard;
+      console.log(
+        chalk.dim(
+          `  Dashboard de ejemplo: ${appLabel} → design-system/${sel.designSystem}/dashboard/${sel.designDashboard}/`
+        )
+      );
+    }
   }
 
   // Inicializar el repositorio git en la raíz del proyecto
@@ -1043,6 +1132,10 @@ program
     "--design-system <sistema>",
     "Sistema de diseño de referencia: md3, hig, skillset, skeleton, pastel, console, fluent o none (saltea la pregunta)"
   )
+  .option(
+    "--dashboard <app|none>",
+    "Dashboard de ejemplo a copiar dentro de design-system/<id>/dashboard/<app>/; none lo omite"
+  )
   .option("--git", "Inicializar un repositorio git (saltea la pregunta)")
   .option("--no-git", "No inicializar git (saltea la pregunta)")
   .action(
@@ -1092,6 +1185,7 @@ program
           app: appFlag,
           git,
           designSystem: designSystemArg,
+          dashboard: dashboardArg,
         } = program.opts<{
           pm?: string;
           org?: string;
@@ -1101,6 +1195,7 @@ program
           app?: string;
           git?: boolean;
           designSystem?: string;
+          dashboard?: string;
         }>();
 
         // Validar el flag --pm si se proporcionó
@@ -1125,6 +1220,36 @@ program
             process.exit(1);
           }
           designSystemFlag = normalized;
+        }
+
+        let designDashboardFlag: string | undefined;
+        if (dashboardArg !== undefined) {
+          const normalized = dashboardArg.trim().toLowerCase();
+          if (!DASHBOARD_VALUES.includes(normalized as never)) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Dashboard "${dashboardArg}" inválido. Usá: ${DASHBOARD_VALUES.join(", ")}\n`
+              )
+            );
+            process.exit(1);
+          }
+          designDashboardFlag = normalized;
+        }
+
+        if (
+          designDashboardFlag !== undefined &&
+          designDashboardFlag !== "none" &&
+          (designSystemFlag === undefined || designSystemFlag === "none")
+        ) {
+          const systems = getDesignSystemTemplates()
+            .map((t) => t.folder.toLowerCase())
+            .join(", ");
+          console.error(
+            chalk.red(
+              `\n\u2716 Un dashboard de ejemplo necesita un sistema de diseño. Usá: --design-system <id> (${systems})\n`
+            )
+          );
+          process.exit(1);
         }
 
         // ---- Flujo interactivo (S9) ----
@@ -1261,6 +1386,9 @@ program
           designSystem:
             designSystemFlag ??
             (!hasInteractiveTTY() ? "none" : undefined),
+          designDashboard:
+            designDashboardFlag ??
+            (!hasInteractiveTTY() ? "none" : undefined),
           app: dashboardAppArg,
         };
 
@@ -1278,6 +1406,10 @@ program
                 cliFlags.backendTemplate ?? answers.backendTemplate?.name,
               frontendTemplate:
                 cliFlags.frontendTemplate ?? answers.frontendTemplate?.name,
+              designSystem:
+                cliFlags.designSystem ?? answers.designSystem,
+              designDashboard:
+                cliFlags.designDashboard ?? answers.designDashboard,
               app: cliFlags.app ?? answers.dashboardApp,
             },
           });
@@ -1362,6 +1494,14 @@ program
             designSystemChoice !== "none"
               ? designSystemChoice
               : undefined;
+          const designDashboardChoice =
+            answers.designDashboard ?? cliFlags.designDashboard;
+          const designDashboard =
+            designSystem !== undefined &&
+            designDashboardChoice !== undefined &&
+            designDashboardChoice !== "none"
+              ? designDashboardChoice
+              : undefined;
 
           return {
             fullStack,
@@ -1372,6 +1512,7 @@ program
               ? answers.dashboardApp ?? dashboardAppArg
               : undefined,
             designSystem,
+            designDashboard,
             // El paso del nombre garantiza un valor (o vino como argumento).
             projectName: answers.projectName ?? effectiveProjectName ?? "",
             pm: answers.packageManager ?? (pmArg as PackageManager | undefined),
@@ -1426,6 +1567,29 @@ program
                   typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
               });
+            case "design-dashboard": {
+              const designSystemChoice =
+                context.answers.designSystem ??
+                designSystemFlag ??
+                cliFlags.designSystem;
+              const designTemplate =
+                designSystemChoice !== undefined
+                  ? findTemplate(designSystemChoice)
+                  : undefined;
+              if (
+                designTemplate === undefined ||
+                !isDashboardTemplate(designTemplate)
+              ) {
+                throw new Error(
+                  "No hay un sistema de diseño seleccionado para el dashboard de ejemplo"
+                );
+              }
+              return selectDesignDashboard(designTemplate, {
+                defaultValue:
+                  typeof previous === "string" ? previous : undefined,
+                canGoBack: context.canGoBack,
+              });
+            }
             case "dashboard-app": {
               const dashboardTemplate =
                 context.answers.template ?? forcedTemplate;

@@ -216,6 +216,29 @@ export async function selectProjectDesignSystem(
   });
 }
 
+export async function selectDesignDashboard(
+  template: Template,
+  options: PromptOptions<string> = {}
+): Promise<StepResult<string>> {
+  return promptWithBack<string>({
+    type: "list",
+    name: "dashboard",
+    message: `¿Querés descargar un dashboard de ejemplo de ${template.name}?`,
+    theme: withEscHint(selectionTheme, options.canGoBack),
+    default: options.defaultValue,
+    choices: [
+      {
+        ...describeChoice("Ninguno", "sin dashboard de ejemplo"),
+        value: "none",
+      },
+      ...(template.apps ?? []).map((app) => ({
+        ...describeChoice(app.label, app.slug),
+        value: app.slug,
+      })),
+    ],
+  });
+}
+
 export async function selectDashboardApp(
   template: Template,
   options: PromptOptions<string> = {}

@@ -52,6 +52,8 @@ function planFrom(flags: FlowFlags, projectName?: string) {
         backendTemplate: flags.backendTemplate ?? answers.backendTemplate?.name,
         frontendTemplate:
           flags.frontendTemplate ?? answers.frontendTemplate?.name,
+        designSystem: flags.designSystem ?? answers.designSystem,
+        designDashboard: flags.designDashboard ?? answers.designDashboard,
       },
     });
 }
@@ -86,7 +88,10 @@ describe("planSteps", () => {
     expect(FLOW_STEP_ORDER.indexOf("design-system")).toBe(
       FLOW_STEP_ORDER.indexOf("frontend-template") + 1
     );
-    expect(FLOW_STEP_ORDER.indexOf("design-system")).toBeLessThan(
+    expect(FLOW_STEP_ORDER.indexOf("design-dashboard")).toBe(
+      FLOW_STEP_ORDER.indexOf("design-system") + 1
+    );
+    expect(FLOW_STEP_ORDER.indexOf("design-dashboard")).toBeLessThan(
       FLOW_STEP_ORDER.indexOf("dashboard-app")
     );
   });
@@ -190,6 +195,76 @@ describe("planSteps", () => {
         },
       })
     ).not.toContain("design-system");
+  });
+
+  test("design-dashboard is planned with a resolved real design system", () => {
+    const frontend = planSteps({
+      scope: "frontend",
+      isFullStack: false,
+      template: ASTRO,
+      flags: { designSystem: "md3" },
+    });
+    expect(frontend).toContain("design-dashboard");
+    expect(frontend.indexOf("design-dashboard")).toBeLessThan(
+      frontend.indexOf("project-name")
+    );
+
+    const fullstack = planSteps({
+      scope: "fullstack",
+      isFullStack: true,
+      flags: {
+        backendTemplate: "fastify",
+        frontendTemplate: "astro",
+        designSystem: "hig",
+      },
+    });
+    expect(fullstack).toContain("design-dashboard");
+  });
+
+  test("design-dashboard is skipped without a real design system, on dashboards and on backend", () => {
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: { designSystem: "none" },
+      })
+    ).not.toContain("design-dashboard");
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: {},
+      })
+    ).not.toContain("design-dashboard");
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: MD3,
+        flags: { designSystem: "md3" },
+      })
+    ).not.toContain("design-dashboard");
+    expect(
+      planSteps({
+        scope: "backend",
+        isFullStack: false,
+        template: EXPRESS,
+        flags: { designSystem: "md3" },
+      })
+    ).not.toContain("design-dashboard");
+  });
+
+  test("design-dashboard is skipped when the flag is already set", () => {
+    expect(
+      planSteps({
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: { designSystem: "md3", designDashboard: "pos" },
+      })
+    ).not.toContain("design-dashboard");
   });
 
   test("the main menu is the first step while the scope is unknown", () => {
@@ -503,6 +578,62 @@ describe("runFlow", () => {
     ).toBe("↑↓ navigate • ⏎ select • esc para cancelar");
   });
 
+  test("design-system answer replans design-dashboard and stores the app", async () => {
+    const { ask, asked } = scripted([
+      value(ASTRO),
+      value("md3"),
+      value("pos"),
+      value("demo"),
+      value("bun"),
+      value(true),
+      value(true),
+      value(false),
+    ]);
+
+    const outcome = await runFlow({
+      plan: planFrom({}),
+      ask,
+      answers: { scope: "frontend" },
+    });
+
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "frontend-template",
+      "design-system",
+      "design-dashboard",
+      "project-name",
+      "package-manager",
+      "layer-layout",
+      "git",
+      "global-skills",
+    ]);
+    expect(outcome.answers.designSystem).toBe("md3");
+    expect(outcome.answers.designDashboard).toBe("pos");
+  });
+
+  test("design-system none skips design-dashboard", async () => {
+    const { ask, asked } = scripted([
+      value(ASTRO),
+      value("none"),
+      value("demo"),
+      value("bun"),
+      value(true),
+      value(true),
+      value(false),
+    ]);
+
+    const outcome = await runFlow({
+      plan: planFrom({}),
+      ask,
+      answers: { scope: "frontend" },
+    });
+
+    expect(outcome.kind).toBe("completed");
+    expect(asked.map((entry) => entry.step)).not.toContain("design-dashboard");
+  });
+
   test("going back keeps the answers that do not depend on the change", async () => {
     const answers = applyAnswer(
       { scope: "backend", template: ASPNET, projectName: "api", org: "ar.x" },
@@ -540,5 +671,29 @@ describe("runFlow", () => {
     expect(
       applyAnswer(fullStack, "frontend-template", FLUTTER).designSystem
     ).toBeUndefined();
+  });
+
+  test("stores designDashboard and clears it on scope or design-system changes", () => {
+    const chosen = applyAnswer(
+      { scope: "frontend", template: ASTRO, designSystem: "md3" },
+      "design-dashboard",
+      "pos"
+    );
+    expect(chosen.designDashboard).toBe("pos");
+    expect(answerFor("design-dashboard", chosen)).toBe("pos");
+
+    expect(
+      applyAnswer(chosen, "design-system", "md3").designDashboard
+    ).toBe("pos");
+
+    const changedSystem = applyAnswer(chosen, "design-system", "hig");
+    expect(changedSystem.designSystem).toBe("hig");
+    expect(changedSystem.designDashboard).toBeUndefined();
+
+    const changedScope = applyAnswer(chosen, "scope", "fullstack");
+    expect(changedScope.designDashboard).toBeUndefined();
+
+    const changedTemplate = applyAnswer(chosen, "frontend-template", FLUTTER);
+    expect(changedTemplate.designDashboard).toBeUndefined();
   });
 });

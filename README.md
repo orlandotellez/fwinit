@@ -164,6 +164,7 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 - **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño, y arma el monorepo completo.
 - **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño después de elegir el template. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
 - **Sistema de diseño**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 7 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`). Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
+- **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`). Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
 - **System design**: elegís uno de los 7 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
 - **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
 - **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
@@ -233,7 +234,7 @@ fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
 fwinit fullstack mi-proyecto -b fastify -f astro --design-system hig --pm pnpm
 ```
 
-Flags del flujo de creación: `-p, --pm <npm|pnpm|bun>`, `--backend` / `--no-backend`, `-b, --backend-template <tpl>`, `-f, --frontend-template <tpl>`, `--design-system <sistema|none>`, `--app <slug>`, `-o, --org <domain>` y `--git` / `--no-git`.
+Flags del flujo de creación: `-p, --pm <npm|pnpm|bun>`, `--backend` / `--no-backend`, `-b, --backend-template <tpl>`, `-f, --frontend-template <tpl>`, `--design-system <sistema|none>`, `--dashboard <app|none>`, `--app <slug>`, `-o, --org <domain>` y `--git` / `--no-git`.
 
 ### Layout de capa (monorepo liviano)
 
