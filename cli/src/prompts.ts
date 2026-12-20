@@ -53,14 +53,6 @@ export interface PromptOptions<T> {
   canGoBack?: boolean;
 }
 
-/** Pista dim para input y confirm, que no tienen línea de ayuda inferior. */
-function withInlineHint(message: string, canGoBack: boolean | undefined): string {
-  const hint = chalk.dim(
-    canGoBack === true ? "Esc para volver" : "Esc para cancelar"
-  );
-  return `${message} ${hint}`;
-}
-
 /** inquirer 12 rechaza un prompt abortado con este error (se mira el nombre). */
 function isAbortPromptError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortPromptError";
@@ -197,10 +189,7 @@ export async function askGitInit(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "initGit",
-    message: withInlineHint(
-      "¿Inicializar un repositorio git?",
-      options.canGoBack
-    ),
+    message: "¿Inicializar un repositorio git?",
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -238,7 +227,7 @@ export async function askProjectName(
   const result = await promptWithBack<string>({
     type: "input",
     name: "name",
-    message: withInlineHint("Nombre del proyecto:", options.canGoBack),
+    message: "Nombre del proyecto:",
     theme: brandTheme,
     default: options.defaultValue,
     validate: (input: string) => {
@@ -264,12 +253,10 @@ export async function askLayerLayout(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "layout",
-    message: withInlineHint(
+    message:
       layer === "backend"
         ? "¿Empaquetar el código del template en una carpeta backend/?"
         : "¿Empaquetar el código del template en una carpeta frontend/?",
-      options.canGoBack
-    ),
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -398,10 +385,8 @@ export async function askFlutterOrg(
   const result = await promptWithBack<string>({
     type: "input",
     name: "org",
-    message: withInlineHint(
+    message:
       "Organización para el bundle id (reverse-domain, ej. com.example):",
-      options.canGoBack
-    ),
     default: options.defaultValue ?? FLUTTER_ORG_DEFAULT,
     validate: checkOrg,
     theme: brandTheme,
@@ -420,10 +405,8 @@ export async function askGlobalSkillsToo(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "global",
-    message: withInlineHint(
+    message:
       "¿Instalar las skills también globalmente (OpenCode/Pi/Gentle Shell/Agent Skills)?",
-      options.canGoBack
-    ),
     default: options.defaultValue ?? false,
     theme: brandTheme,
   });
