@@ -19,8 +19,8 @@
 import { homedir } from "node:os";
 import chalk from "chalk";
 
-/** Landing-page accent. */
-export const MENU_ACCENT = "#8aa2ff";
+/** Landing MD3 rojo (dark-mode logo) for active navigation and accents. */
+export const MENU_ACCENT = "#FFAFA5";
 
 /** Error red: same family as the landing page, never a second palette. */
 export const MENU_ERROR = "#f87171";
@@ -109,6 +109,28 @@ export const selectionTheme: SelectionTheme = {
   style: brandStyle,
   keybindings: ["vim"],
 };
+
+/**
+ * Adds the Esc action to the prompt's bottom key help line (the one that reads
+ * "↑↓ navigate • ⏎ select"), so the question line stays clean.
+ */
+export function withEscHint(
+  theme: SelectionTheme,
+  canGoBack: boolean | undefined
+): SelectionTheme {
+  const label = canGoBack === true ? "para volver" : "para cancelar";
+  return {
+    ...theme,
+    style: {
+      ...theme.style,
+      keysHelpTip: (keys) => {
+        const base = theme.style.keysHelpTip(keys);
+        const esc = `${chalk.bold("esc")} ${chalk.dim(label)}`;
+        return base ? `${base}${chalk.dim(" • ")}${esc}` : esc;
+      },
+    },
+  };
+}
 
 /**
  * A dim hairline row (`─`) with an optional inline label, capped at 48

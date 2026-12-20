@@ -14,8 +14,8 @@ import chalk from "chalk";
 
 export type BannerMode = "block" | "compact" | "plain";
 
-/** Landing-page accent; chalk degrades it to 256/16 colors on its own. */
-export const BANNER_ACCENT = "#8aa2ff";
+/** Landing MD3 rojo (dark-mode logo); chalk degrades it to 256/16 colors on its own. */
+export const BANNER_ACCENT = "#FFAFA5";
 
 const TAGLINE = "scaffolding full stack";
 

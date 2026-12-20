@@ -19,6 +19,7 @@ import {
   describeChoice,
   selectionTheme,
   shortenHomePath,
+  withEscHint,
 } from "./menu.js";
 
 export type ProjectScope =
@@ -52,15 +53,12 @@ export interface PromptOptions<T> {
   canGoBack?: boolean;
 }
 
-/** Pista dim que cierra el mensaje de cada prompt del flujo. */
-export function backHint(canGoBack: boolean | undefined): string {
-  return chalk.dim(
+/** Pista dim para input y confirm, que no tienen línea de ayuda inferior. */
+function withInlineHint(message: string, canGoBack: boolean | undefined): string {
+  const hint = chalk.dim(
     canGoBack === true ? "Esc para volver" : "Esc para cancelar"
   );
-}
-
-function withHint(message: string, canGoBack: boolean | undefined): string {
-  return `${message} ${backHint(canGoBack)}`;
+  return `${message} ${hint}`;
 }
 
 /** inquirer 12 rechaza un prompt abortado con este error (se mira el nombre). */
@@ -112,8 +110,8 @@ export async function selectScope(
   return promptWithBack<ProjectScope>({
     type: "list",
     name: "scope",
-    message: withHint("¿Qué querés crear?", options.canGoBack),
-    theme: selectionTheme,
+    message: "¿Qué querés crear?",
+    theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: [
         {
@@ -161,13 +159,11 @@ export async function selectTemplateFromLayer(
   return promptWithBack<Template>({
     type: "list",
     name: "template",
-    message: withHint(
+    message:
       layer === "backend"
         ? "¿Qué backend querés usar?"
         : "¿Qué frontend querés usar?",
-      options.canGoBack
-    ),
-    theme: selectionTheme,
+    theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: templates.map((t) => ({
       ...describeChoice(t.name, t.description),
@@ -183,11 +179,8 @@ export async function selectDashboardApp(
   return promptWithBack<string>({
     type: "list",
     name: "app",
-    message: withHint(
-      `¿Qué app de ${template.name} querés crear?`,
-      options.canGoBack
-    ),
-    theme: selectionTheme,
+    message: `¿Qué app de ${template.name} querés crear?`,
+    theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: (template.apps ?? []).map((app) => ({
       ...describeChoice(app.label, app.slug),
@@ -204,7 +197,7 @@ export async function askGitInit(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "initGit",
-    message: withHint(
+    message: withInlineHint(
       "¿Inicializar un repositorio git?",
       options.canGoBack
     ),
@@ -219,11 +212,8 @@ export async function selectPackageManager(
   return promptWithBack<PackageManager>({
     type: "list",
     name: "pm",
-    message: withHint(
-      "¿Qué package manager querés usar?",
-      options.canGoBack
-    ),
-    theme: selectionTheme,
+    message: "¿Qué package manager querés usar?",
+    theme: withEscHint(selectionTheme, options.canGoBack),
     choices: [
         {
           ...describeChoice("pnpm", "más rápido, lockfile determinista"),
@@ -248,7 +238,7 @@ export async function askProjectName(
   const result = await promptWithBack<string>({
     type: "input",
     name: "name",
-    message: withHint("Nombre del proyecto:", options.canGoBack),
+    message: withInlineHint("Nombre del proyecto:", options.canGoBack),
     theme: brandTheme,
     default: options.defaultValue,
     validate: (input: string) => {
@@ -274,7 +264,7 @@ export async function askLayerLayout(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "layout",
-    message: withHint(
+    message: withInlineHint(
       layer === "backend"
         ? "¿Empaquetar el código del template en una carpeta backend/?"
         : "¿Empaquetar el código del template en una carpeta frontend/?",
@@ -408,7 +398,7 @@ export async function askFlutterOrg(
   const result = await promptWithBack<string>({
     type: "input",
     name: "org",
-    message: withHint(
+    message: withInlineHint(
       "Organización para el bundle id (reverse-domain, ej. com.example):",
       options.canGoBack
     ),
@@ -430,7 +420,7 @@ export async function askGlobalSkillsToo(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "global",
-    message: withHint(
+    message: withInlineHint(
       "¿Instalar las skills también globalmente (OpenCode/Pi/Gentle Shell/Agent Skills)?",
       options.canGoBack
     ),

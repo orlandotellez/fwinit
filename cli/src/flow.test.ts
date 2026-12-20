@@ -19,7 +19,7 @@ import {
   type StepResult,
 } from "./flow.js";
 import { findTemplate, type Template } from "./templates.js";
-import { backHint } from "./prompts.js";
+import { selectionTheme, withEscHint } from "./menu.js";
 
 const EXPRESS = findTemplate("express")!;
 const FASTIFY = findTemplate("fastify")!;
@@ -403,11 +403,23 @@ describe("runFlow", () => {
     expect(outcome.kind).toBe("completed");
   });
 
-  test("the Esc hint says volver, or cancelar at the first step", () => {
-    const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, "");
+  test("the Esc hint lives in the bottom key help, not in the message", () => {
+    const plain = (text: string | undefined) =>
+      (text ?? "").replace(/\u001b\[[0-9;]*m/g, "");
+    const keys: [string, string][] = [
+      ["↑↓", "navigate"],
+      ["⏎", "select"],
+    ];
 
-    expect(plain(backHint(true))).toBe("Esc para volver");
-    expect(plain(backHint(false))).toBe("Esc para cancelar");
+    expect(plain(selectionTheme.style.keysHelpTip(keys))).toBe(
+      "↑↓ navigate • ⏎ select"
+    );
+    expect(
+      plain(withEscHint(selectionTheme, true).style.keysHelpTip(keys))
+    ).toBe("↑↓ navigate • ⏎ select • esc para volver");
+    expect(
+      plain(withEscHint(selectionTheme, false).style.keysHelpTip(keys))
+    ).toBe("↑↓ navigate • ⏎ select • esc para cancelar");
   });
 
   test("going back keeps the answers that do not depend on the change", async () => {

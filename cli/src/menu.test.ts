@@ -143,9 +143,9 @@ describe("brandTheme", () => {
     expect(brandTheme.icon.cursor).toBeTruthy();
   });
 
-  test("paints the highlight with the landing accent", () => {
+  test("paints the highlight with the landing rojo accent", () => {
     chalk.level = 3;
-    expect(brandTheme.style.highlight("x")).toBe(chalk.hex("#8aa2ff")("x"));
+    expect(brandTheme.style.highlight("x")).toBe(chalk.hex("#FFAFA5")("x"));
     expect(brandTheme.style.answer("x")).toBe(chalk.bold("x"));
     expect(brandTheme.style.description("x")).toBe(chalk.dim("x"));
     expect(brandTheme.style.message("x")).toBe(chalk.bold("x"));
