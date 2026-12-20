@@ -50,15 +50,17 @@ const layerLabel = layerLabels[template.layer];
       <Terminal size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
       <span>{template.command}</span>
     </code>
-    <button
-      type="button"
-      class="btn btn--sm btn--ghost"
-      data-copy
-      aria-label={`Copiar el comando para crear ${template.name}`}
-    >
-      <Copy size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
-      <span data-copy-label>Copiar</span>
-    </button>
+    <div class="tpl__actions">
+      <button
+        type="button"
+        class="btn btn--sm btn--ghost"
+        data-copy
+        aria-label={`Copiar el comando para crear ${template.name}`}
+      >
+        <Copy size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
+        <span data-copy-label>Copiar</span>
+      </button>
+    </div>
   </footer>
 </article>
 
@@ -148,29 +150,37 @@ const layerLabel = layerLabels[template.layer];
 
   .tpl__foot {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-direction: column;
     gap: var(--space-2xs);
     margin-top: auto;
-    padding-top: var(--space-2xs);
+    padding-top: var(--space-sm);
     border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .tpl__cmd {
-    display: inline-flex;
-    align-items: center;
+    display: flex;
+    align-items: flex-start;
     gap: 6px;
     min-width: 0;
-    padding: 0;
-    background: none;
+    padding: 6px 8px;
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-s);
+    background: var(--surface-container-lowest);
     color: var(--on-surface-variant);
     font-size: var(--text-label-medium);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  .tpl__foot :global(.btn) {
-    flex: none;
+  .tpl__cmd :global(svg) {
+    margin-top: 3px;
+    color: var(--on-surface-variant);
+  }
+
+  .tpl__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
   }
 </style>
