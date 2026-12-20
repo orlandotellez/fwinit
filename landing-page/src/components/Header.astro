@@ -169,19 +169,30 @@ const navItems = nav.map((item) => ({
   }
 
   .wordmark {
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    padding-inline-end: 48px;
     color: var(--on-surface);
     text-decoration: none;
     flex: none;
-    --logo-size: 8px;
-    --logo-size-md: 6.6px;
-    --logo-size-sm: 5px;
+    --logo-size: 7px;
+    --logo-size-md: 5.8px;
+    --logo-size-sm: 4.6px;
   }
 
   .wordmark:hover {
     color: var(--on-surface);
+  }
+
+  .wordmark .badge--version {
+    position: absolute;
+    top: 0;
+    right: 0;
+    padding: 1px 5px;
+    font-size: 0.5625rem;
+    line-height: 0.75rem;
+    letter-spacing: 0.02em;
   }
 
   .site-nav {
@@ -375,7 +386,7 @@ const navItems = nav.map((item) => ({
     }
   }
 
-  @media (max-width: 1024px) {
+  @media (max-width: 1200px) {
     .site-nav {
       display: none;
     }
@@ -409,6 +420,10 @@ const navItems = nav.map((item) => ({
   }
 
   @media (max-width: 480px) {
+    .wordmark {
+      padding-inline-end: 0;
+    }
+
     .wordmark .badge {
       display: none;
     }

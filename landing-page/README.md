@@ -58,8 +58,7 @@ src/
 │   ├── DashboardCard.astro # tarjeta de dashboard del catálogo /plantillas
 │   ├── SectionHead.astro # eyebrow + H2 + lede
 │   └── Faq.astro         # accordion exclusivo con aria-expanded
-├── sections/             # hero · strip de stacks · value props (texto + 2 cards)
-│                         # stats (2 tarjetas con número real) · plantillas · comandos
+├── sections/             # hero · strip de stacks · plantillas · comandos ·
 │                         # skills · pasos · flujo · FAQ · CTA final
 ├── data/                 # datos reales: plantillas, dashboards, skills, sitio
 │                         # y versión
