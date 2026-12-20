@@ -167,6 +167,27 @@ export interface SpecsRoots {
   projectRoot: string;
 }
 
+export interface DesignSystemEntry {
+  id: string;
+  name: string;
+  description: string;
+  title: string;
+  brief: string;
+  galleryAvailable: boolean;
+  galleryPath: string | null;
+  command: string;
+}
+
+export interface DesignReport {
+  available: boolean;
+  reason: string | null;
+  repoRoot: string | null;
+  systems: DesignSystemEntry[];
+  generatedAt: string;
+}
+
+export type DesignSystem = DesignSystemEntry;
+
 export interface StudioOpenOptions {
   /** 0 (default) lets the OS pick a free port. */
   port?: number;

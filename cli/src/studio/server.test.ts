@@ -317,6 +317,89 @@ describe("studio server", () => {
     expect(post.headers.get("allow")).toBe("GET, HEAD");
   });
 
+  test("serves the seven design systems report with gallery metadata", async () => {
+    const response = await fetch(`${studio.address.url}/api/design`);
+    const report = (await response.json()) as {
+      available: boolean;
+      repoRoot: string | null;
+      systems: Array<{
+        id: string;
+        name: string;
+        title: string;
+        brief: string;
+        galleryAvailable: boolean;
+        galleryPath: string | null;
+      }>;
+    };
+
+    expect(response.status).toBe(200);
+    expect(report.available).toBe(true);
+    expect(report.repoRoot).not.toBeNull();
+    expect(report.systems.map((system) => system.id)).toEqual([
+      "md3",
+      "hig",
+      "skillset",
+      "skeleton",
+      "pastel",
+      "console",
+      "fluent",
+    ]);
+    for (const system of report.systems) {
+      expect(system.title.length).toBeGreaterThan(0);
+      expect(system.brief.length).toBeGreaterThan(0);
+      expect(system.galleryAvailable).toBe(true);
+      expect(system.galleryPath).toContain(`material-web/design/${system.id}-gallery/`);
+      expect("apps" in system).toBe(false);
+    }
+  });
+
+  test("serves a design gallery as HTML with an iframe-compatible CSP", async () => {
+    const response = await fetch(`${studio.address.url}/api/design/gallery?system=md3`);
+    const html = await response.text();
+    const csp = response.headers.get("content-security-policy") ?? "";
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(html).toContain("Material Design 3");
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("style-src 'unsafe-inline'");
+    expect(csp).toContain("script-src 'unsafe-inline'");
+    expect(csp).toContain("img-src 'self' data:");
+    expect(csp).toContain("font-src 'self' data:");
+    expect(csp).toContain("base-uri 'none'");
+    expect(csp).toContain("form-action 'none'");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(response.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+  });
+
+  test("maps design gallery errors and keeps the gallery read-only", async () => {
+    const base = `${studio.address.url}/api/design/gallery`;
+
+    expect((await fetch(base)).status).toBe(400);
+    expect((await fetch(`${base}?system=`)).status).toBe(400);
+    expect((await fetch(`${base}?system=nope`)).status).toBe(404);
+    expect((await fetch(`${base}?system=..%2Fetc`)).status).toBe(400);
+
+    const unknownAsset = await fetch(`${studio.address.url}/api/design/asset?system=md3&app=barberia`);
+    expect(unknownAsset.status).toBe(404);
+    await unknownAsset.text();
+
+    const post = await fetch(`${base}?system=md3`, { method: "POST" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, HEAD");
+  });
+
+  test("design routes reject writes with 405", async () => {
+    for (const path of ["/api/design", "/api/design/gallery?system=md3"]) {
+      const response = await fetch(`${studio.address.url}${path}`, { method: "POST" });
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET, HEAD");
+    }
+  });
+
   test("answers a project without specs/ without failing", async () => {
     const treeResponse = await fetch(`${emptyStudio.address.url}/api/specs`);
     const tree = (await treeResponse.json()) as SpecsTree;

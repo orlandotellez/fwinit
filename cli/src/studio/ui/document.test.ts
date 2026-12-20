@@ -114,6 +114,20 @@ describe("studio document", () => {
     expect(html).toContain('data-toc-list="skills"');
   });
 
+  test("la tab Design muestra su contador y el panel de galerías", () => {
+    expect(html).toContain('data-view="design"');
+    expect(html).toContain('data-count="design"');
+    expect(html).toContain('data-view-panel="design"');
+    expect(html).toContain("Design");
+    expect(html).toContain("frame-src 'self'");
+    expect(CLIENT_JS).toContain("/api/design");
+    expect(CLIENT_JS).toContain("/api/design/gallery?system=");
+    expect(CLIENT_JS).not.toContain("/api/design/asset");
+    expect(CLIENT_JS).toContain("iframe");
+    expect(CLIENT_JS).toContain("Ver galería");
+    expect(CLIENT_JS).toContain("Abrir en pestaña nueva");
+  });
+
   test("elegir una skill en la lista la abre en el panel derecho de la vista Skills", () => {
     const list = CLIENT_JS.slice(
       CLIENT_JS.indexOf("function renderSkillList("),

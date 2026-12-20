@@ -1,0 +1,98 @@
+/** Design-system report and gallery access for the read-only studio. */
+import { describe, expect, test } from "bun:test";
+import { resolve } from "node:path";
+import { DesignGalleryError, buildDesignReport, readDesignGallery } from "./design.js";
+
+const repoRoot = resolve(import.meta.dir, "../../..");
+const SYSTEMS = ["md3", "hig", "skillset", "skeleton", "pastel", "console", "fluent"];
+const GALLERY_FILES: Record<string, string> = {
+  md3: "01-galeria-material-design-3.html",
+  hig: "01-galeria-hig.html",
+  skillset: "01-galeria-skillset.html",
+  skeleton: "01-galeria-skeleton.html",
+  pastel: "01-galeria-pastel.html",
+  console: "01-galeria-console.html",
+  fluent: "01-galeria-fluent.html",
+};
+
+async function expectGalleryError(
+  root: string,
+  system: string,
+  code: DesignGalleryError["code"]
+): Promise<void> {
+  try {
+    await readDesignGallery(root, system);
+    throw new Error("expected rejection");
+  } catch (error) {
+    expect(error).toBeInstanceOf(DesignGalleryError);
+    expect((error as DesignGalleryError).code).toBe(code);
+  }
+}
+
+describe("studio design systems", () => {
+  test("report lists the seven systems with gallery metadata found in this repo", async () => {
+    const report = await buildDesignReport(repoRoot);
+
+    expect(report.available).toBe(true);
+    expect(report.repoRoot).toBe(repoRoot);
+    expect(report.systems.map((system) => system.id)).toEqual(SYSTEMS);
+
+    for (const system of report.systems) {
+      expect(system.name).toBe(system.id.toUpperCase());
+      expect(system.description.length).toBeGreaterThan(0);
+      expect(system.title.length).toBeGreaterThan(0);
+      expect(system.brief.length).toBeGreaterThan(0);
+      expect(system.command).toBe(`fwinit design ${system.id} mi-proyecto`);
+      expect(system.galleryAvailable).toBe(true);
+      expect(system.galleryPath).toBe(
+        `material-web/design/${system.id}-gallery/${GALLERY_FILES[system.id]}`
+      );
+      expect("apps" in system).toBe(false);
+    }
+
+    const md3 = report.systems[0];
+    expect(md3?.title).toBe("Material Design 3 · Galería de componentes");
+    expect(md3?.brief).toBe(
+      "Página HTML y CSS autocontenida que muestra todos los componentes y tokens de Material Design 3, con tema claro y oscuro."
+    );
+    expect(md3?.description).toBe(
+      "Dashboards estáticos de Material Design 3: 8 apps en HTML, CSS y JS, sin build"
+    );
+    expect(md3?.galleryPath).toBe(
+      "material-web/design/md3-gallery/01-galeria-material-design-3.html"
+    );
+
+    const hig = report.systems[1];
+    expect(hig?.title).toBe("Apple Human Interface Guidelines · Galería de componentes");
+    expect(hig?.brief).toBe(hig?.description);
+    expect(hig?.galleryPath).toBe("material-web/design/hig-gallery/01-galeria-hig.html");
+  });
+
+  test("unavailable report carries the reason and no systems", async () => {
+    const report = await buildDesignReport(null, "sin repositorio");
+
+    expect(report).toEqual({
+      available: false,
+      reason: "sin repositorio",
+      repoRoot: null,
+      systems: [],
+      generatedAt: report.generatedAt,
+    });
+    expect(Number.isNaN(Date.parse(report.generatedAt))).toBe(false);
+  });
+
+  test("readDesignGallery returns the gallery HTML for a registered system", async () => {
+    const html = await readDesignGallery(repoRoot, "md3");
+
+    expect(typeof html).toBe("string");
+    expect(html).toContain("Material Design 3");
+    expect(html).toContain("<!DOCTYPE html>");
+  });
+
+  test("readDesignGallery rejects malformed, unknown and missing galleries with typed errors", async () => {
+    await expectGalleryError(repoRoot, "../md3", "invalid");
+    await expectGalleryError(repoRoot, "md3/../../etc", "invalid");
+    await expectGalleryError(repoRoot, "nope", "missing");
+    await expectGalleryError(resolve(repoRoot, "does-not-exist"), "md3", "missing");
+  });
+});

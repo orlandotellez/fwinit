@@ -3,6 +3,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
+import { createDesignRepo, buildDesignReport, readDesignGallery, DesignGalleryError } from "./design.js";
 import { listSkillFiles, readSkillFile, SkillFileError } from "./skill-files.js";
 import { buildSpecsTree, readSpecAsset, readSpecFile, SpecPathError } from "./specs.js";
 import { discoverSkills } from "./skills.js";
@@ -23,6 +24,8 @@ const READ_ROUTES = new Set([
   "/api/specs",
   "/api/specs/file",
   "/api/specs/asset",
+  "/api/design",
+  "/api/design/gallery",
 ]);
 
 const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "localhost", "[::1]"]);
@@ -64,8 +67,20 @@ const SECURITY_HEADERS: Record<string, string> = {
     "style-src 'unsafe-inline'",
     "script-src 'unsafe-inline'",
     "connect-src 'self'",
+    "frame-src 'self'",
   ].join("; "),
 };
+
+const GALLERY_CSP = [
+  "default-src 'none'",
+  "style-src 'unsafe-inline'",
+  "script-src 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
 
 const SPEC_ERROR_STATUS: Record<string, number> = {
   invalid: 400,
@@ -75,6 +90,11 @@ const SPEC_ERROR_STATUS: Record<string, number> = {
 };
 
 const SKILL_ERROR_STATUS = SPEC_ERROR_STATUS;
+
+const DESIGN_ERROR_STATUS: Record<string, number> = {
+  invalid: 400,
+  missing: 404,
+};
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body);
@@ -97,7 +117,23 @@ function sendHtml(response: ServerResponse, html: string): void {
   response.end(html);
 }
 
-function sendAsset(response: ServerResponse, asset: Awaited<ReturnType<typeof readSpecAsset>>): void {
+function sendGalleryHtml(response: ServerResponse, html: string): void {
+  const payload = Buffer.from(html, "utf8");
+  response.writeHead(200, {
+    ...SECURITY_HEADERS,
+    "Content-Security-Policy": GALLERY_CSP,
+    "X-Frame-Options": "SAMEORIGIN",
+    "Content-Type": "text/html; charset=utf-8",
+    "Content-Length": payload.length,
+    "Cache-Control": "no-store",
+  });
+  response.end(payload);
+}
+
+function sendAsset(
+  response: ServerResponse,
+  asset: { contentType: string; data: Uint8Array }
+): void {
   const payload = Buffer.from(asset.data);
   response.writeHead(200, {
     ...SECURITY_HEADERS,
@@ -124,6 +160,7 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
   const version = options.version ?? "0.0.0";
   const home = options.home;
   let listeningPort = options.port ?? 0;
+  const designRepo = createDesignRepo();
 
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
@@ -289,6 +326,43 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
       return;
     }
 
+    if (pathname === "/api/design") {
+      const resolved = await designRepo.resolve();
+      const report = await buildDesignReport(resolved.repoRoot, resolved.reason ?? undefined);
+      sendJson(response, 200, report);
+      return;
+    }
+
+    if (pathname === "/api/design/gallery") {
+      const system = url.searchParams.get("system");
+      if (!system) {
+        sendJson(response, 400, { error: "Falta el parámetro system." });
+        return;
+      }
+      const resolved = await designRepo.resolve();
+      if (resolved.repoRoot === null) {
+        sendJson(response, 404, {
+          error: resolved.reason ?? "Los sistemas de diseño no están disponibles.",
+          code: "missing",
+        });
+        return;
+      }
+      try {
+        const html = await readDesignGallery(resolved.repoRoot, system);
+        sendGalleryHtml(response, html);
+      } catch (error) {
+        if (error instanceof DesignGalleryError) {
+          sendJson(response, DESIGN_ERROR_STATUS[error.code] ?? 400, {
+            error: error.message,
+            code: error.code,
+          });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
+
     sendText(response, 404, "Not found");
   }
 
@@ -314,12 +388,21 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
   const opened = options.open === false ? false : openBrowser(url);
   void opened;
 
+  let closing: Promise<void> | null = null;
+
   return {
     address: { url, host: HOST, port },
-    close: () =>
-      new Promise<void>((resolveClose) => {
-        server.close(() => resolveClose());
-        server.closeAllConnections?.();
-      }),
+    close: () => {
+      if (!closing) {
+        closing = (async () => {
+          await new Promise<void>((resolveClose) => {
+            server.close(() => resolveClose());
+            server.closeAllConnections?.();
+          });
+          await designRepo.close();
+        })();
+      }
+      return closing;
+    },
   };
 }

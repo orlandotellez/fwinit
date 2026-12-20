@@ -57,6 +57,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
 <meta name="robots" content="noindex, nofollow" />
 <title>fwinit studio</title>
 <meta name="description" content="Visor local de solo lectura de las skills instaladas para opencode, pi y Gentle Shell, y de las specs de este proyecto." />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'" />
 <link rel="icon" href="${FAVICON}" />
 <script>${THEME_BOOTSTRAP}</script>
 <style>${TOKENS_CSS}</style>
@@ -81,6 +82,9 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       </button>
       <button type="button" class="tab" role="tab" data-view="skills" aria-selected="false">
         Skills <span class="tab__count" data-count="skills">—</span>
+      </button>
+      <button type="button" class="tab" role="tab" data-view="design" aria-selected="false">
+        Design <span class="tab__count" data-count="design">—</span>
       </button>
     </nav>
     <div class="topbar__actions">
@@ -143,6 +147,21 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <p class="toc__title">En esta página</p>
       <div class="toc__list" data-toc-list="skills"></div>
     </aside>
+  </section>
+
+  <section class="view view--design" data-view-panel="design" data-active="false" aria-label="Sistemas de diseño">
+    <aside class="rail">
+      <div class="rail__head">
+        <p class="rail__title">Sistemas de diseño</p>
+        <p class="rail__hint" data-design-summary>—</p>
+      </div>
+      <div class="rail__body" data-list="design">
+        <p class="loading">Leyendo los sistemas de diseño…</p>
+      </div>
+    </aside>
+    <section class="pane pane--design" data-detail="design">
+      <p class="loading">Leyendo los sistemas de diseño…</p>
+    </section>
   </section>
 </main>
 

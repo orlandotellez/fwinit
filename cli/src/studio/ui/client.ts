@@ -24,6 +24,9 @@ export const CLIENT_JS = `
     filter: { skills: '', specs: '' },
     skills: null,
     specs: null,
+    design: null,
+    designError: null,
+    designSystem: null,
     doc: null,
     expanded: {},
     drawerOpen: false,
@@ -202,6 +205,18 @@ export const CLIENT_JS = `
     });
   }
 
+  function loadDesign() {
+    if (state.design) return Promise.resolve(state.design);
+    return fetchJson('/api/design').then(function (data) {
+      state.design = data;
+      state.designError = null;
+      return data;
+    }, function (error) {
+      state.designError = error;
+      throw error;
+    });
+  }
+
   function route() {
     var raw = (location.hash || '#/specs').replace(/^#\\/?/, '');
     var parts = raw.split('/').map(function (part) {
@@ -223,6 +238,9 @@ export const CLIENT_JS = `
         state.skillKey = null;
       }
       state.reading = first === 'leer' || parts.length >= 4;
+    } else if (first === 'design') {
+      state.view = 'design';
+      state.designSystem = parts[1] || null;
     } else {
       state.view = 'specs';
       var nextPath = parts.slice(1).join('/') || null;
@@ -268,11 +286,15 @@ export const CLIENT_JS = `
     });
     var skillsCount = q('[data-count="skills"]');
     var specsCount = q('[data-count="specs"]');
+    var designCount = q('[data-count="design"]');
     if (skillsCount && state.skills) {
       skillsCount.textContent = String(state.skills.totals.global + state.skills.totals.project);
     }
     if (specsCount && state.specs) {
       specsCount.textContent = String(state.specs.totals.files);
+    }
+    if (designCount && state.design) {
+      designCount.textContent = state.design.available ? String((state.design.systems || []).length) : '0';
     }
     var counts = q('[data-status-counts]');
     if (counts) {
@@ -1073,6 +1095,232 @@ export const CLIENT_JS = `
     container.scrollTop = 0;
   }
 
+  function designHash(systemId) {
+    return '#/design/' + encodeURIComponent(systemId);
+  }
+
+  function designGalleryUrl(systemId) {
+    return '/api/design/gallery?system=' + encodeURIComponent(systemId);
+  }
+
+  function findDesignSystem(id) {
+    if (!state.design || !id) return null;
+    var systems = state.design.systems || [];
+    for (var i = 0; i < systems.length; i++) {
+      if (systems[i].id === id) return systems[i];
+    }
+    return null;
+  }
+
+  function renderDesignList() {
+    var container = q('[data-list="design"]');
+    if (!container) return;
+    container.textContent = '';
+    var summary = q('[data-design-summary]');
+    if (state.designError) {
+      if (summary) summary.textContent = 'no disponible';
+      container.appendChild(el('p', {
+        class: 'row--empty',
+        text: state.designError.message || 'No se pudieron leer los sistemas de diseño.'
+      }));
+      return;
+    }
+    var report = state.design;
+    if (!report) {
+      container.appendChild(el('p', { class: 'loading', text: 'Leyendo los sistemas de diseño…' }));
+      return;
+    }
+    if (!report.available) {
+      if (summary) summary.textContent = 'no disponible';
+      container.appendChild(el('p', {
+        class: 'row--empty',
+        text: report.reason || 'Los sistemas de diseño no están disponibles.'
+      }));
+      return;
+    }
+    var systems = report.systems || [];
+    if (summary) summary.textContent = systems.length + ' sistemas';
+    if (!systems.length) {
+      container.appendChild(el('p', { class: 'row--empty', text: 'No hay sistemas de diseño' }));
+      return;
+    }
+    container.appendChild(el('button', {
+      type: 'button',
+      class: 'row row--design',
+      'aria-current': state.designSystem ? 'false' : 'true',
+      onclick: function () { navigate('#/design'); }
+    }, [
+      el('span', { class: 'row__name', text: 'Todos' }),
+      el('span', { class: 'row__meta', text: String(systems.length) })
+    ]));
+    systems.forEach(function (system) {
+      container.appendChild(el('button', {
+        type: 'button',
+        class: 'row row--design',
+        'aria-current': state.designSystem === system.id ? 'true' : 'false',
+        title: system.title || system.description || system.name,
+        onclick: function () { navigate(designHash(system.id)); }
+      }, [
+        el('span', { class: 'row__name', text: system.name }),
+        el('span', {
+          class: 'row__meta',
+          text: system.galleryAvailable ? system.id : system.id + ' · sin galería'
+        })
+      ]));
+    });
+  }
+
+  function designCard(system) {
+    var card = el('article', { class: 'design-card' });
+    card.appendChild(el('div', { class: 'design-card__head' }, [
+      el('h2', { class: 'design-card__name', text: system.name }),
+      el('span', { class: 'badge badge--muted', text: system.id })
+    ]));
+    card.appendChild(el('p', { class: 'design-card__title', text: system.title || system.name }));
+    card.appendChild(el('p', { class: 'design-card__desc', text: system.brief || system.description }));
+    card.appendChild(el('div', { class: 'design-card__command' }, [
+      el('code', { class: 'design-command', text: system.command }),
+      copyButton('Copiar comando', system.command)
+    ]));
+    card.appendChild(el('div', { class: 'design-card__actions' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn',
+        text: 'Ver galería',
+        onclick: function () { navigate(designHash(system.id)); }
+      })
+    ]));
+    return card;
+  }
+
+  function renderDesignGallery(container, system) {
+    container.dataset.mode = 'gallery';
+    var url = designGalleryUrl(system.id);
+    var head = el('header', { class: 'design-gallery__head' }, [
+      el('p', {
+        class: 'doc-head__path',
+        text: system.galleryPath || ('material-web/design/' + system.id + '-gallery/')
+      }),
+      el('h1', { class: 'doc-head__title', text: system.title || system.name }),
+      el('p', { class: 'design-gallery__brief', text: system.brief || system.description }),
+      el('div', { class: 'doc-head__stats' }, [
+        el('span', { class: 'badge badge--muted', text: system.id }),
+        el('button', {
+          type: 'button',
+          class: 'btn',
+          text: 'Volver a los sistemas',
+          onclick: function () { navigate('#/design'); }
+        }),
+        copyButton('Copiar comando', system.command),
+        el('a', {
+          class: 'btn btn--primary',
+          href: url,
+          target: '_blank',
+          rel: 'noopener',
+          text: 'Abrir en pestaña nueva'
+        })
+      ])
+    ]);
+    if (!system.galleryAvailable) {
+      container.appendChild(el('div', { class: 'design-gallery' }, [
+        head,
+        emptyState({
+          title: 'La galería no está disponible',
+          text: system.brief || system.description,
+          hint: 'No se encontró el HTML de la galería en material-web/design/' + system.id + '-gallery/.'
+        })
+      ]));
+      return;
+    }
+    var loading = el('p', { class: 'loading design-gallery__loading', text: 'Cargando la galería…' });
+    var viewport = el('div', { class: 'design-gallery__viewport' });
+    var frame = el('iframe', {
+      class: 'design-gallery__frame',
+      src: url,
+      title: 'Galería de ' + (system.title || system.name)
+    });
+    frame.addEventListener('load', function () {
+      loading.hidden = true;
+      frame.dataset.loaded = 'true';
+      try {
+        var galleryDoc = frame.contentDocument;
+        if (galleryDoc && galleryDoc.documentElement) {
+          frame.style.height = Math.max(480, galleryDoc.documentElement.scrollHeight) + 'px';
+        }
+      } catch (error) {
+        frame.style.height = '';
+      }
+    });
+    frame.addEventListener('error', function () {
+      viewport.textContent = '';
+      viewport.appendChild(emptyState({
+        title: 'No se pudo cargar la galería',
+        text: 'El studio no pudo mostrar la galería de ' + system.name + '.',
+        hint: url
+      }));
+    });
+    viewport.appendChild(loading);
+    viewport.appendChild(frame);
+    container.appendChild(el('div', { class: 'design-gallery' }, [head, viewport]));
+  }
+
+  function renderDesignDetail() {
+    var container = q('[data-detail="design"]');
+    if (!container) return;
+    container.textContent = '';
+    delete container.dataset.mode;
+    if (state.designError) {
+      renderError(container, state.designError);
+      return;
+    }
+    var report = state.design;
+    if (!report) {
+      container.appendChild(el('p', { class: 'loading', text: 'Leyendo los sistemas de diseño…' }));
+      return;
+    }
+    if (!report.available) {
+      container.appendChild(emptyState({
+        title: 'Los sistemas de diseño no están disponibles',
+        text: report.reason || 'No se pudo resolver el repositorio de templates.',
+        hint: 'Revisá la conexión o ejecutá el studio desde el repositorio.'
+      }));
+      return;
+    }
+    var systems = report.systems || [];
+    if (!systems.length) {
+      container.appendChild(emptyState({
+        title: 'No hay sistemas de diseño',
+        text: 'El registro de templates del CLI no tiene sistemas de diseño cargados.'
+      }));
+      return;
+    }
+    if (state.designSystem) {
+      var system = findDesignSystem(state.designSystem);
+      if (system) {
+        renderDesignGallery(container, system);
+        container.scrollTop = 0;
+        return;
+      }
+      container.appendChild(emptyState({
+        title: 'No existe el sistema de diseño',
+        text: 'El sistema pedido no está en el registro de templates.',
+        hint: 'fwinit design <sistema> <nombre>'
+      }));
+      return;
+    }
+    container.appendChild(el('header', { class: 'design-head' }, [
+      el('p', { class: 'doc-head__path', text: 'material-web/design/' }),
+      el('h1', { class: 'doc-head__title', text: 'Sistemas de diseño' }),
+      el('div', { class: 'doc-head__stats' }, [
+        el('span', { text: systems.length + ' sistemas · galerías HTML autocontenidas' })
+      ])
+    ]));
+    var grid = el('div', { class: 'design-grid' });
+    systems.forEach(function (entry) { grid.appendChild(designCard(entry)); });
+    container.appendChild(grid);
+    container.scrollTop = 0;
+  }
+
   function loadSpecDoc() {
     if (!state.specPath) {
       state.doc = null;
@@ -1140,6 +1388,11 @@ export const CLIENT_JS = `
       renderSkillDetail();
       return;
     }
+    if (state.view === 'design') {
+      renderDesignList();
+      renderDesignDetail();
+      return;
+    }
     renderSpecTree();
     renderSpecDoc();
   }
@@ -1179,6 +1432,18 @@ export const CLIENT_JS = `
       var detail = q('[data-detail="specs"]');
       if (list) { list.textContent = ''; renderError(list, error); }
       if (detail) { detail.textContent = ''; renderError(detail, error); }
+    });
+  }
+
+  function bootDesign() {
+    loadDesign().then(function () {
+      renderDesignList();
+      renderDesignDetail();
+      syncShell();
+    }, function () {
+      renderDesignList();
+      renderDesignDetail();
+      syncShell();
     });
   }
 
@@ -1259,6 +1524,7 @@ export const CLIENT_JS = `
       if (event.key === 't') { toggleTheme(); return; }
       if (event.key === '1') { navigate('#/specs'); return; }
       if (event.key === '2') { navigate('#/skills'); return; }
+      if (event.key === '3') { navigate('#/design'); return; }
     });
 
     ['specs', 'skills'].forEach(function (view) {
@@ -1282,6 +1548,7 @@ export const CLIENT_JS = `
     route();
     bootSkills();
     bootSpecs();
+    bootDesign();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
