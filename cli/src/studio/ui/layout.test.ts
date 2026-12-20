@@ -68,6 +68,12 @@ describe("studio layout for real specs trees (S6)", () => {
     expect(tree).toContain("text: node.name");
   });
 
+  test("directory folders start collapsed unless expanded or filtering", () => {
+    const src = clientSource("renderTreeNodes");
+    expect(src).toContain("var open = filter ? true : state.expanded[key] === true;");
+    expect(src).not.toContain("depth < 2");
+  });
+
   test("reader tables scroll inside their wrapper and code blocks do not overflow", () => {
     const wrap = cssBlock(".doc .table-wrap");
     expect(wrap).toContain("overflow-x: auto");

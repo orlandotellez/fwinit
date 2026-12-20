@@ -2620,7 +2620,7 @@ export const CLIENT_JS = `
       if (!matchesFilter(node, filter)) return;
       if (node.type === 'dir') {
         var key = node.path;
-        var open = filter ? true : (state.expanded[key] === true || (state.expanded[key] !== false && depth < 2));
+        var open = filter ? true : state.expanded[key] === true;
         container.appendChild(el('button', {
           type: 'button',
           class: 'row row--dir',
