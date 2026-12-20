@@ -174,7 +174,6 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
   <span class="statusbar__item" data-status-root title="">${escapeHtml(options.projectRoot)}</span>
   <span class="statusbar__spacer"></span>
   <span class="statusbar__item" data-status-counts></span>
-  <span class="statusbar__item statusbar__hint"><kbd>/</kbd> filtrar · <kbd>1</kbd><kbd>2</kbd> vista · <kbd>t</kbd> tema</span>
 </footer>
 
 <script type="application/json" id="studio-meta">${meta}</script>
