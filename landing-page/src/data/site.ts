@@ -19,7 +19,7 @@ export const nav = [
   { href: '#comandos', label: 'Comandos' },
   { href: '#skills', label: 'Skills' },
   { href: '#faq', label: 'FAQ' },
-  { href: '/plantillas', label: 'Dashboards' },
+  { href: '/plantillas', label: 'Diseño' },
 ] as const;
 
 export const packageManagers = [

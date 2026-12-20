@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import SectionHead from '../components/SectionHead.astro';
 import DashboardCard from '../components/DashboardCard.astro';
+import DesignSystemCard from '../components/DesignSystemCard.astro';
 import { apps, dashboards, designSystems } from '../data/dashboards';
 
 const total = dashboards.length;
@@ -10,96 +11,150 @@ const appCount = apps.length;
 ---
 
 <Layout
-  title="Plantillas de dashboards — fwinit"
-  description={`${total} dashboards listos para instalar con fwinit: ${systemCount} sistemas de diseño y ${appCount} apps de gestión con captura, descripción y comando.`}
+  title="Diseño — fwinit"
+  description={`Diseño: ${systemCount} sistemas de diseño con demo funcional y ${total} dashboards listos para instalar con fwinit, con captura, descripción y comando por sistema y app.`}
 >
   <section class="catalog" id="plantillas" aria-labelledby="catalog-title">
     <div class="container">
       <SectionHead
-        eyebrow={`${total} dashboards · ${systemCount} sistemas · ${appCount} apps`}
-        title="Elegí un dashboard y arrancá con tu sistema de diseño"
-        lede="Cada plantilla es un dashboard de gestión completo con su propio estilo visual. Filtrá por sistema de diseño o por app, copiá el comando y llevalo a tu proyecto."
+        eyebrow={`Diseño · ${systemCount} sistemas · ${total} dashboards`}
+        title="Diseño"
+        lede="Explorá los sistemas de diseño con su demo funcional o filtrá los dashboards por sistema y app, copiá el comando y llevalo a tu proyecto."
         id="catalog-title"
       />
 
-      <div class="catalog__toolbar">
-        <div class="catalog__filters">
-          <div class="filter-group">
-            <span class="filter-group__label" id="filter-system-label">Sistema de diseño</span>
-            <div class="chip-row" role="group" aria-labelledby="filter-system-label">
-              <button
-                type="button"
-                class="chip"
-                data-dash-filter-system="all"
-                aria-pressed="true"
-              >
-                Todos
-                <span class="chip__count" data-dash-count-system="all">{total}</span>
-              </button>
-              {
-                designSystems.map((system) => (
-                  <button
-                    type="button"
-                    class="chip"
-                    data-dash-filter-system={system.id}
-                    aria-pressed="false"
-                    title={system.tagline}
-                  >
-                    {system.name}
-                    <span class="chip__count" data-dash-count-system={system.id}>
-                      {apps.length}
-                    </span>
-                  </button>
-                ))
-              }
-            </div>
-          </div>
-
-          <div class="filter-group">
-            <span class="filter-group__label" id="filter-app-label">App</span>
-            <div class="chip-row" role="group" aria-labelledby="filter-app-label">
-              <button type="button" class="chip" data-dash-filter-app="all" aria-pressed="true">
-                Todas
-                <span class="chip__count" data-dash-count-app="all">{total}</span>
-              </button>
-              {
-                apps.map((app) => (
-                  <button
-                    type="button"
-                    class="chip"
-                    data-dash-filter-app={app.id}
-                    aria-pressed="false"
-                  >
-                    {app.label}
-                    <span class="chip__count" data-dash-count-app={app.id}>
-                      {designSystems.length}
-                    </span>
-                  </button>
-                ))
-              }
-            </div>
-          </div>
+      <div class="catalog__tabs" data-tabs-group data-catalog-tabs>
+        <div class="tabs" role="tablist" aria-label="Contenido de Diseño">
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            id="catalog-tab-sistemas"
+            aria-controls="catalog-panel-sistemas"
+            aria-selected="true"
+            tabindex="0"
+            data-tab="sistemas"
+          >
+            Sistemas de diseño
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="tab"
+            id="catalog-tab-dashboards"
+            aria-controls="catalog-panel-dashboards"
+            aria-selected="false"
+            tabindex="-1"
+            data-tab="dashboards"
+          >
+            Dashboards
+          </button>
         </div>
 
-        <p
-          class="result-count catalog__status"
-          role="status"
-          aria-live="polite"
-          data-dash-status
+        <div
+          role="tabpanel"
+          id="catalog-panel-sistemas"
+          aria-labelledby="catalog-tab-sistemas"
+          data-tabpanel="sistemas"
         >
-          Mostrando {total} de {total} dashboards
-        </p>
-      </div>
+          <ul role="list" class="grid grid--3 catalog__grid" data-reveal>
+            {
+              designSystems.map((system) => (
+                <li>
+                  <DesignSystemCard system={system} />
+                </li>
+              ))
+            }
+          </ul>
+        </div>
 
-      <ul role="list" class="grid grid--3 catalog__grid" data-dash-grid data-reveal>
-        {
-          dashboards.map((dashboard) => (
-            <li data-dash-item data-dash-system={dashboard.system} data-dash-app={dashboard.app}>
-              <DashboardCard dashboard={dashboard} />
-            </li>
-          ))
-        }
-      </ul>
+        <div
+          role="tabpanel"
+          id="catalog-panel-dashboards"
+          aria-labelledby="catalog-tab-dashboards"
+          data-tabpanel="dashboards"
+          hidden
+        >
+          <div class="catalog__toolbar">
+            <div class="catalog__filters">
+              <div class="filter-group">
+                <span class="filter-group__label" id="filter-system-label">Sistema de diseño</span>
+                <div class="chip-row" role="group" aria-labelledby="filter-system-label">
+                  <button
+                    type="button"
+                    class="chip"
+                    data-dash-filter-system="all"
+                    aria-pressed="true"
+                  >
+                    Todos
+                    <span class="chip__count" data-dash-count-system="all">{total}</span>
+                  </button>
+                  {
+                    designSystems.map((system) => (
+                      <button
+                        type="button"
+                        class="chip"
+                        data-dash-filter-system={system.id}
+                        aria-pressed="false"
+                        title={system.tagline}
+                      >
+                        {system.name}
+                        <span class="chip__count" data-dash-count-system={system.id}>
+                          {apps.length}
+                        </span>
+                      </button>
+                    ))
+                  }
+                </div>
+              </div>
+
+              <div class="filter-group">
+                <span class="filter-group__label" id="filter-app-label">App</span>
+                <div class="chip-row" role="group" aria-labelledby="filter-app-label">
+                  <button type="button" class="chip" data-dash-filter-app="all" aria-pressed="true">
+                    Todas
+                    <span class="chip__count" data-dash-count-app="all">{total}</span>
+                  </button>
+                  {
+                    apps.map((app) => (
+                      <button
+                        type="button"
+                        class="chip"
+                        data-dash-filter-app={app.id}
+                        aria-pressed="false"
+                      >
+                        {app.label}
+                        <span class="chip__count" data-dash-count-app={app.id}>
+                          {designSystems.length}
+                        </span>
+                      </button>
+                    ))
+                  }
+                </div>
+              </div>
+            </div>
+
+            <p
+              class="result-count catalog__status"
+              role="status"
+              aria-live="polite"
+              data-dash-status
+            >
+              Mostrando {total} de {total} dashboards
+            </p>
+          </div>
+
+          <ul role="list" class="grid grid--3 catalog__grid" data-dash-grid data-reveal>
+            {
+              dashboards.map((dashboard) => (
+                <li data-dash-item data-dash-system={dashboard.system} data-dash-app={dashboard.app}>
+                  <DashboardCard dashboard={dashboard} />
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
     </div>
   </section>
 </Layout>
@@ -107,6 +162,16 @@ const appCount = apps.length;
 <style>
   .catalog {
     padding-block: calc(var(--header-height) + var(--space-2xl)) var(--space-3xl);
+  }
+
+  .catalog__tabs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+  }
+
+  .catalog__tabs > .tabs {
+    align-self: flex-start;
   }
 
   .catalog__toolbar {

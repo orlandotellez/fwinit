@@ -1,22 +1,9 @@
 ---
-// Sección de los 7 sistemas de diseño de templates/: preview, tagline, comando fwinit design y link al catálogo.
-import { ArrowRight, Copy, Terminal } from 'lucide-astro';
+// Sección de los 7 sistemas de diseño de templates/: preview, tagline, comando fwinit design y links a demo y catálogo.
+import { ArrowRight } from 'lucide-astro';
 import SectionHead from '../components/SectionHead.astro';
+import DesignSystemCard from '../components/DesignSystemCard.astro';
 import { dashboards, designSystems } from '../data/dashboards';
-
-const previewBySystem = new Map<string, string>();
-for (const dashboard of dashboards) {
-  if (!previewBySystem.has(dashboard.system)) {
-    previewBySystem.set(dashboard.system, dashboard.image);
-  }
-}
-
-const cards = designSystems.map((system) => ({
-  ...system,
-  image: previewBySystem.get(system.id) ?? `/templates/${system.id}/barberia.webp`,
-  command: `fwinit design ${system.id} mi-proyecto`,
-  catalogUrl: `/plantillas?sistema=${system.id}`,
-}));
 ---
 
 <section class="section" id="system-design" aria-labelledby="design-systems-title">
@@ -30,54 +17,9 @@ const cards = designSystems.map((system) => ({
 
     <ul role="list" class="grid grid--3 ds__grid" data-reveal>
       {
-        cards.map((system) => (
+        designSystems.map((system) => (
           <li>
-            <article class="card card--interactive ds-card" data-copy-scope aria-labelledby={`ds-${system.id}`}>
-              <div class="ds-card__media">
-                <img
-                  class="ds-card__image"
-                  src={system.image}
-                  alt={`Captura de un dashboard con el sistema ${system.name}`}
-                  width="1200"
-                  height="750"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </div>
-
-              <div class="ds-card__body">
-                <div class="ds-card__head">
-                  <h3 class="ds-card__title" id={`ds-${system.id}`}>{system.name}</h3>
-                  <span class="badge badge--category mono">{system.id}</span>
-                </div>
-
-                <p class="ds-card__desc">{system.tagline}</p>
-
-                <footer class="ds-card__foot">
-                  <code class="ds-card__cmd" data-code-value={system.command}>
-                    <Terminal size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
-                    <span>{system.command}</span>
-                  </code>
-
-                  <div class="ds-card__actions">
-                    <button
-                      type="button"
-                      class="btn btn--sm btn--ghost"
-                      data-copy
-                      aria-label={`Copiar el comando para instalar el sistema ${system.name}`}
-                    >
-                      <Copy size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
-                      <span data-copy-label>Copiar</span>
-                    </button>
-
-                    <a class="head-row__link ds-card__link" href={system.catalogUrl}>
-                      Ver dashboards
-                      <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
-                    </a>
-                  </div>
-                </footer>
-              </div>
-            </article>
+            <DesignSystemCard system={system} />
           </li>
         ))
       }
@@ -86,7 +28,7 @@ const cards = designSystems.map((system) => ({
     <div class="ds__foot">
       <p class="ds__foot-item">
         <span class="caption">¿Querés una sola app?</span>
-        <a class="head-row__link" href="/plantillas">
+        <a class="head-row__link" href="/plantillas?tab=dashboards">
           Ver los {dashboards.length} dashboards
           <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
         </a>
@@ -107,101 +49,6 @@ const cards = designSystems.map((system) => ({
 
   .ds__grid > li > :global(*) {
     width: 100%;
-  }
-
-  .ds-card {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    height: 100%;
-    padding: 0;
-    overflow: hidden;
-  }
-
-  .ds-card__media {
-    aspect-ratio: 16 / 10;
-    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
-    background: var(--surface-container);
-    overflow: hidden;
-  }
-
-  .ds-card__image {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .ds-card__body {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    gap: var(--space-2xs);
-    min-width: 0;
-    padding: var(--space-md);
-  }
-
-  .ds-card__head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-2xs);
-  }
-
-  .ds-card__title {
-    font-size: var(--text-title-medium);
-    line-height: var(--leading-title-medium);
-    font-weight: 500;
-    letter-spacing: var(--tracking-title-medium);
-  }
-
-  .ds-card__desc {
-    color: var(--on-surface-variant);
-    font-size: var(--text-body-medium);
-    line-height: var(--leading-body-medium);
-    letter-spacing: var(--tracking-body-medium);
-  }
-
-  .ds-card__foot {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2xs);
-    margin-top: auto;
-    padding-top: var(--space-sm);
-    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
-  }
-
-  .ds-card__cmd {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    min-width: 0;
-    padding: 6px 8px;
-    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
-    border-radius: var(--shape-s);
-    background: var(--surface-container-lowest);
-    color: var(--on-surface-variant);
-    font-size: var(--text-label-medium);
-    line-height: 1.5;
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .ds-card__cmd :global(svg) {
-    margin-top: 3px;
-    color: var(--on-surface-variant);
-  }
-
-  .ds-card__actions {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2xs);
-    min-width: 0;
-  }
-
-  .ds-card__link {
-    align-self: flex-start;
-    font-size: var(--text-label-medium);
   }
 
   .ds__foot {

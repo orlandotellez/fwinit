@@ -11,6 +11,7 @@ function init(): void {
   initTheme();
   initMobileNav();
   initTabs();
+  initCatalogTabs();
   initCopy();
   initAccordion();
   initTemplateFilter();
@@ -239,6 +240,42 @@ function initTabs(): void {
     const next = list[(index + step) % list.length];
     next?.focus();
     if (next?.dataset.tab) applyTab(group, next.dataset.tab);
+  });
+}
+
+function initCatalogTabs(): void {
+  const group = document.querySelector<HTMLElement>('[data-catalog-tabs]');
+  if (!group) return;
+
+  const resolveTab = (): string => {
+    const params = new URL(window.location.href).searchParams;
+    const tab = params.get('tab');
+    if (tab === 'sistemas' || tab === 'dashboards') return tab;
+    if (params.get('sistema') || params.get('app')) return 'dashboards';
+    return 'sistemas';
+  };
+
+  applyTabInGroup(group, resolveTab());
+
+  document.addEventListener('click', (event) => {
+    const tab = (event.target as Element | null)?.closest<HTMLElement>('[role="tab"][data-tab]');
+    if (!tab || !group.contains(tab)) return;
+    const id = tab.dataset.tab;
+    if (id !== 'sistemas' && id !== 'dashboards') return;
+
+    const url = new URL(window.location.href);
+    if (id === 'dashboards') {
+      url.searchParams.set('tab', 'dashboards');
+    } else {
+      url.searchParams.delete('tab');
+      url.searchParams.delete('sistema');
+      url.searchParams.delete('app');
+    }
+    window.history.replaceState({}, '', url);
+  });
+
+  window.addEventListener('popstate', () => {
+    applyTabInGroup(group, resolveTab());
   });
 }
 
