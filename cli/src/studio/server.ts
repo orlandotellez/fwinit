@@ -96,15 +96,13 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "no-referrer",
   "Cross-Origin-Opener-Policy": "same-origin",
   // Everything is inline by design: one document, one stylesheet, one script.
-  // Only the font files are remote, and only from Google Fonts.
   "Content-Security-Policy": [
     "default-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
     "img-src data:",
-    "style-src 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src https://fonts.gstatic.com",
+    "style-src 'unsafe-inline'",
     "script-src 'unsafe-inline'",
     "connect-src 'self'",
   ].join("; "),

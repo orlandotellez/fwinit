@@ -333,9 +333,7 @@ reinicio. Si el proyecto todavía no tiene `specs/`, la vista de
 specs lo dice y el resto del studio sigue funcionando; para crearlas, ejecutá la
 skill `create-specs` desde el panel (o usá `/create-specs`).
 
-La interfaz usa los mismos tokens de diseño que la landing page (`--accent`
-#8aa2ff, esquinas rectas, separadores hairline) con tema claro y oscuro
-sincronizados por `localStorage`.
+La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta roja (`--primary` #A62B27 en claro y #FFAFA5 en oscuro), superficies tonales, formas y elevación MD3, logo ASCII de FWINIT, tipografía del sistema sin fuentes remotas y tema claro/oscuro sincronizados por `localStorage`.
 
 ### Modo interactivo
 

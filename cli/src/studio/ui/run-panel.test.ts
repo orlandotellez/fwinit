@@ -103,12 +103,12 @@ describe("panel de ejecución en tres regiones (S18)", () => {
     expect(STUDIO_CSS).toContain("320px");
   });
 
-  test("el panel usa los tokens del sistema, sin colores ni radios nuevos", () => {
-    // Esquinas rectas y separadores hairline: el panel no inventa estilo propio.
+  test("el panel usa los tokens MD3, sin colores literales", () => {
     expect(STUDIO_CSS).toContain(".run-panel {");
     expect(STUDIO_CSS).toContain(".run-block {");
     expect(STUDIO_CSS).toContain("border-bottom: var(--hairline-strong)");
     expect(STUDIO_CSS).not.toContain(".run-panel {\n  border-radius");
+    expect(STUDIO_CSS).not.toMatch(/#[0-9a-f]{3,8}/i);
     expect(STUDIO_CSS).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });

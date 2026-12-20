@@ -101,18 +101,23 @@ describe("studio server", () => {
     expect(studio.address.url).toBe(`http://127.0.0.1:${studio.address.port}`);
   });
 
-  test("serves the document with the landing design tokens and a strict CSP", async () => {
+  test("serves the document with the MD3 rojo tokens and a strict CSP", async () => {
     const response = await fetch(`${studio.address.url}/`);
     const html = await response.text();
+    const csp = response.headers.get("content-security-policy") ?? "";
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(csp).toContain("default-src 'none'");
+    expect(csp).not.toContain("fonts.googleapis.com");
+    expect(csp).not.toContain("fonts.gstatic.com");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
     expect(html).toContain("fwinit");
     expect(html).toContain("v9.9.9");
     expect(html).toContain("Filtrar skills");
-    expect(html).toContain("--accent: #8aa2ff");
+    expect(html).toContain("--primary: #A62B27");
+    expect(html).toContain("--primary: #FFAFA5");
+    expect(html).not.toContain("fonts.googleapis.com");
     expect(html).toContain("fwinit:theme");
     // `~` shortening in the client depends on this being in the inline meta.
     expect(html).toContain(`"home":"${home}"`);

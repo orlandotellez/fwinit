@@ -42,8 +42,17 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const ASCII_LOGO = [
+  '███████╗ ██╗    ██╗ ██╗ ███╗   ██╗ ██╗ ████████╗',
+  '██╔════╝ ██║    ██║ ██║ ████╗  ██║ ██║ ╚══██╔══╝',
+  '█████╗   ██║ █╗ ██║ ██║ ██╔██╗ ██║ ██║    ██║   ',
+  '██╔══╝   ██║███╗██║ ██║ ██║╚██╗██║ ██║    ██║   ',
+  '██║      ╚███╔███╔╝ ██║ ██║ ╚████║ ██║    ██║   ',
+  '╚═╝       ╚══╝╚══╝  ╚═╝ ╚═╝  ╚═══╝ ╚═╝    ╚═╝   '
+].join('\n');
+
 const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2316203a'/%3E%3Crect x='0.5' y='0.5' width='31' height='31' fill='none' stroke='%238aa2ff'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%238aa2ff' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23A62B27'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23FFFFFF' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E";
 
 /** Full HTML document served at `/`. Copy is Spanish: it is the product's language. */
 export function renderStudioHtml(options: StudioDocumentOptions): string {
@@ -65,9 +74,6 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
 <title>fwinit studio</title>
 <meta name="description" content="Vista local de las skills instaladas para opencode, pi y Gentle Shell, y de las specs de este proyecto." />
 <link rel="icon" href="${FAVICON}" />
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,400..700;1,14..32,400..600&family=JetBrains+Mono:wght@400;500;600&display=swap" />
 <script>${THEME_BOOTSTRAP}</script>
 <style>${TOKENS_CSS}</style>
 <style>${STUDIO_CSS}</style>
@@ -77,10 +83,13 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
 <header class="topbar">
   <div class="topbar__inner">
     <a class="brand" href="#/specs" aria-label="fwinit studio, inicio">
-      <span class="brand__glyph" aria-hidden="true">S</span>
-      <span class="brand__name">fwinit</span>
+      <span class="ascii-logo">
+        <span class="visually-hidden">fwinit</span>
+        <pre class="ascii-logo__art" aria-hidden="true">${escapeHtml(ASCII_LOGO)}</pre>
+      </span>
       <span class="brand__div" aria-hidden="true">/</span>
       <span class="brand__page">studio</span>
+      <span class="badge badge--version">v${escapeHtml(options.version)}</span>
     </a>
     <nav class="tabs" aria-label="Secciones">
       <button type="button" class="tab" role="tab" data-view="specs" aria-selected="true">
@@ -91,7 +100,6 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       </button>
     </nav>
     <div class="topbar__actions">
-      <span class="badge badge--version">v${escapeHtml(options.version)}</span>
       <button type="button" class="btn btn--icon theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar al tema claro">
         ${ICON.moon}${ICON.sun}
       </button>

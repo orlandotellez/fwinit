@@ -1,84 +1,115 @@
-/**
- * Design tokens for the studio, copied value-for-value from
- * `landing-page/src/styles/tokens.css`.
- *
- * The studio is the same design system as the public landing page, so it must
- * not drift from it: same surfaces, same measured contrast ratios, same square
- * corners, same single accent. When the landing page tokens change, change them
- * here in the same commit.
- */
+/** Design tokens for the studio: Material Design 3 roles for the rojo palette, shape, elevation, motion and type. */
 export const TOKENS_CSS = `
 :root {
-  color-scheme: dark;
+  color-scheme: light;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Surfaces */
-  --base: #07090f;
-  --surface: #0b0e16;
-  --surface-elevated: #121623;
-  --code-bg: #121623;
+  --primary: #A62B27;
+  --on-primary: #FFFFFF;
+  --primary-container: #FFD8D3;
+  --on-primary-container: #3D0001;
+  --secondary: #765551;
+  --on-secondary: #FFFFFF;
+  --secondary-container: #FFD8D3;
+  --on-secondary-container: #2D1210;
+  --tertiary: #765A00;
+  --on-tertiary: #FFFFFF;
+  --tertiary-container: #FFDF95;
+  --on-tertiary-container: #251A00;
+  --surface: #FFF7F6;
+  --on-surface: #221918;
+  --surface-variant: #F5DCD8;
+  --on-surface-variant: #55413E;
+  --outline: #87716E;
+  --outline-variant: #D9C0BD;
+  --surface-container-lowest: #FFFFFF;
+  --surface-container-low: #FDF0EE;
+  --surface-container: #F8EAE9;
+  --surface-container-high: #F2E5E3;
+  --surface-container-highest: #ECDFDD;
+  --inverse-surface: #372E2C;
+  --inverse-on-surface: #FAEDEC;
+  --inverse-primary: #FFAFA5;
+  --error: #B3261E;
+  --on-error: #FFFFFF;
+  --error-container: #F9DEDC;
+  --on-error-container: #410E0B;
+  --scrim: #000000;
+  --shadow: #000000;
+  --background: var(--surface);
+  --surface-dim: color-mix(in srgb, var(--surface) 92%, var(--on-surface));
+  --surface-bright: color-mix(in srgb, var(--surface) 86%, #ffffff);
 
-  /* Text: AA on all three surfaces */
-  --text: #eef2f8;
-  --text-secondary: #a8b2c4;
-  --text-muted: #77839a;
+  --shape-none: 0px;
+  --shape-xs: 4px;
+  --shape-s: 8px;
+  --shape-m: 12px;
+  --shape-l: 16px;
+  --shape-xl: 28px;
+  --shape-full: 999px;
 
-  /* Electric blue accent scale */
-  --accent: #8aa2ff;
-  --accent-hover: #a6b8ff;
-  --accent-active: #6f8ae6;
-  --accent-soft: #16203a;
-  --accent-soft-hover: #1d2a4d;
-  --accent-border: #3d4a7a;
+  --elev-0: none;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.30), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --elev-2: 0 1px 2px rgb(0 0 0 / 0.30), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --elev-3: 0 1px 3px rgb(0 0 0 / 0.30), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+  --elev-4: 0 2px 3px rgb(0 0 0 / 0.30), 0 6px 10px 4px rgb(0 0 0 / 0.15);
+  --elev-5: 0 4px 4px rgb(0 0 0 / 0.30), 0 8px 12px 6px rgb(0 0 0 / 0.15);
 
-  /* Semantics */
-  --success: #4ade80;
-  --warning: #fbbf24;
-  --error: #f87171;
-  --on-accent: #07090f;
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerated: cubic-bezier(0, 0, 0, 1);
+  --dur-short: 150ms;
+  --dur-medium: 250ms;
+  --dur-long: 450ms;
 
-  /* Borders */
-  --border: #1e2433;
-  --border-strong: #2c3446;
-  --border-input: #5f6b8a;
-
-  /* Structural lines are dashed by design; control borders stay solid */
-  --hairline: 1px dashed var(--border);
-  --hairline-strong: 1px dashed var(--border-strong);
-
-  /* Focus */
-  --focus-ring: var(--accent);
-  --focus-ring-offset: var(--base);
-
-  /* Only two shadows exist */
-  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.28);
-  --shadow-header: 0 1px 0 var(--border);
-
-  /* Scrim */
-  --scrim: rgb(3 6 12 / 0.6);
-
-  /* Typography */
-  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI',
-    Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace,
-    SFMono-Regular, Menlo, Consolas, monospace;
-
-  --text-display: 3.75rem;
-  --text-h1: 2.75rem;
-  --text-h2: 2.125rem;
-  --text-h3: 1.5rem;
-  --text-h4: 1.1875rem;
-  --text-body: 1.0625rem;
-  --text-small: 0.9375rem;
-  --text-caption: 0.8125rem;
+  --text-display-large: 3.5625rem;
+  --leading-display-large: 4rem;
+  --tracking-display-large: -0.015625rem;
+  --text-display-medium: 2.8125rem;
+  --leading-display-medium: 3.25rem;
+  --tracking-display-medium: 0;
+  --text-display-small: 2.25rem;
+  --leading-display-small: 2.75rem;
+  --tracking-display-small: 0;
+  --text-headline-large: 2rem;
+  --leading-headline-large: 2.5rem;
+  --tracking-headline-large: 0;
+  --text-headline-medium: 1.75rem;
+  --leading-headline-medium: 2.25rem;
+  --tracking-headline-medium: 0;
+  --text-headline-small: 1.5rem;
+  --leading-headline-small: 2rem;
+  --tracking-headline-small: 0;
+  --text-title-large: 1.375rem;
+  --leading-title-large: 1.75rem;
+  --tracking-title-large: 0;
+  --text-title-medium: 1rem;
+  --leading-title-medium: 1.5rem;
+  --tracking-title-medium: 0.009375rem;
+  --text-title-small: 0.875rem;
+  --leading-title-small: 1.25rem;
+  --tracking-title-small: 0.00625rem;
+  --text-body-large: 1rem;
+  --leading-body-large: 1.5rem;
+  --tracking-body-large: 0.03125rem;
+  --text-body-medium: 0.875rem;
+  --leading-body-medium: 1.25rem;
+  --tracking-body-medium: 0.015625rem;
+  --text-body-small: 0.75rem;
+  --leading-body-small: 1rem;
+  --tracking-body-small: 0.025rem;
+  --text-label-large: 0.875rem;
+  --leading-label-large: 1.25rem;
+  --tracking-label-large: 0.00625rem;
+  --text-label-medium: 0.75rem;
+  --leading-label-medium: 1rem;
+  --tracking-label-medium: 0.03125rem;
+  --text-label-small: 0.6875rem;
+  --leading-label-small: 1rem;
+  --tracking-label-small: 0.03125rem;
   --text-code: 0.875rem;
 
-  --leading-display: 1.1;
-  --leading-h1: 1.15;
-  --leading-h2: 1.2;
-  --leading-h3: 1.3;
-  --leading-body: 1.6;
-
-  /* Spacing */
   --space-3xs: 0.25rem;
   --space-2xs: 0.5rem;
   --space-xs: 0.75rem;
@@ -90,125 +121,110 @@ export const TOKENS_CSS = `
   --space-3xl: 6rem;
   --space-4xl: 7.5rem;
 
-  /* Radii: square corners everywhere, roles kept for a one-line rollback */
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-pill: 0px;
-
-  /* Layout */
-  --container: 2000px;
+  --container: 1300px;
   --container-pad: 48px;
   --text-column: 800px;
-  --hero-column: 560px;
   --header-height: 72px;
+  --statusbar-height: 40px;
+  --rail-width: 320px;
+  --toc-width: 232px;
 
-  /* Motion */
-  --duration-fast: 150ms;
-  --duration-base: 250ms;
-  --duration-reveal: 400ms;
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --hairline: 1px solid color-mix(in srgb, var(--outline-variant) 80%, transparent);
+  --hairline-strong: 1px solid var(--outline-variant);
 
-  /* Syntax, >= 4.5 on --code-bg in both themes */
-  --syn-comment: #77839a;
-  --syn-keyword: #a78bfa;
-  --syn-string: #86efac;
-  --syn-number: #fbbf24;
-  --syn-function: #7dd3fc;
-  --syn-type: #f0abfc;
-  --syn-variable: #e6edf7;
-  --syn-tag: #f87171;
-  --syn-operator: #9aa5b8;
-  --syn-punctuation: #8b95a8;
+  --focus-ring: var(--primary);
+
+  --syn-comment: var(--on-surface-variant);
+  --syn-keyword: var(--primary);
+  --syn-string: var(--tertiary);
+  --syn-number: var(--secondary);
+  --syn-function: var(--primary);
+  --syn-type: var(--tertiary);
+  --syn-variable: var(--on-surface);
+  --syn-tag: var(--error);
+  --syn-operator: var(--on-surface-variant);
+  --syn-punctuation: var(--on-surface-variant);
 }
 
-/* Light theme: same roles, measured values. Both blocks are the same theme:
-   one answers the system preference when the user has not chosen, the other
-   answers the stored choice. Keep them identical. */
-[data-theme='light'] {
-  color-scheme: light;
-
-  --base: #ffffff;
-  --surface: #f7f8fb;
-  --surface-elevated: #eef1f7;
-  --code-bg: #eef1f7;
-
-  --text: #0d1220;
-  --text-secondary: #454f63;
-  --text-muted: #5c6678;
-
-  --accent: #3d54d4;
-  --accent-hover: #2b3ea8;
-  --accent-active: #24337f;
-  --accent-soft: #eaeeff;
-  --accent-soft-hover: #dde3ff;
-  --accent-border: #b9c2ee;
-
-  --success: #166534;
-  --warning: #78350f;
-  --error: #b91c1c;
-  --on-accent: #ffffff;
-
-  --border: #dfe3ec;
-  --border-strong: #c3cad8;
-  --border-input: #828b9c;
-
-  --shadow-pop: 0 8px 24px rgb(13 18 32 / 0.1);
-  --scrim: rgb(13 18 32 / 0.5);
-
-  --syn-comment: #5c6678;
-  --syn-keyword: #7c3aed;
-  --syn-string: #166534;
-  --syn-number: #92400e;
-  --syn-function: #0e7490;
-  --syn-type: #a21caf;
-  --syn-variable: #0d1220;
-  --syn-tag: #b91c1c;
-  --syn-operator: #5c6678;
-  --syn-punctuation: #5c6678;
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #FFAFA5;
+  --on-primary: #620004;
+  --primary-container: #89020C;
+  --on-primary-container: #FFD8D3;
+  --secondary: #E2BCB7;
+  --on-secondary: #442724;
+  --secondary-container: #5D3D3A;
+  --on-secondary-container: #FFD8D3;
+  --tertiary: #E3C379;
+  --on-tertiary: #3E2E00;
+  --tertiary-container: #5A4300;
+  --on-tertiary-container: #FFDF95;
+  --surface: #191110;
+  --on-surface: #ECDFDD;
+  --surface-variant: #55413E;
+  --on-surface-variant: #D9C0BD;
+  --outline: #A28A87;
+  --outline-variant: #55413E;
+  --surface-container-lowest: #140C0B;
+  --surface-container-low: #221918;
+  --surface-container: #261D1C;
+  --surface-container-high: #312726;
+  --surface-container-highest: #3C3231;
+  --inverse-surface: #ECDFDD;
+  --inverse-on-surface: #372E2C;
+  --inverse-primary: #A62B27;
+  --error: #F2B8B5;
+  --on-error: #601410;
+  --error-container: #8C1D18;
+  --on-error-container: #F9DEDC;
+  --elev-0: none;
+  --elev-1: 0 1px 2px rgb(0 0 0 / 0.45), 0 1px 3px 1px rgb(0 0 0 / 0.25);
+  --elev-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 2px 6px 2px rgb(0 0 0 / 0.25);
+  --elev-3: 0 1px 3px rgb(0 0 0 / 0.45), 0 4px 8px 3px rgb(0 0 0 / 0.25);
+  --elev-4: 0 2px 3px rgb(0 0 0 / 0.45), 0 6px 10px 4px rgb(0 0 0 / 0.25);
+  --elev-5: 0 4px 4px rgb(0 0 0 / 0.45), 0 8px 12px 6px rgb(0 0 0 / 0.25);
 }
 
-@media (prefers-color-scheme: light) {
+@media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    color-scheme: light;
-
-    --base: #ffffff;
-    --surface: #f7f8fb;
-    --surface-elevated: #eef1f7;
-    --code-bg: #eef1f7;
-
-    --text: #0d1220;
-    --text-secondary: #454f63;
-    --text-muted: #5c6678;
-
-    --accent: #3d54d4;
-    --accent-hover: #2b3ea8;
-    --accent-active: #24337f;
-    --accent-soft: #eaeeff;
-    --accent-soft-hover: #dde3ff;
-    --accent-border: #b9c2ee;
-
-    --success: #166534;
-    --warning: #78350f;
-    --error: #b91c1c;
-    --on-accent: #ffffff;
-
-    --border: #dfe3ec;
-    --border-strong: #c3cad8;
-    --border-input: #828b9c;
-
-    --shadow-pop: 0 8px 24px rgb(13 18 32 / 0.1);
-    --scrim: rgb(13 18 32 / 0.5);
-
-    --syn-comment: #5c6678;
-    --syn-keyword: #7c3aed;
-    --syn-string: #166534;
-    --syn-number: #92400e;
-    --syn-function: #0e7490;
-    --syn-type: #a21caf;
-    --syn-variable: #0d1220;
-    --syn-tag: #b91c1c;
-    --syn-operator: #5c6678;
-    --syn-punctuation: #5c6678;
+    color-scheme: dark;
+    --primary: #FFAFA5;
+    --on-primary: #620004;
+    --primary-container: #89020C;
+    --on-primary-container: #FFD8D3;
+    --secondary: #E2BCB7;
+    --on-secondary: #442724;
+    --secondary-container: #5D3D3A;
+    --on-secondary-container: #FFD8D3;
+    --tertiary: #E3C379;
+    --on-tertiary: #3E2E00;
+    --tertiary-container: #5A4300;
+    --on-tertiary-container: #FFDF95;
+    --surface: #191110;
+    --on-surface: #ECDFDD;
+    --surface-variant: #55413E;
+    --on-surface-variant: #D9C0BD;
+    --outline: #A28A87;
+    --outline-variant: #55413E;
+    --surface-container-lowest: #140C0B;
+    --surface-container-low: #221918;
+    --surface-container: #261D1C;
+    --surface-container-high: #312726;
+    --surface-container-highest: #3C3231;
+    --inverse-surface: #ECDFDD;
+    --inverse-on-surface: #372E2C;
+    --inverse-primary: #A62B27;
+    --error: #F2B8B5;
+    --on-error: #601410;
+    --error-container: #8C1D18;
+    --on-error-container: #F9DEDC;
+    --elev-0: none;
+    --elev-1: 0 1px 2px rgb(0 0 0 / 0.45), 0 1px 3px 1px rgb(0 0 0 / 0.25);
+    --elev-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 2px 6px 2px rgb(0 0 0 / 0.25);
+    --elev-3: 0 1px 3px rgb(0 0 0 / 0.45), 0 4px 8px 3px rgb(0 0 0 / 0.25);
+    --elev-4: 0 2px 3px rgb(0 0 0 / 0.45), 0 6px 10px 4px rgb(0 0 0 / 0.25);
+    --elev-5: 0 4px 4px rgb(0 0 0 / 0.45), 0 8px 12px 6px rgb(0 0 0 / 0.25);
   }
 }
 `;

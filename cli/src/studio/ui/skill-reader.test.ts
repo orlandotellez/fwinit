@@ -155,11 +155,11 @@ describe("el panel queda fijo y sólo dos regiones scrollean (S19)", () => {
     expect(cssBlock(".reader__inner")).toContain("margin-inline: auto");
   });
 
-  test("la lectura no inventa tokens: esquinas rectas y un solo acento", () => {
+  test("la lectura usa los tokens MD3 y no inventa colores", () => {
     expect(cssBlock(".reader")).not.toContain("border-radius");
     expect(cssBlock(".reader__head")).not.toContain("border-radius");
     expect(cssBlock(".reader__inner")).not.toContain("border-radius");
-    expect(cssBlock(".reader__title")).toContain("var(--text-h3)");
+    expect(cssBlock(".reader__title")).toContain("var(--text-headline-small)");
     expect(cssBlock(".reader__title")).not.toMatch(/#[0-9a-f]{3,8}/i);
   });
 });

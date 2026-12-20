@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderStudioHtml } from "./document.js";
 import { CLIENT_JS } from "./client.js";
+import { TOKENS_CSS } from "./tokens.js";
 
 /**
  * The studio shell is a string, so what can be pinned here is the contract the
@@ -34,6 +35,49 @@ describe("studio document", () => {
     expect(html).toContain('data-scope="global" aria-pressed="false"');
     expect(CLIENT_JS).toContain("scope: 'project'");
     expect(CLIENT_JS).toContain("function setScope(");
+  });
+
+
+  test("la marca muestra el logo ASCII de FWINIT con su badge de versión y sin fuentes remotas", () => {
+    expect(html).toContain('class="ascii-logo"');
+    expect(html).toContain('class="ascii-logo__art"');
+    expect(html).toContain('<span class="visually-hidden">fwinit</span>');
+    for (const line of [
+      "███████╗ ██╗    ██╗ ██╗ ███╗   ██╗ ██╗ ████████╗",
+      "██╔════╝ ██║    ██║ ██║ ████╗  ██║ ██║ ╚══██╔══╝",
+      "█████╗   ██║ █╗ ██║ ██║ ██╔██╗ ██║ ██║    ██║   ",
+      "██╔══╝   ██║███╗██║ ██║ ██║╚██╗██║ ██║    ██║   ",
+      "██║      ╚███╔███╔╝ ██║ ██║ ╚████║ ██║    ██║   ",
+      "╚═╝       ╚══╝╚══╝  ╚═╝ ╚═╝  ╚═══╝ ╚═╝    ╚═╝   ",
+    ]) {
+      expect(html).toContain(line);
+    }
+    const brand = html.slice(html.indexOf('<a class="brand"'), html.indexOf('</a>', html.indexOf('<a class="brand"')));
+    expect(brand).toContain('badge badge--version');
+    expect(brand).toContain('v1.2.3');
+    expect(html).not.toContain("fonts.googleapis.com");
+    expect(html).not.toContain("fonts.gstatic.com");
+    expect(html).toContain("system-ui");
+    expect(html).toContain("ui-monospace");
+  });
+
+  test("el favicon usa la paleta roja", () => {
+    expect(html).toContain("%23A62B27");
+    expect(html).not.toContain("%238aa2ff");
+    expect(html).not.toContain("%2316203a");
+  });
+
+  test("los tokens son MD3 rojo fijo con fallback de preferencia del sistema", () => {
+    expect(TOKENS_CSS).toContain("--primary: #A62B27");
+    expect(TOKENS_CSS).toContain("--primary: #FFAFA5");
+    expect(TOKENS_CSS).toContain('data-theme="dark"');
+    expect(TOKENS_CSS).toContain("@media (prefers-color-scheme: dark)");
+    expect(TOKENS_CSS).not.toContain("data-color");
+    expect(TOKENS_CSS).not.toContain("#8aa2ff");
+  });
+
+  test("el estado vacío lleva su ícono tonal", () => {
+    expect(CLIENT_JS).toContain("empty__icon");
   });
 
   test("the install action depends on the server-resolved bundle and token", () => {    expect(CLIENT_JS).toContain("function canInstall(");

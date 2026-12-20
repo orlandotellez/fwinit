@@ -410,7 +410,9 @@ export const CLIENT_JS = `
   }
 
   function emptyState(options) {
+    var icon = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h7l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M13 3.5V9h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg>';
     return el('div', { class: 'empty' }, [
+      el('span', { class: 'empty__icon', 'aria-hidden': 'true', html: icon }),
       el('p', { class: 'empty__title', text: options.title }),
       options.text ? el('p', { class: 'empty__text', text: options.text }) : null,
       options.path ? el('p', { class: 'empty__path', text: options.path }) : null,
