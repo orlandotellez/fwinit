@@ -1238,8 +1238,23 @@ export const CLIENT_JS = `
     });
   }
 
+  function designCardPreview(src, label) {
+    return el('div', { class: 'design-card__media', 'aria-hidden': 'true' }, [
+      el('iframe', {
+        class: 'design-card__frame',
+        src: src,
+        title: label,
+        loading: 'lazy',
+        tabindex: '-1'
+      })
+    ]);
+  }
+
   function designCard(system) {
     var card = el('article', { class: 'design-card' });
+    if (system.galleryAvailable) {
+      card.appendChild(designCardPreview(designGalleryUrl(system.id), 'Vista previa de ' + system.name));
+    }
     card.appendChild(el('div', { class: 'design-card__head' }, [
       el('h2', { class: 'design-card__name', text: system.name }),
       el('span', { class: 'badge badge--muted', text: system.id })
@@ -1264,6 +1279,9 @@ export const CLIENT_JS = `
   function projectDesignCard(system) {
     var card = el('article', { class: 'design-card design-card--project' });
     var dashboards = system.dashboards || [];
+    if (system.hasGallery) {
+      card.appendChild(designCardPreview(designProjectUrl(system.id), 'Vista previa de ' + system.name));
+    }
     card.appendChild(el('div', { class: 'design-card__head' }, [
       el('h2', { class: 'design-card__name', text: system.name }),
       el('div', { class: 'design-card__badges' }, [

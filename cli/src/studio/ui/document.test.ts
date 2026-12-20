@@ -181,3 +181,13 @@ describe("studio project design defaults and centered tabs", () => {
     expect(STUDIO_CSS).toContain("justify-self: end;");
   });
 });
+
+describe("studio design cards preview", () => {
+  test("cada card del catálogo incluye una preview en vivo de la galería", () => {
+    expect(CLIENT_JS).toContain("designCardPreview(designGalleryUrl(system.id)");
+    expect(CLIENT_JS).toContain("designCardPreview(designProjectUrl(system.id)");
+    expect(CLIENT_JS).toContain("design-card__frame");
+    expect(STUDIO_CSS).toContain(".design-card__media");
+    expect(STUDIO_CSS).toContain("aspect-ratio: 16 / 10");
+  });
+});

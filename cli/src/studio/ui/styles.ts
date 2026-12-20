@@ -1335,6 +1335,26 @@ button {
   border-radius: var(--shape-l);
   background: var(--surface-container-low);
   box-shadow: var(--elev-1);
+  overflow: hidden;
+}
+
+.design-card__media {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  margin: calc(var(--space-sm) * -1) calc(var(--space-sm) * -1) 0;
+  border-bottom: 1px solid var(--outline-variant);
+  background: var(--surface-container);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.design-card__frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--surface-container-lowest);
 }
 
 .design-card--project {
