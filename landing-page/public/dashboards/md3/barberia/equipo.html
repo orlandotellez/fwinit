@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipo · Barbería La Navaja</title>
+<script>
+(function () {
+  var root = document.documentElement;
+  var pref = 'auto';
+  var color = 'rosa';
+  try {
+    pref = localStorage.getItem('barberia-theme-v2') || 'auto';
+    color = localStorage.getItem('barberia-color-v2') || 'rosa';
+  } catch (e) {}
+  root.dataset.theme = pref === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : pref;
+  root.dataset.color = color;
+})();
+</script>
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body data-page="equipo">
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" focusable="false"><defs>
+<symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 8l12 9M8 16 20 7"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.5a3.5 3.5 0 0 1 0 7M17.5 20a6 6 0 0 0-1.6-4.1"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18M16.5 14.5h1.5"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.5" cy="8.5" r="1.4"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-4M12 16V8M16 16v-6M20 16v-9"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1v.2a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.8-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.5 15H3.3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.1-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 4.5V4.3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 2.8 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20.7 11h.2a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.3 1z"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 15V10a6 6 0 1 0-12 0v5l-2 3h16z"/><path d="M10 21h4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M2 12h2M20 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.3A8.5 8.5 0 0 1 9.7 3.5a8.5 8.5 0 1 0 10.8 10.8z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.5 9 17 19.5 6.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.9 6.4.6-4.8 4.3 1.4 6.2L12 17.3 6.4 20.5l1.4-6.2L3 10l6.4-.6z"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24"><path d="M3 8l9-4 9 4v8l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v8"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 3 20h18z"/><path d="M12 10v4M12 17v.5"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.5 6 15 12l-5.5 6"/></symbol>
+<symbol id="i-clock-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 15.5v.5"/></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.5 3h3l1.5 4-2 1.5a12 12 0 0 0 6.5 6.5L17 13l4 1.5v3a2 2 0 0 1-2.2 2A16 16 0 0 1 3.5 5.2 2 2 0 0 1 5.5 3z"/></symbol>
+<symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 7l8.5 6 8.5-6"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+<symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L20 8l-4-4L4 16z"/><path d="M14.5 5.5l4 4"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.6" fill="currentColor" stroke="none"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M2.5 10h19M6 14.5h4"/></symbol>
+<symbol id="i-cash" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="10" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10v4M18 10v4"/></symbol>
+<symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M7 7l10 10M16 7v10H6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 6h16l-6 7v6l-4 2v-8z"/></symbol>
+<symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8S10.5 4 8.5 4a2 2 0 0 0 0 4M12 8s1.5-4 3.5-4a2 2 0 0 1 0 4"/></symbol>
+<symbol id="i-repeat" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 8-8h5M20 12a8 8 0 0 1-8 8H7"/><path d="M14 6l3-2-3-2M10 22l-3-2 3-2"/></symbol>
+<symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5 11 15.5 16.5 9.5"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 20h14"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M4 17l6-6 4 4 6-8"/><path d="M15 7h5v5"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+</defs></svg>
+<main class="content">
+  <section class="stats" aria-label="Resumen del equipo">
+    <article class="stat">
+      <div class="stat-head">
+        <span class="stat-icon"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-scissors"/></svg></span>
+        <span class="stat-label">Barberos activos</span>
+      </div>
+      <p class="stat-value"><strong>4</strong><span>de 5</span></p>
+      <p class="stat-foot">Ramiro Paz está libre hoy</p>
+    </article>
+    <article class="stat">
+      <div class="stat-head">
+        <span class="stat-icon secondary"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+        <span class="stat-label">Turnos asignados</span>
+      </div>
+      <p class="stat-value"><strong>24</strong><span>hoy</span></p>
+      <p class="stat-foot">6 pendientes de confirmar</p>
+    </article>
+    <article class="stat">
+      <div class="stat-head">
+        <span class="stat-icon tertiary"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-star"/></svg></span>
+        <span class="stat-label">Rating promedio</span>
+      </div>
+      <p class="stat-value"><strong>4,78</strong><span>★</span></p>
+      <p class="stat-foot">Sobre 312 reseñas del mes</p>
+    </article>
+    <article class="stat">
+      <div class="stat-head">
+        <span class="stat-icon plain"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+        <span class="stat-label">Facturado esta semana</span>
+      </div>
+      <p class="stat-value"><strong>$476.000</strong><span>+9%</span></p>
+      <p class="stat-foot">Comisiones a liquidar el lunes</p>
+    </article>
+  </section>
+
+  <div class="tile-grid">
+    <article class="tile">
+      <div class="tile-head">
+        <span class="avatar a" aria-hidden="true">NS</span>
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="tile-title">Nicolás Suárez</div>
+          <div class="tile-sub">Degradados · 6 años en el oficio</div>
+        </div>
+        <span class="tag tag-primary">★ 4,9</span>
+      </div>
+      <div class="meters">
+        <div class="meter"><strong>7</strong><span>turnos hoy</span></div>
+        <div class="meter"><strong>$142.000</strong><span>facturado</span></div>
+        <div class="meter"><strong>88%</strong><span>ocupación</span></div>
+      </div>
+      <div class="tile-foot">
+        <label><span class="visually-hidden">Nicolás Suárez activo</span><input class="switch" type="checkbox" checked></label>
+        <button class="btn btn-tonal btn-sm" type="button" data-snack="Agenda de Nicolás Suárez abierta.">Ver agenda</button>
+      </div>
+    </article>
+
+    <article class="tile">
+      <div class="tile-head">
+        <span class="avatar b" aria-hidden="true">FM</span>
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="tile-title">Facundo Molina</div>
+          <div class="tile-sub">Cortes clásicos · 11 años en el oficio</div>
+        </div>
+        <span class="tag tag-primary">★ 4,8</span>
+      </div>
+      <div class="meters">
+        <div class="meter"><strong>6</strong><span>turnos hoy</span></div>
+        <div class="meter"><strong>$118.000</strong><span>facturado</span></div>
+        <div class="meter"><strong>75%</strong><span>ocupación</span></div>
+      </div>
+      <div class="tile-foot">
+        <label><span class="visually-hidden">Facundo Molina activo</span><input class="switch" type="checkbox" checked></label>
+        <button class="btn btn-tonal btn-sm" type="button" data-snack="Agenda de Facundo Molina abierta.">Ver agenda</button>
+      </div>
+    </article>
+
+    <article class="tile">
+      <div class="tile-head">
+        <span class="avatar c" aria-hidden="true">TI</span>
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="tile-title">Tomás Ibarra</div>
+          <div class="tile-sub">Barbas y afeitado · 4 años en el oficio</div>
+        </div>
+        <span class="tag tag-primary">★ 4,7</span>
+      </div>
+      <div class="meters">
+        <div class="meter"><strong>5</strong><span>turnos hoy</span></div>
+        <div class="meter"><strong>$96.000</strong><span>facturado</span></div>
+        <div class="meter"><strong>63%</strong><span>ocupación</span></div>
+      </div>
+      <div class="tile-foot">
+        <label><span class="visually-hidden">Tomás Ibarra activo</span><input class="switch" type="checkbox" checked></label>
+        <button class="btn btn-tonal btn-sm" type="button" data-snack="Agenda de Tomás Ibarra abierta.">Ver agenda</button>
+      </div>
+    </article>
+
+    <article class="tile">
+      <div class="tile-head">
+        <span class="avatar" aria-hidden="true">LF</span>
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="tile-title">Lucía Ferrer</div>
+          <div class="tile-sub">Color y diseño · 8 años en el oficio</div>
+        </div>
+        <span class="tag tag-primary">★ 5,0</span>
+      </div>
+      <div class="meters">
+        <div class="meter"><strong>4</strong><span>turnos hoy</span></div>
+        <div class="meter"><strong>$88.000</strong><span>facturado</span></div>
+        <div class="meter"><strong>50%</strong><span>ocupación</span></div>
+      </div>
+      <div class="tile-foot">
+        <label><span class="visually-hidden">Lucía Ferrer activa</span><input class="switch" type="checkbox" checked></label>
+        <button class="btn btn-tonal btn-sm" type="button" data-snack="Agenda de Lucía Ferrer abierta.">Ver agenda</button>
+      </div>
+    </article>
+
+    <article class="tile">
+      <div class="tile-head">
+        <span class="avatar" aria-hidden="true">RP</span>
+        <div style="flex:1 1 auto;min-width:0">
+          <div class="tile-title">Ramiro Paz</div>
+          <div class="tile-sub">Aprendiz · 1 año en el oficio</div>
+        </div>
+        <span class="tag">★ 4,5</span>
+      </div>
+      <div class="meters">
+        <div class="meter"><strong>2</strong><span>turnos hoy</span></div>
+        <div class="meter"><strong>$32.000</strong><span>facturado</span></div>
+        <div class="meter"><strong>25%</strong><span>ocupación</span></div>
+      </div>
+      <div class="tile-foot">
+        <label><span class="visually-hidden">Ramiro Paz activo</span><input class="switch" type="checkbox"></label>
+        <button class="btn btn-tonal btn-sm" type="button" data-snack="Agenda de Ramiro Paz abierta.">Ver agenda</button>
+      </div>
+    </article>
+
+    <button class="tile tile-add" type="button" data-snack="Invitación enviada al nuevo barbero.">
+      <span class="stat-icon"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-plus"/></svg></span>
+      <span class="tile-title">Sumar barbero</span>
+      <span class="tile-sub">Invitá a alguien del equipo con su email</span>
+    </button>
+  </div>
+
+  <div class="split-even">
+    <section class="card" aria-labelledby="hours-title">
+      <div class="card-head">
+        <div class="grow">
+          <h2 id="hours-title">Horarios de la semana</h2>
+          <p>Agenda general del local</p>
+        </div>
+        <button class="text-btn" type="button" data-snack="Horarios editables desde Ajustes.">Editar</button>
+      </div>
+      <div class="turno-list">
+        <div class="row-item">
+          <span class="row-title">Lunes a jueves</span>
+          <span class="row-meta muted">09:00 – 20:00</span>
+        </div>
+        <div class="row-item">
+          <span class="row-title">Viernes</span>
+          <span class="row-meta muted">09:00 – 21:00</span>
+        </div>
+        <div class="row-item">
+          <span class="row-title">Sábado</span>
+          <span class="row-meta muted">09:00 – 21:00</span>
+        </div>
+        <div class="row-item">
+          <span class="row-title">Domingo</span>
+          <span class="tag">Cerrado</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="comm-title">
+      <div class="card-head">
+        <div class="grow">
+          <h2 id="comm-title">Comisiones de la semana</h2>
+          <p>50% sobre servicios facturados</p>
+        </div>
+      </div>
+      <div class="rank-list">
+        <div class="rank">
+          <span class="rank-label">Nicolás Suárez</span>
+          <span class="rank-val">$142.000</span>
+          <span class="rank-bar"><i style="width:100%"></i></span>
+        </div>
+        <div class="rank">
+          <span class="rank-label">Facundo Molina</span>
+          <span class="rank-val">$118.000</span>
+          <span class="rank-bar"><i style="width:83%"></i></span>
+        </div>
+        <div class="rank">
+          <span class="rank-label">Tomás Ibarra</span>
+          <span class="rank-val">$96.000</span>
+          <span class="rank-bar"><i style="width:68%"></i></span>
+        </div>
+        <div class="rank">
+          <span class="rank-label">Lucía Ferrer</span>
+          <span class="rank-val">$88.000</span>
+          <span class="rank-bar"><i style="width:62%"></i></span>
+        </div>
+        <div class="rank">
+          <span class="rank-label">Ramiro Paz</span>
+          <span class="rank-val">$32.000</span>
+          <span class="rank-bar"><i style="width:23%"></i></span>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<script src="assets/app.js"></script>
+</body>
+</html>

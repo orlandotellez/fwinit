@@ -195,6 +195,6 @@ export const dashboards: readonly Dashboard[] = designSystems.flatMap((system) =
     description: descriptions[system.id][app.id],
     image: `/templates/${system.id}/${app.id}.webp`,
     command: `fwinit ${system.id} ${app.id} mi-${app.id}`,
-    demoUrl: `https://github.com/orlandotellez/dashboard-galery/tree/main/dashboards/${system.id}/${app.id}`,
+    demoUrl: `/dashboards/${system.id}/${app.id}/`,
   })),
 );
