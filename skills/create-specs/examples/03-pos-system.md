@@ -14,7 +14,7 @@ Uso: pegá este prompt después de `/create-specs`.
 >
 > 1. Leé `specs/docs/01-descripcion-proyecto.md` y `specs/docs/02-ejecucion-local.md` si existen, para no duplicar ni contradecir lo ya escrito.
 > 2. **No borres ni sobrescribas** archivos de specs existentes sin aprobación explícita. Actualizá en el lugar, agregá lo que falta y creá solo los archivos nuevos que la descripción de abajo justifique.
-> 3. El árbol final debe quedar con esta forma: `docs/` (01-descripcion-proyecto, 02-ejecucion-local, 03-requisitos-del-producto), `modules/backend/`, `modules/db/`, `modules/frontend/`, `modules/api/`, y `tasks/` con un archivo por área de funcionalidad (nunca vacío).
+> 3. El árbol final debe quedar con esta forma: `docs/` (01-descripcion-proyecto, 02-ejecucion-local, 03-requisitos-del-producto) y `modules/backend/`, `modules/db/`, `modules/frontend/`, `modules/api/` — solo documentación, sin `tasks/`.
 >
 > ---
 >
@@ -368,7 +368,7 @@ Uso: pegá este prompt después de `/create-specs`.
 > - **Orden de construcción recomendado** (por dependencias, no por importancia): `users` → `suppliers` → `categories` → `products` → `services` → `inventory` + `batch-inventory` → `sales` → `settings`. Las ventas van cerca del final porque dependen de productos, servicios e inventario. Si el prompt y el código existente se contradicen en algún comportamiento no descrito acá, gana el código y la discrepancia queda anotada como tarea en el módulo correspondiente.
 > - No inventar funcionalidades fuera de los módulos declarados. Explícitamente **fuera de alcance**: pagos en línea o pasarelas, marketplace, app móvil nativa, e-commerce público, suscripciones y facturación del software, multi-idioma, modo offline, y comisiones por vendedor.
 > - Los flujos críticos se recorren de punta a punta en las specs: **crear tienda → el admin inicia sesión → crea cajeros → carga productos y proveedores → registra un lote de entrada → vende un producto regular y un servicio con override → el stock de todos los productos baja correctamente → la venta aparece en el reporte y en la tendencia de ingresos**.
-> - Las tareas de `tasks/` cubren backend, db y frontend de cada área, y los task files de db incluyen los índices y las restricciones únicas que sostienen las invariantes de datos de arriba.
+> - La documentación de `modules/` cubre backend, db y frontend de cada área, y los docs de db incluyen los índices y las restricciones únicas que sostienen las invariantes de datos de arriba.
 > - `docs/03-requisitos-del-producto.md` se escribe al final, en lenguaje de negocio, con la tabla de roles, las pantallas, las tecnologías por capa, el resumen de endpoints y tablas, y los flujos paso a paso.
 
 

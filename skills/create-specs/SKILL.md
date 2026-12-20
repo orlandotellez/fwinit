@@ -1,6 +1,6 @@
 ---
 name: create-specs
-description: "Trigger: create-specs, specs, crear specs, especificaciones, proyecto nuevo. Create the specs/ folder for a NEW project: docs, modules by backend/db/frontend, per-module task checklists. For an existing codebase use create-specs-from-code."
+description: "Trigger: create-specs, specs, crear specs, especificaciones, proyecto nuevo. Create the specs/ folder for a NEW project: documentation only, split into docs/ (general documentation and PRD) and modules/ (detailed module docs by backend/db/frontend). No task checklists. For an existing codebase use create-specs-from-code."
 license: Apache-2.0
 metadata:
   author: "orlandotellez"
@@ -14,24 +14,24 @@ Run when invoked via `/create-specs <project description>` or when the user asks
 ## Hard Rules
 
 - **Group DB files by DOMAIN, never 1:1 with entities.** `schemas/` and `use-cases/` hold 3-6 files each (catalog.md, orders.md, ...), each covering the full tables and flows of its domain. This is a layout rule with a hard requirement behind it: the ENTITY SET is never reduced — every entity and every use case implied by the description must be documented, just grouped. "20 entities = 20 files" is forbidden; "20 entities in 4 domain files" is mandatory.
-- **BATCHING OBLIGATORIO — Escribe en PARALELO, en lotes.** Este árbol es ~90 archivos; escribirlos de a uno es el mayor costo. Agrupa TODO archivo cuyo contenido no dependa de otro y ejecuta esos writes en el MISMO turno. Lote razonable: 5-10 archivos. Serializa SOLO lo que DEPENDE genuinamente de un resultado previo (ej. `docs/03-requisitos-del-producto.md`, que deriva del árbol terminado).
+- **BATCHING OBLIGATORIO — Escribe en PARALELO, en lotes.** Este árbol es ~50 archivos; escribirlos de a uno es el mayor costo. Agrupa TODO archivo cuyo contenido no dependa de otro y ejecuta esos writes en el MISMO turno. Lote razonable: 5-10 archivos. Serializa SOLO lo que DEPENDE genuinamente de un resultado previo (ej. `docs/03-requisitos-del-producto.md`, que deriva del árbol terminado).
 - **CHECKLIST OBLIGATORIO antes de cada turno:**
   [ ] Identifiqué 5-10 archivos independientes
   [ ] Los agrupé en una sola llamada multi-Write
   [ ] No hay dependencias entre ellos
   [ ] Solo entonces ejecuto
 - **Prohibido:** escribir 1 archivo por turno. "Un archivo por turno" duplica el tiempo de pared sin ganancia.
-- **Keep the specs root free of standalone documents.** `docs/` is the single container for every project document; the root holds only the three folders (`docs/`, `modules/`, `tasks/`). Never write `descripcion-proyecto.md`, `global-instruction.md`, or any newer document at the root — a root copy and a `docs/` copy of the same document is how they drift apart.
+- **Documentation only.** This skill never writes task checklists, progress trackers, backlogs or implementation task files. `specs/` holds exactly two folders: `docs/` and `modules/`.
+- **Keep the specs root free of standalone documents.** `docs/` is the single container for every project document; the root holds only the two folders (`docs/`, `modules/`). Never write `descripcion-proyecto.md`, `global-instruction.md`, or any newer document at the root — a root copy and a `docs/` copy of the same document is how they drift apart.
+- **Two levels, never mixed.** `docs/` holds the general project documentation and the PRD (`03-requisitos-del-producto.md`); `modules/` holds every detailed, module-specific document. A general document never goes inside `modules/`, and detailed module content never goes inside `docs/`.
 - Create `specs/` only at the project root. Never overwrite an existing `specs/` tree without explicit user approval.
-- `specs/tasks/` is MANDATORY: never finish without per-module task files, one per feature area, each with a current-state section plus an actionable numbered checklist.
 - Detect the stack before writing: `*.csproj` → ASP.NET Core; `package.json` → fastify, express, node, or react-native/expo; `prisma/`, `migrations/`, `*.sql` → DB stack. Generate module content for the detected stack, never generic filler.
 - Follow the Spec Tree Contract exactly: every file has a fixed numeric prefix and a fixed purpose; do not invent extra root files.
-- Every module doc and task file must be concrete and project-specific: name real entities, real endpoints, real screens, real fields. Vague placeholders like "TODO" or "implementar lógica" are forbidden.
+- Every module doc must be concrete and project-specific: name real entities, real endpoints, real screens, real fields. Vague placeholders like "TODO" or "implementar lógica" are forbidden.
 - Number files inside each module (`01-`, `02-`, ...) so the reading order is explicit. Each module folder gets a `README.md` linking and briefly describing its files.
-- Tasks are the single tracked source of implementation work: progress is recorded by ticking checkboxes in place; task files must never be deleted or renamed after creation.
 - Write artifacts in the project's language with a neutral, professional register. English repos get English docs; Spanish repos get neutral Spanish — never slang.
 - `docs/03-requisitos-del-producto.md` is MANDATORY: a plain-language document covering the product requirements — every module, technology, screen, endpoint count, entity group, integration, and flow it mentions must exist in the generated specs tree — derive, never invent. It is written LAST, when the rest of the tree is final.
-- Review the generated tree before reporting: every module documented in the tree must exist with its full file set, and `tasks/` must have at least one file per module.
+- Review the generated tree before reporting: every module documented in the tree must exist with its full file set, and the root must contain only `docs/` and `modules/`.
 
 ## Decision Gates
 
@@ -49,53 +49,44 @@ Build exactly this tree (adapt module files to the detected stack — never fewe
 
 ```
 specs/
-├── docs/
-│   ├── 01-descripcion-proyecto.md       # full project description
-│   ├── 02-ejecucion-local.md            # how to run/build/test the project
-│   └── 03-requisitos-del-producto.md    # product requirements: modules, technologies, use cases, flows (plain language)
-├── modules/
-│   ├── backend/                         # server-side application
-│   │   ├── README.md
-│   │   ├── 01-stack.md                  # language, framework, versions, why
-│   │   ├── 02-architecture.md           # layers, folders, request flow
-│   │   ├── 03-api.md                    # every endpoint: method, path, auth, request/response, errors
-│   │   ├── 04-security.md               # auth, authorization, validation, secrets
-│   │   ├── 05-testing.md                # test strategy, frameworks, coverage targets
-│   │   ├── 06-configuracion.md          # env vars, config files, secrets management
-│   │   └── 07-integracciones.md         # external services (only when the project has them)
-│   ├── db/                              # persistence layer (skip only per gate)
-│   │   ├── README.md
-│   │   ├── setup.md                     # engine, connection, migrations workflow, seeds
-│   │   ├── schemas/
-│   │   │   ├── README.md
-│   │   │   ├── <dominio>.md             # one file per DOMAIN (catalog.md, orders.md...): full tables for every entity in that domain
-│   │   │   └── index.md                 # full data model in one file + relationship summary
-│   │   ├── enums/                       # one file per enum/constant set used by the schema
-│   │   │   └── README.md
-│   │   └── use-cases/                   # data flows per user story, grouped by domain
-│   │       ├── README.md
-│   │       └── <dominio>.md             # one file per domain: its user stories → data flows
-│   ├── frontend/                        # client application (web/mobile)
-│   │   ├── README.md
-│   │   ├── 01-stack.md                  # framework, language, versions, why
-│   │   ├── 02-design.md                 # design tokens, palette, typography, components
-│   │   ├── 03-architecture.md           # folders, layers, state, data fetching
-│   │   ├── 04-screens.md                # one section per screen: purpose, data, actions, navigation
-│   │   ├── 05-quality.md                # lint, tests, a11y, performance targets
-│   │   └── 06-estado.md                 # state management strategy (only for complex state)
-│   └── api/                             # EXTERNAL public contract (only per gate, see Decision Gates):
-│       │                                # for third-party consumers only; the app's own frontend uses backend/03-api.md
-│       ├── README.md
-│       └── 01-<recurso>.md              # one file per resource: full endpoint contract
-└── tasks/
-    ├── README.md                        # how to use and update the checklists
-    ├── backend/
-    │   ├── 01-<feature-area>.md
-    │   └── ...
-    ├── db/
-    │   └── ...
-    └── frontend/
-        └── ...
+├── docs/                                  # general project documentation + PRD
+│   ├── 01-descripcion-proyecto.md         # full project description
+│   ├── 02-ejecucion-local.md              # how to run/build/test the project
+│   └── 03-requisitos-del-producto.md      # product requirements (PRD): modules, technologies, use cases, flows (plain language)
+└── modules/                               # detailed, module-specific documentation
+    ├── backend/                           # server-side application
+    │   ├── README.md
+    │   ├── 01-stack.md                    # language, framework, versions, why
+    │   ├── 02-architecture.md             # layers, folders, request flow
+    │   ├── 03-api.md                      # every endpoint: method, path, auth, request/response, errors
+    │   ├── 04-security.md                 # auth, authorization, validation, secrets
+    │   ├── 05-testing.md                  # test strategy, frameworks, coverage targets
+    │   ├── 06-configuracion.md            # env vars, config files, secrets management
+    │   └── 07-integracciones.md           # external services (only when the project has them)
+    ├── db/                                # persistence layer (skip only per gate)
+    │   ├── README.md
+    │   ├── setup.md                       # engine, connection, migrations workflow, seeds
+    │   ├── schemas/
+    │   │   ├── README.md
+    │   │   ├── <dominio>.md               # one file per DOMAIN (catalog.md, orders.md...): full tables for every entity in that domain
+    │   │   └── index.md                   # full data model in one file + relationship summary
+    │   ├── enums/                         # one file per enum/constant set used by the schema
+    │   │   └── README.md
+    │   └── use-cases/                     # data flows per user story, grouped by domain
+    │       ├── README.md
+    │       └── <dominio>.md               # one file per domain: its user stories → data flows
+    ├── frontend/                          # client application (web/mobile)
+    │   ├── README.md
+    │   ├── 01-stack.md                    # framework, language, versions, why
+    │   ├── 02-design.md                   # design tokens, palette, typography, components
+    │   ├── 03-architecture.md             # folders, layers, state, data fetching
+    │   ├── 04-screens.md                  # one section per screen: purpose, data, actions, navigation
+    │   ├── 05-quality.md                  # lint, tests, a11y, performance targets
+    │   └── 06-estado.md                   # state management strategy (only for complex state)
+    └── api/                               # EXTERNAL public contract (only per gate, see Decision Gates):
+        │                                  # for third-party consumers only; the app's own frontend uses backend/03-api.md
+        ├── README.md
+        └── 01-<recurso>.md                # one file per resource: full endpoint contract
 ```
 
 ## Document Templates
@@ -155,59 +146,25 @@ Product requirements written in plain language. EVERY fact must come from the ge
 
 One file per resource. Sections per endpoint: `Método y ruta`, `Auth`, `Request`, `Response 200`, `Errores`, `Paginación`, `Ejemplo`. The api/ module is the public contract; the backend module holds the implementation notes.
 
-### tasks/ files
-
-One file per feature area, following this exact structure:
-
-```
-# <Área de funcionalidad>
-
-## Estado Actual
-[What exists today — one short paragraph; if greenfield: "Proyecto nuevo, no hay código".]
-
-## Objetivo
-[One sentence describing the finished behavior.]
-
-## Alcance
-- [in scope bullets]
-## Fuera de alcance
-- [out of scope bullets]
-
-## Tareas
-- [ ] 1. <verbo> <objeto concreto>
-  - Detalle de implementación (archivos/funciones reales cuando se conocen)
-- [ ] 2. ...
-  ...
-- [ ] n. 
-
-## Criterios de Done
-- [ ] Comportamiento del objetivo verificable
-- [ ] Tests que lo cubren
-- [ ] Sin regresiones en el área
-```
-
-Rules: numbered checkboxes (the number is the execution order), each root task has a short implementation detail line under it, the checklist MUST cover backend/db/frontend implications of the feature (cross-check the module docs), and the Done criteria close the loop.
-
 ## Execution Steps
 
-Steps are grouped into BATCHES. Within a batch, write every file in the same turn — the files in a batch are independent. Only cross-batch dependencies are serialized. Batching is mandatory, not an optimization: this tree is ~90 files and sequential writing is what makes it slow.
+Steps are grouped into BATCHES. Within a batch, write every file in the same turn — the files in a batch are independent. Only cross-batch dependencies are serialized. Batching is mandatory, not an optimization: this tree is ~50 files and sequential writing is what makes it slow.
 
 1. **Inspect.** Project root: stack markers (`.csproj`, `package.json`, `app.json`, `prisma/`, `migrations/`, `*.sql`), README, existing structure.
-2. **Create directories.** `specs/`, `specs/docs/`, `specs/modules/{backend,db,frontend}/`, `specs/tasks/{backend,db,frontend}/`. Apply the gates: add `modules/api/` only when justified; skip `modules/db/` only when the project has no persistence.
+2. **Create directories.** `specs/`, `specs/docs/`, `specs/modules/{backend,db,frontend}/`. Apply the gates: add `modules/api/` only when justified; skip `modules/db/` only when the project has no persistence.
 3. **Batch A — `docs/` (parallel).** `01-descripcion-proyecto.md` and `02-ejecucion-local.md` (real commands from the inspected repo). Write both in this turn.
 4. **Batch B — backend module (parallel).** `README.md` + `01-stack.md` through `06-configuracion.md`, plus `07-integraciones.md` when external services exist.
 5. **Batch C — db module (parallel).** `README.md`, `setup.md`, one file per DOMAIN in `schemas/` + `index.md`, one file per enum in `enums/` + README, one file per DOMAIN in `use-cases/` + README. All in this turn.
 6. **Batch D — frontend module (parallel).** `README.md` + `01-stack.md` through `05-quality.md` (+ `06-estado.md` when state is non-trivial).
 7. **Batch E — api module (parallel, when the gate triggered).** `README.md` + one file per resource.
-8. **Batch F — tasks (parallel).** `specs/tasks/README.md` and one task file per feature area for each module, following the tasks/ template: current state, objective, scope, numbered actionable checklist, Done criteria. Cross-check that every feature in the module docs has an implementation path here. All in this turn.
-9. **Batch G — serialized, one file.** `specs/docs/03-requisitos-del-producto.md` LAST, derived from the completed tree, following its template (12 sections): modules, technologies, DB grouping, screens, integrations, flows, use cases per role. This is the only file that must wait for everything else.
-10. **Review from memory, not by re-reading.** You wrote every file in this session; verify against the Contract from what you just produced instead of re-reading the tree. Report it (table: module → files → purpose) and the feature areas covered, then state the recommended first task file to start implementation.
+8. **Batch F — serialized, one file.** `specs/docs/03-requisitos-del-producto.md` LAST, derived from the completed tree, following its template (12 sections): modules, technologies, DB grouping, screens, integrations, flows, use cases per role. This is the only file that must wait for everything else.
+9. **Review from memory, not by re-reading.** You wrote every file in this session; verify against the Contract from what you just produced instead of re-reading the tree. Report it (table: module → files → purpose), then state the recommended next step starting from the module README of the first area to build.
 
-Every endpoint, entity, screen, and task in these batches must come from the project description — derive the complete set, not a subset.
+Every endpoint, entity, and screen in these batches must come from the project description — derive the complete set, not a subset.
 
 ## Output Contract
 
-Return the list of created paths (including `specs/docs/03-requisitos-del-producto.md`) and the module/task coverage. `specs/tasks/` must never be empty. State the next implementation step (first task file to tick). The tasks folder is the single tracked source of work: implementation progress is recorded by ticking the checkboxes in place.
+Return the list of created paths (including `specs/docs/03-requisitos-del-producto.md`) and the module coverage. `specs/` must contain only `docs/` and `modules/`. State the recommended next step (where to start implementation, pointing at the relevant module docs). No task folders or checklists are created.
 
 ## Example Prompts
 

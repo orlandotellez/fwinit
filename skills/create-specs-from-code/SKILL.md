@@ -17,6 +17,8 @@ The **Spec Tree Contract** and the **Document Templates** are defined in `create
 
 The tree shape, file naming, and per-file structure are IDENTICAL to `create-specs`. What changes is the source of truth. Inherit the contract; never restate it, never contradict it, never drift from it.
 
+`create-specs` is documentation-only (`docs/` + `modules/`). This mode is the one that adds `specs/tasks/` for the debt and gaps found in the code, following the Task Files Template below.
+
 ## Hard Rules
 
 - **BATCHING OBLIGATORIO — Escribe en PARALELO, en lotes** — la misma regla que `create-specs`. Este árbol es ~90 archivos; escribirlos de a uno es el mayor costo. Agrupa 5-10 archivos independientes por turno. Serializa SOLO lo que depende de un resultado previo (ej. `docs/03-requisitos-del-producto.md`).
@@ -48,6 +50,38 @@ The tree shape, file naming, and per-file structure are IDENTICAL to `create-spe
 | Project has no persistent storage | Same gate as `create-specs`: state it in the "Fuera de alcance" section of `docs/01-descripcion-proyecto.md` and skip `modules/db/` |
 | A strong architectural decision already made in the code | Record it in `docs/03-requisitos-del-producto.md` with the evidence that forced it |
 
+## Task Files Template
+
+One file per feature area, following this exact structure:
+
+```
+# <Área de funcionalidad>
+
+## Estado Actual
+[What exists today — one short paragraph with real file paths.]
+
+## Objetivo
+[One sentence describing the finished behavior.]
+
+## Alcance
+- [in scope bullets]
+
+## Fuera de alcance
+- [out of scope bullets]
+
+## Tareas
+- [ ] 1. <verbo> <objeto concreto>
+  - Detalle de implementación (archivos/funciones reales)
+- [ ] n.
+
+## Criterios de Done
+- [ ] Comportamiento del objetivo verificable
+- [ ] Tests que lo cubren
+- [ ] Sin regresiones en el área
+```
+
+Rules: numbered checkboxes (the number is the execution order), each root task has a short implementation detail line under it citing the real file it came from, the checklist covers backend/db/frontend implications of the area, and the Done criteria close the loop.
+
 ## Execution Steps
 
 Steps are grouped into BATCHES. Within a batch, write every file in the same turn. Only cross-batch dependencies are serialized. Batching is mandatory, not an optimization.
@@ -60,7 +94,7 @@ Steps are grouped into BATCHES. Within a batch, write every file in the same tur
 6. **Batch C — db module (parallel).**
 7. **Batch D — frontend module (parallel).**
 8. **Batch E — api module (parallel, when the gate triggered).**
-9. **Batch F — tasks (parallel).** `specs/tasks/README.md` plus one task file per feature area per module, following the inherited tasks template: real `Estado Actual` with paths, objective, scope, numbered actionable checklist of debt/gaps, Done criteria.
+9. **Batch F — tasks (parallel).** `specs/tasks/README.md` plus one task file per feature area per module, following the Task Files Template: real `Estado Actual` with paths, objective, scope, numbered actionable checklist of debt/gaps, Done criteria.
 10. **Batch G — serialized, one file.** `specs/docs/03-requisitos-del-producto.md` LAST, derived from the completed tree, following the inherited 12-section template.
 11. **Review from memory, not by re-reading.** You wrote every file in this session. Verify that every endpoint/entity/screen cited resolves to a real file, that no module is referenced without existing, and that `tasks/` is non-empty for every module. Report the tree and the debt areas found, then state the recommended first task file.
 
@@ -70,5 +104,5 @@ Return the list of created paths (including `specs/docs/03-requisitos-del-produc
 
 ## References
 
-- `create-specs/SKILL.md` — normative source for the Spec Tree Contract and the Document Templates. Required reading before generating.
+- `create-specs/SKILL.md` — normative source for the Spec Tree Contract and the Document Templates. Required reading before generating. Its tree is documentation-only; `specs/tasks/` is added only by this mode (see Task Files Template above).
 - `create-specs/examples/` — output style references (including the finished `ejemplo-documentacion-cliente-cursinet.md` mold, the style model for `docs/03-requisitos-del-producto.md`). Use as a style mold, never as copyable content.
