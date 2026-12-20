@@ -27,6 +27,7 @@ export const CLIENT_JS = `
     design: null,
     designError: null,
     designSystem: null,
+    designCatalog: false,
     designProjectSystem: null,
     designProjectDashboard: null,
     doc: null,
@@ -243,10 +244,17 @@ export const CLIENT_JS = `
     } else if (first === 'design') {
       state.view = 'design';
       if (parts[1] === 'proyecto') {
+        state.designCatalog = false;
         state.designProjectSystem = parts[2] || null;
         state.designProjectDashboard = parts[3] || null;
         state.designSystem = null;
+      } else if (parts[1] === 'todos') {
+        state.designCatalog = true;
+        state.designProjectSystem = null;
+        state.designProjectDashboard = null;
+        state.designSystem = null;
       } else {
+        state.designCatalog = false;
         state.designProjectSystem = null;
         state.designProjectDashboard = null;
         state.designSystem = parts[1] || null;
@@ -1169,16 +1177,17 @@ export const CLIENT_JS = `
     if (projectHost && projectSystems.length) {
       projectHost.hidden = false;
       projectHost.appendChild(el('p', { class: 'rail__section-title', text: 'Este proyecto' }));
-      projectSystems.forEach(function (system) {
+      projectSystems.forEach(function (system, index) {
         var dashboards = system.dashboards || [];
         var metaChildren = [el('span', { class: 'badge badge--project', text: 'proyecto' })];
         if (dashboards.length) {
           metaChildren.push(el('span', { class: 'badge badge--muted', text: String(dashboards.length) + ' dash' }));
         }
+        var isDefaultProject = index === 0 && !state.designCatalog && !state.designSystem && !state.designProjectSystem;
         projectHost.appendChild(el('button', {
           type: 'button',
           class: 'row row--design row--design-project',
-          'aria-current': state.designProjectSystem === system.id ? 'true' : 'false',
+          'aria-current': state.designProjectSystem === system.id || isDefaultProject ? 'true' : 'false',
           title: 'design-system/' + system.id + '/',
           onclick: function () { navigate(designProjectHash(system.id)); }
         }, [
@@ -1206,8 +1215,8 @@ export const CLIENT_JS = `
     container.appendChild(el('button', {
       type: 'button',
       class: 'row row--design',
-      'aria-current': !state.designSystem && !state.designProjectSystem ? 'true' : 'false',
-      onclick: function () { navigate('#/design'); }
+      'aria-current': state.designCatalog ? 'true' : 'false',
+      onclick: function () { navigate('#/design/todos'); }
     }, [
       el('span', { class: 'row__name', text: 'Todos' }),
       el('span', { class: 'row__meta', text: String(systems.length) })
@@ -1290,9 +1299,9 @@ export const CLIENT_JS = `
     return card;
   }
 
-  function renderProjectDesignDetail(container, report) {
+  function renderProjectDesignDetail(container, report, systemId) {
     container.dataset.mode = 'gallery';
-    var system = findProjectDesignSystem(report, state.designProjectSystem);
+    var system = findProjectDesignSystem(report, systemId);
     if (!system) {
       container.appendChild(el('div', { class: 'design-gallery' }, [
         el('header', { class: 'design-gallery__head' }, [
@@ -1301,14 +1310,14 @@ export const CLIENT_JS = `
               type: 'button',
               class: 'btn',
               text: 'Volver a los sistemas',
-              onclick: function () { navigate('#/design'); }
+              onclick: function () { navigate('#/design/todos'); }
             })
           ])
         ]),
         emptyState({
           title: 'Este sistema de diseño ya no está en el proyecto',
-          text: 'No existe design-system/' + state.designProjectSystem + '/ en este proyecto.',
-          path: 'design-system/' + state.designProjectSystem + '/',
+          text: 'No existe design-system/' + systemId + '/ en este proyecto.',
+          path: 'design-system/' + systemId + '/',
           hint: 'Elegí otro sistema del proyecto o volvé al catálogo.'
         })
       ]));
@@ -1337,7 +1346,7 @@ export const CLIENT_JS = `
           type: 'button',
           class: 'btn',
           text: 'Volver a los sistemas',
-          onclick: function () { navigate('#/design'); }
+          onclick: function () { navigate('#/design/todos'); }
         }),
         el('a', {
           class: 'btn btn--primary',
@@ -1439,7 +1448,7 @@ export const CLIENT_JS = `
           type: 'button',
           class: 'btn',
           text: 'Volver a los sistemas',
-          onclick: function () { navigate('#/design'); }
+          onclick: function () { navigate('#/design/todos'); }
         }),
         copyButton('Copiar comando', system.command),
         el('a', {
@@ -1509,7 +1518,12 @@ export const CLIENT_JS = `
       return;
     }
     if (state.designProjectSystem) {
-      renderProjectDesignDetail(container, report);
+      renderProjectDesignDetail(container, report, state.designProjectSystem);
+      return;
+    }
+    var defaultProject = ((report.project || {}).systems || [])[0];
+    if (!state.designCatalog && !state.designSystem && defaultProject) {
+      renderProjectDesignDetail(container, report, defaultProject.id);
       return;
     }
     if (!report.available) {

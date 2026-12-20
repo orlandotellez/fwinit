@@ -124,7 +124,7 @@ button {
 
 .topbar__inner {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-md);
   height: 100%;
@@ -134,6 +134,7 @@ button {
 .brand {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
   gap: var(--space-2xs);
   min-width: 0;
   color: var(--on-surface);
@@ -246,6 +247,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  justify-self: end;
   gap: var(--space-2xs);
 }
 

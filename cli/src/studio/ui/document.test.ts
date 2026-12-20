@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { renderStudioHtml } from "./document.js";
 import { CLIENT_JS } from "./client.js";
 import { TOKENS_CSS } from "./tokens.js";
+import { STUDIO_CSS } from "./styles.js";
 
 describe("studio document", () => {
   const html = renderStudioHtml({ version: "1.2.3", projectRoot: "/tmp/demo" });
@@ -164,5 +165,19 @@ describe("studio document", () => {
     expect(CLIENT_JS).toContain("window.addEventListener('hashchange', route)");
     expect(CLIENT_JS).not.toContain("showModal");
     expect(html).not.toContain("<dialog");
+  });
+});
+
+describe("studio project design defaults and centered tabs", () => {
+  test("la tab Design abre el sistema del proyecto por defecto y el catálogo queda en #/design/todos", () => {
+    expect(CLIENT_JS).toContain("parts[1] === 'todos'");
+    expect(CLIENT_JS).toContain("!state.designCatalog && !state.designSystem && defaultProject");
+    expect(CLIENT_JS).toContain("#/design/todos");
+  });
+
+  test("los tabs del topbar quedan centrados con columnas simétricas", () => {
+    expect(STUDIO_CSS).toContain("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)");
+    expect(STUDIO_CSS).toContain("justify-self: start;");
+    expect(STUDIO_CSS).toContain("justify-self: end;");
   });
 });
