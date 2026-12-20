@@ -1,10 +1,10 @@
 {
   "name": "fwinit",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "description": "CLI para crear proyectos desde templates",
   "type": "module",
   "bin": {
-    "fwinit": "./dist/index.js"
+    "fwinit": "dist/index.js"
   },
   "files": [
     "dist"
