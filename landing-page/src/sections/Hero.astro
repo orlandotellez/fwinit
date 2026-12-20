@@ -52,7 +52,7 @@ import { packageManagers, site } from '../data/site';
 <style>
   .hero {
     padding-block: calc(var(--header-height) + var(--space-2xl)) var(--space-3xl);
-    border-bottom: var(--hairline);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .hero__grid {
@@ -69,20 +69,21 @@ import { packageManagers, site } from '../data/site';
     min-width: 0;
   }
 
-  /* Titular tipo manifiesto: tres líneas, una frase en acento y el resto en
-     --text. La jerarquía la hace el tamaño, no el color. */
   .hero__title {
-    font-size: clamp(2.3rem, 4.6vw, var(--text-display));
-    line-height: 1.06;
-    letter-spacing: -0.035em;
+    font-size: clamp(2.25rem, 5vw, var(--text-display-medium));
+    font-weight: 400;
+    line-height: 1.14;
+    letter-spacing: var(--tracking-display-medium);
     max-width: 20ch;
   }
 
   .hero__lede {
     margin-top: var(--space-md);
     max-width: 52ch;
-    color: var(--text-secondary);
-    font-size: var(--text-body);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-large);
+    line-height: var(--leading-body-large);
+    letter-spacing: var(--tracking-body-large);
   }
 
   .hero__install {
@@ -92,14 +93,16 @@ import { packageManagers, site } from '../data/site';
 
   .hero__install-label {
     margin-bottom: var(--space-2xs);
-    color: var(--text);
-    font-size: var(--text-small);
-    font-weight: 600;
+    color: var(--on-surface);
+    font-size: var(--text-title-medium);
+    line-height: var(--leading-title-medium);
+    font-weight: 500;
+    letter-spacing: var(--tracking-title-medium);
   }
 
   .hero__install-version {
-    color: var(--text-muted);
-    font-weight: 500;
+    color: var(--on-surface-variant);
+    font-weight: 400;
   }
 
   .hero__install-meta {
@@ -109,14 +112,17 @@ import { packageManagers, site } from '../data/site';
     justify-content: space-between;
     gap: var(--space-2xs);
     margin-top: 10px;
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   .hero__install-meta a {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: var(--text-caption);
+    color: var(--primary);
+    font-size: var(--text-label-medium);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label-medium);
     text-decoration: none;
   }
 
@@ -125,26 +131,28 @@ import { packageManagers, site } from '../data/site';
     text-underline-offset: 0.2em;
   }
 
-  /* El "quickstart" de la referencia: un link con peso, subrayado. */
   .hero__next {
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 40px;
     margin-top: var(--space-lg);
-    color: var(--text);
-    font-size: var(--text-small);
-    font-weight: 600;
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 0.25em;
+    padding: 0 18px;
+    border-radius: var(--shape-full);
+    color: var(--primary);
+    font-size: var(--text-label-large);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label-large);
+    text-decoration: none;
+    transition: background-color var(--dur-short) var(--ease-standard);
   }
 
   .hero__next:hover {
-    color: var(--accent);
+    background: color-mix(in srgb, var(--primary) 8%, transparent);
   }
 
   .hero__next :global(svg) {
-    transition: transform var(--duration-fast) var(--ease-out);
+    transition: transform var(--dur-short) var(--ease-standard);
   }
 
   .hero__next:hover :global(svg) {

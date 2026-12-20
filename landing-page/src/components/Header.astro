@@ -1,7 +1,7 @@
 ---
 import { Github, Star, Terminal } from 'lucide-astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
-import { nav, site } from '../data/site';
+import { colorThemes, nav, site } from '../data/site';
 import { formatCount, getStars } from '../lib/github';
 
 const stars = await getStars(site.repo);
@@ -21,7 +21,7 @@ const navItems = nav.map((item) => ({
   <div class="container site-header__inner">
     <a class="wordmark" href={resolveHref('#top')} aria-label="fwinit — ir al inicio">
       <span class="wordmark__glyph" aria-hidden="true">
-        <Terminal size={16} stroke-width={1.75} focusable="false" />
+        <Terminal size={18} stroke-width={1.75} focusable="false" />
       </span>
       <span class="wordmark__name">fwinit</span>
       <span class="badge badge--version">v{site.version}</span>
@@ -69,9 +69,6 @@ const navItems = nav.map((item) => ({
         rel="noopener noreferrer"
         aria-label="Paquete de fwinit en npm"
       >
-        {/* Wordmark de npm en tinta: el cuadrado de la marca no se lee a este
-            tamaño, así que el glifo va acompañado de la etiqueta, igual que el
-            ícono de GitHub va acompañado de sus estrellas. */}
         <svg
           width="17"
           height="17"
@@ -84,6 +81,23 @@ const navItems = nav.map((item) => ({
         </svg>
         <span class="npm-link__label">npm</span>
       </a>
+
+      <div class="color-picker site-header__colors" role="group" aria-label="Color de marca">
+        {
+          colorThemes.map((theme) => (
+            <button
+              type="button"
+              class="color-swatch"
+              data-color-btn={theme.id}
+              aria-pressed={theme.id === 'rosa' ? 'true' : 'false'}
+              aria-label={theme.label}
+              title={theme.label}
+            >
+              <span class="color-swatch__dot" style={`background:${theme.hex}`} />
+            </button>
+          ))
+        }
+      </div>
 
       <ThemeToggle />
 
@@ -130,6 +144,25 @@ const navItems = nav.map((item) => ({
   </nav>
 
   <div class="mobile-nav__foot">
+    <div class="mobile-nav__colors">
+      <p class="mobile-nav__colors-label">Color de marca</p>
+      <div class="color-picker" role="group" aria-label="Color de marca">
+        {
+          colorThemes.map((theme) => (
+            <button
+              type="button"
+              class="color-swatch"
+              data-color-btn={theme.id}
+              aria-pressed={theme.id === 'rosa' ? 'true' : 'false'}
+              aria-label={theme.label}
+              title={theme.label}
+            >
+              <span class="color-swatch__dot" style={`background:${theme.hex}`} />
+            </button>
+          ))
+        }
+      </div>
+    </div>
     <a class="btn btn--primary" href={resolveHref('#instalar')} data-nav-mobile>Instalar fwinit</a>
     <a
       class="btn btn--ghost"
@@ -152,22 +185,19 @@ const navItems = nav.map((item) => ({
     height: var(--header-height);
     display: flex;
     align-items: center;
-    background: var(--base);
-    /* El borde vive siempre, no aparece al scrollear: es la línea que separa
-       el chrome del contenido en cualquier posición del scroll. Usa el tono
-       reforzado para que se lea también sobre el fondo limpio del tope. */
-    border-bottom: var(--hairline-strong);
-    transition: background-color var(--duration-base) ease;
+    background: color-mix(in srgb, var(--surface-container) 88%, transparent);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    transition:
+      background-color var(--dur-medium) var(--ease-standard),
+      box-shadow var(--dur-medium) var(--ease-standard);
   }
 
-  /* Estado al scrollear: lo pone main.ts con data-scrolled. Sólo cambia el
-     fondo y el blur (mejora progresiva); la línea no cambia porque ya está. */
   .site-header[data-scrolled] {
-    background: color-mix(in srgb, var(--base) 82%, transparent);
-    backdrop-filter: blur(12px) saturate(140%);
+    background: color-mix(in srgb, var(--surface-container) 94%, transparent);
+    box-shadow: var(--elev-1);
   }
 
-  /* Tres zonas: marca · navegación centrada · acciones. */
   .site-header__inner {
     display: grid;
     grid-template-columns: auto 1fr auto;
@@ -180,74 +210,66 @@ const navItems = nav.map((item) => ({
     display: inline-flex;
     align-items: center;
     gap: 10px;
-    color: var(--text);
+    color: var(--on-surface);
     text-decoration: none;
     flex: none;
   }
 
   .wordmark:hover {
-    color: var(--text);
+    color: var(--on-surface);
   }
 
   .wordmark__glyph {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 28px;
-    height: 28px;
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-sm);
-    background: var(--accent-soft);
-    color: var(--accent);
+    width: 40px;
+    height: 40px;
+    border-radius: var(--shape-m);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
   }
 
   .wordmark__name {
     font-family: var(--font-mono);
-    font-size: 1.0625rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-size: var(--text-title-large);
+    font-weight: 500;
+    letter-spacing: 0;
   }
 
   .site-nav {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: var(--space-xs);
+    gap: 0;
+    min-width: 0;
   }
 
   .site-nav__link {
-    position: relative;
-    padding: 6px 2px;
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 10px;
+    white-space: nowrap;
+    border-radius: var(--shape-full);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-large);
     font-weight: 500;
+    letter-spacing: var(--tracking-label-large);
     text-decoration: none;
-    transition: color var(--duration-fast) ease;
+    transition:
+      background-color var(--dur-short) var(--ease-standard),
+      color var(--dur-short) var(--ease-standard);
   }
 
   .site-nav__link:hover {
-    color: var(--text);
-  }
-
-  /* Activo = subrayado de 2px que entra con scaleX, nunca un cambio de color. */
-  .site-nav__link::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    bottom: 0;
-    height: 2px;
-    background: var(--accent);
-    transform: scaleX(0);
-    transform-origin: left center;
-    transition: transform var(--duration-base) var(--ease-out);
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+    color: var(--on-surface);
   }
 
   .site-nav__link[data-active] {
-    color: var(--text);
-  }
-
-  .site-nav__link[data-active]::after {
-    transform: scaleX(1);
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
   }
 
   .site-header__actions {
@@ -263,41 +285,82 @@ const navItems = nav.map((item) => ({
     align-items: center;
     gap: 8px;
     height: 40px;
-    padding-inline: 10px;
-    border: 1px solid var(--border-input);
-    border-radius: var(--radius-sm);
-    color: var(--text-secondary);
+    padding-inline: 12px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--shape-full);
+    color: var(--on-surface-variant);
     text-decoration: none;
     transition:
-      background-color var(--duration-fast) ease,
-      color var(--duration-fast) ease;
+      background-color var(--dur-short) var(--ease-standard),
+      color var(--dur-short) var(--ease-standard);
   }
 
   .github-link:hover,
   .npm-link:hover {
-    background: var(--surface-elevated);
-    color: var(--text);
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+    color: var(--on-surface);
   }
 
   .npm-link__label {
     font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    letter-spacing: 0.02em;
+    font-size: var(--text-label-medium);
+    letter-spacing: var(--tracking-label-medium);
   }
 
   .github-link__stars {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    font-size: var(--text-caption);
-    color: var(--text-muted);
+    font-size: var(--text-label-medium);
+    color: var(--on-surface-variant);
+  }
+
+  .color-picker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    padding: 3px;
+    border: 1px solid var(--outline-variant);
+    border-radius: var(--shape-full);
+    background: var(--surface-container-low);
+  }
+
+  .color-swatch {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: var(--shape-full);
+    background: transparent;
+    transition: border-color var(--dur-short) var(--ease-standard);
+  }
+
+  .color-swatch__dot {
+    display: block;
+    width: 15px;
+    height: 15px;
+    border-radius: var(--shape-full);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  }
+
+  .color-swatch:hover {
+    border-color: var(--outline-variant);
+  }
+
+  .color-swatch[aria-pressed='true'] {
+    border-color: var(--primary);
+  }
+
+  .color-swatch[aria-pressed='true']:hover {
+    border-color: var(--primary);
   }
 
   .header-cta {
-    padding: 9px 20px;
+    padding-inline: 18px;
   }
 
-  /* ── Hamburguesa → ✕ (transform, no swap de ícono) ───────────────────── */
   .nav-toggle {
     display: none;
   }
@@ -314,11 +377,11 @@ const navItems = nav.map((item) => ({
   .nav-toggle__bars span {
     display: block;
     height: 2px;
-    border-radius: 0;
+    border-radius: var(--shape-full);
     background: currentColor;
     transition:
-      transform var(--duration-base) var(--ease-out),
-      opacity var(--duration-fast) ease;
+      transform var(--dur-medium) var(--ease-emphasized),
+      opacity var(--dur-short) var(--ease-standard);
   }
 
   .nav-toggle[aria-expanded='true'] .nav-toggle__bars span:nth-child(1) {
@@ -333,7 +396,6 @@ const navItems = nav.map((item) => ({
     transform: translateY(-6px) rotate(-45deg);
   }
 
-  /* ── Panel móvil ──────────────────────────────────────────────────────── */
   .mobile-nav {
     position: fixed;
     inset: var(--header-height) 0 0;
@@ -343,9 +405,9 @@ const navItems = nav.map((item) => ({
     justify-content: space-between;
     gap: var(--space-lg);
     padding: var(--space-lg) var(--container-pad) var(--space-xl);
-    background: var(--surface-elevated);
-    border-top: 1px solid var(--border);
-    box-shadow: var(--shadow-pop);
+    background: var(--surface-container-low);
+    border-top: 1px solid var(--outline-variant);
+    box-shadow: var(--elev-2);
     overflow-y: auto;
   }
 
@@ -356,35 +418,79 @@ const navItems = nav.map((item) => ({
   .mobile-nav__list {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 6px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .mobile-nav__link {
-    display: block;
-    padding: var(--space-xs) 0;
-    border-bottom: 1px solid var(--border);
-    color: var(--text);
-    font-size: var(--text-h4);
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 16px;
+    border-radius: var(--shape-full);
+    color: var(--on-surface-variant);
+    font-size: var(--text-title-medium);
+    font-weight: 500;
+    letter-spacing: var(--tracking-title-medium);
     text-decoration: none;
+    transition:
+      background-color var(--dur-short) var(--ease-standard),
+      color var(--dur-short) var(--ease-standard);
   }
 
-  .mobile-nav__link:hover,
+  .mobile-nav__link:hover {
+    background: color-mix(in srgb, var(--on-surface) 8%, transparent);
+    color: var(--on-surface);
+  }
+
   .mobile-nav__link[data-active] {
-    color: var(--accent);
+    background: var(--secondary-container);
+    color: var(--on-secondary-container);
   }
 
   .mobile-nav__foot {
     display: flex;
     flex-direction: column;
+    gap: var(--space-xs);
+  }
+
+  .mobile-nav__colors {
+    display: flex;
+    flex-direction: column;
     gap: var(--space-2xs);
+    margin-bottom: var(--space-2xs);
+  }
+
+  .mobile-nav__colors-label {
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label-medium);
+    text-transform: uppercase;
+  }
+
+  .mobile-nav__foot .btn {
+    width: 100%;
+  }
+
+  .site-header__colors {
+    display: inline-flex;
+  }
+
+  @media (max-width: 1400px) {
+    .github-link__stars {
+      display: none;
+    }
   }
 
   @media (max-width: 1024px) {
     .site-nav {
+      display: none;
+    }
+
+    .site-header__colors {
       display: none;
     }
 
@@ -398,6 +504,10 @@ const navItems = nav.map((item) => ({
   }
 
   @media (max-width: 640px) {
+    .site-header__actions {
+      gap: 4px;
+    }
+
     .github-link__stars,
     .npm-link__label {
       display: none;
@@ -413,7 +523,6 @@ const navItems = nav.map((item) => ({
       display: none;
     }
 
-    /* Objetivo táctil de 44px sin agrandar el ícono. */
     .site-header__actions :global(.btn--icon),
     .github-link,
     .npm-link {

@@ -1,27 +1,27 @@
-/* ── Skip link ───────────────────────────────────────────────────────────── */
+/* Utility layer for the fwinit landing: skip link, visibility helpers, reveal motion and inline pills. */
 .skip-link {
   position: fixed;
   top: var(--space-sm);
   left: var(--space-sm);
   z-index: 100;
   padding: 10px 18px;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: var(--text-small);
-  font-weight: 600;
+  border: 1px solid var(--primary);
+  border-radius: var(--shape-full);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--text-label-large);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label-large);
   text-decoration: none;
   transform: translateY(calc(-100% - var(--space-lg)));
-  transition: transform var(--duration-fast) var(--ease-out);
+  transition: transform var(--dur-short) var(--ease-emphasized);
 }
 
 .skip-link:focus-visible {
   transform: translateY(0);
-  color: var(--on-accent);
+  color: var(--on-primary);
 }
 
-/* ── Sólo para lectores de pantalla ──────────────────────────────────────── */
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -34,7 +34,6 @@
   border: 0;
 }
 
-/* ── Tipografía utilitaria ───────────────────────────────────────────────── */
 .mono {
   font-family: var(--font-mono);
 }
@@ -44,43 +43,38 @@
 }
 
 .accent {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .muted {
-  color: var(--text-muted);
+  color: var(--on-surface-variant);
 }
 
 .secondary {
-  color: var(--text-secondary);
+  color: var(--on-surface-variant);
 }
 
 .caption {
-  font-size: var(--text-caption);
-  line-height: 1.4;
-  color: var(--text-muted);
+  font-size: var(--text-body-small);
+  line-height: var(--leading-body-small);
+  letter-spacing: var(--tracking-body-small);
+  color: var(--on-surface-variant);
 }
 
 .nowrap {
   white-space: nowrap;
 }
 
-/* ── Secciones ancladas: el header fijo no tapa el título ────────────────── */
 [id] {
   scroll-margin-top: calc(var(--header-height) + var(--space-md));
 }
 
-/* ── Reveal aditivo ──────────────────────────────────────────────────────── */
-/* Sin JS (o sin IntersectionObserver) el contenido es visible: la clase `js`
-   la pone el script inline del head, y main.ts descubre cada bloque una vez.
-   Con movimiento reducido el navegador anula la transición y el estado final
-   llega igual, así que no hace falta un caso especial. */
 html.js [data-reveal] {
   opacity: 0;
   transform: translateY(12px);
   transition:
-    opacity var(--duration-reveal) var(--ease-out),
-    transform var(--duration-reveal) var(--ease-out);
+    opacity var(--dur-long) var(--ease-emphasized),
+    transform var(--dur-long) var(--ease-emphasized);
 }
 
 html.js [data-reveal][data-revealed] {
@@ -88,14 +82,14 @@ html.js [data-reveal][data-revealed] {
   transform: none;
 }
 
-/* ── Live region de conteos ──────────────────────────────────────────────── */
 .result-count {
-  color: var(--text-muted);
-  font-size: var(--text-caption);
+  color: var(--on-surface-variant);
+  font-size: var(--text-label-medium);
+  line-height: var(--leading-label-medium);
+  letter-spacing: var(--tracking-label-medium);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Lista de pills (flujo, targets, estilos) ────────────────────────────── */
 .pill-list {
   display: flex;
   flex-wrap: wrap;
@@ -109,45 +103,26 @@ html.js [data-reveal][data-revealed] {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface-elevated);
-  color: var(--text-secondary);
-  font-size: var(--text-caption);
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+  border-radius: var(--shape-full);
+  background: var(--surface-container-low);
+  color: var(--on-surface-variant);
+  font-size: var(--text-label-medium);
+  line-height: var(--leading-label-medium);
   font-weight: 500;
+  letter-spacing: var(--tracking-label-medium);
 }
 
 .pill--mono {
   font-family: var(--font-mono);
-  color: var(--text);
+  color: var(--on-surface);
 }
 
 .pill__dot {
   width: 6px;
   height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-}
-
-/* ── Marco lateral ─────────────────────────────────────────────────────────
-   Dos líneas punteadas en los bordes de la columna de contenido, como el marco
-   de la referencia. Es decorativo: `pointer-events: none` y `aria-hidden`, sin
-   altura de documento, así no participa del layout ni del foco. Por debajo del
-   header (z 50) y del panel móvil (z 45). */
-.page-lines {
-  position: fixed;
-  inset-block: 0;
-  left: 50%;
-  width: min(calc(100% - 32px), var(--container));
-  transform: translateX(-50%);
-  border-inline: var(--hairline-strong);
-  pointer-events: none;
-  z-index: 1;
-}
-
-@media (max-width: 640px) {
-  .page-lines {
-    display: none;
-  }
+  border-radius: var(--shape-full);
+  background: var(--primary);
 }

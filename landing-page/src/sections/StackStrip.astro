@@ -25,7 +25,7 @@ import type { TechIconName } from '../data/tech-icons';
 <style>
   .stack-strip {
     padding-block: var(--space-lg);
-    border-bottom: var(--hairline);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .stack-strip__inner {
@@ -34,13 +34,12 @@ import type { TechIconName } from '../data/tech-icons';
     gap: var(--space-xs);
   }
 
-  /* Título al costado y marcas en una sola fila: la franja de "logos" de la
-     referencia, con marcas reales en vez de clientes inventados. */
   .stack-strip__caption {
-    color: var(--text-muted);
-    font-size: var(--text-caption);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
+    line-height: var(--leading-label-medium);
     font-weight: 500;
-    letter-spacing: 0.1em;
+    letter-spacing: var(--tracking-label-medium);
     text-transform: uppercase;
   }
 
@@ -48,7 +47,7 @@ import type { TechIconName } from '../data/tech-icons';
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 10px var(--space-md);
+    gap: 8px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -58,20 +57,27 @@ import type { TechIconName } from '../data/tech-icons';
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: var(--text-secondary);
+    min-height: 32px;
+    padding: 0 12px;
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-full);
+    background: var(--surface-container-low);
+    color: var(--on-surface-variant);
     font-family: var(--font-mono);
-    font-size: var(--text-caption);
-    transition: color var(--duration-fast) ease;
+    font-size: var(--text-label-medium);
+    line-height: var(--leading-label-medium);
+    transition:
+      border-color var(--dur-short) var(--ease-standard),
+      color var(--dur-short) var(--ease-standard);
   }
 
   .stack-strip__item :global(.tech-icon) {
-    color: var(--text-muted);
-    transition: color var(--duration-fast) ease;
+    color: inherit;
   }
 
-  .stack-strip__item:hover,
-  .stack-strip__item:hover :global(.tech-icon) {
-    color: var(--text);
+  .stack-strip__item:hover {
+    border-color: var(--primary);
+    color: var(--on-surface);
   }
 
   @media (min-width: 1024px) {

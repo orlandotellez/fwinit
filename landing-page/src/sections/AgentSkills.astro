@@ -136,17 +136,19 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
   }
 
   .skill__name {
-    font-size: var(--text-h4);
-    font-weight: 600;
+    font-size: var(--text-title-large);
+    line-height: var(--leading-title-large);
+    font-weight: 500;
   }
 
   .skill__output {
     margin-top: auto;
     padding-top: var(--space-2xs);
-    border-top: var(--hairline);
-    color: var(--text-muted);
-    font-size: var(--text-caption);
-    line-height: 1.5;
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-small);
+    line-height: var(--leading-body-small);
+    letter-spacing: var(--tracking-body-small);
   }
 
   .skills__panels {
@@ -176,7 +178,9 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
   }
 
   .skills__panel-head h3 {
-    font-size: var(--text-h4);
+    font-size: var(--text-title-medium);
+    line-height: var(--leading-title-medium);
+    font-weight: 500;
   }
 
   .styles {
@@ -194,19 +198,21 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
     align-items: baseline;
     gap: var(--space-2xs);
     padding-block: 10px;
-    border-top: var(--hairline);
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 45%, transparent);
   }
 
   .styles__text {
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .catalog {
     padding: var(--space-xs);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-m);
+    background: var(--surface-container-lowest);
   }
 
   .catalog__title {
@@ -217,8 +223,8 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
   }
 
   .catalog__title :global(.mono) {
-    color: var(--accent);
-    font-size: var(--text-small);
+    color: var(--primary);
+    font-size: var(--text-body-medium);
   }
 
   .catalog__counts {
@@ -238,16 +244,16 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
 
   .catalog__value {
     font-family: var(--font-mono);
-    font-size: var(--text-h4);
-    font-weight: 600;
-    color: var(--text);
+    font-size: var(--text-title-large);
+    font-weight: 500;
+    color: var(--on-surface);
   }
 
   .catalog__label {
-    color: var(--text-muted);
-    font-size: var(--text-caption);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-small);
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking-label-small);
   }
 
   .dirs,
@@ -267,34 +273,36 @@ import { agentDirs, agentSkills, catalog, designStyles, globalTargets } from '..
     justify-content: space-between;
     gap: var(--space-2xs);
     padding-block: 8px;
-    border-top: var(--hairline);
-    font-size: var(--text-small);
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 45%, transparent);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .dirs li :global(code) {
     background: none;
     padding: 0;
-    color: var(--accent);
+    color: var(--primary);
     font-size: var(--text-code);
   }
 
   .dirs li span,
   .targets__name {
-    color: var(--text-secondary);
+    color: var(--on-surface-variant);
   }
 
   .targets__path {
     background: none;
     padding: 0;
-    color: var(--text-muted);
-    font-size: var(--text-caption);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .skills__note {
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   @media (max-width: 900px) {

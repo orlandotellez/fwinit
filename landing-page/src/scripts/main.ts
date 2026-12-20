@@ -1,5 +1,9 @@
 const THEME_KEY = 'fwinit:theme';
+const COLOR_KEY = 'fwinit:color';
+const COLOR_THEMES = ['rosa', 'morado', 'rojo', 'azul', 'verde', 'gris', 'amarillo'] as const;
 const LAYER_PARAM = 'capa';
+
+type ColorTheme = (typeof COLOR_THEMES)[number];
 
 let started = false;
 
@@ -9,6 +13,7 @@ function init(): void {
 
   initHeader();
   initTheme();
+  initColor();
   initMobileNav();
   initTabs();
   initCopy();
@@ -75,6 +80,41 @@ function initTheme(): void {
   const media = window.matchMedia('(prefers-color-scheme: light)');
   media.addEventListener('change', () => {
     if (!document.documentElement.dataset.theme) syncThemeToggles();
+  });
+}
+
+function isColorTheme(value: string | null): value is ColorTheme {
+  return value !== null && (COLOR_THEMES as readonly string[]).includes(value);
+}
+
+function currentColor(): ColorTheme {
+  const value = document.documentElement.dataset.color ?? null;
+  return isColorTheme(value) ? value : 'rosa';
+}
+
+function syncColorToggles(): void {
+  const color = currentColor();
+  for (const button of document.querySelectorAll<HTMLElement>('[data-color-btn]')) {
+    button.setAttribute('aria-pressed', button.dataset.colorBtn === color ? 'true' : 'false');
+  }
+}
+
+function initColor(): void {
+  if (!isColorTheme(document.documentElement.dataset.color ?? null)) {
+    document.documentElement.dataset.color = 'rosa';
+  }
+  syncColorToggles();
+
+  document.addEventListener('click', (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>('[data-color-btn]');
+    const name = button?.dataset.colorBtn ?? null;
+    if (!isColorTheme(name)) return;
+    document.documentElement.dataset.color = name;
+    try {
+      localStorage.setItem(COLOR_KEY, name);
+    } catch {
+    }
+    syncColorToggles();
   });
 }
 

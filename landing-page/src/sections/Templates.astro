@@ -80,12 +80,11 @@ const filters = [
     gap: var(--space-2xs);
     margin-bottom: var(--space-md);
     padding-bottom: var(--space-sm);
-    border-bottom: var(--hairline);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .templates__grid {
     align-items: stretch;
-    /* Ocultar tarjetas al filtrar no debe provocar saltos de scroll. */
     content-visibility: auto;
   }
 

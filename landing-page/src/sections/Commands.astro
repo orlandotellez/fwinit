@@ -168,12 +168,13 @@ fwinit skills --global all --remove`}
   }
 
   .commands__flags-title {
-    font-size: var(--text-h4);
+    font-size: var(--text-title-large);
+    line-height: var(--leading-title-large);
   }
 
   .commands__flags-note {
     margin-top: 4px;
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   .flags {
@@ -188,7 +189,7 @@ fwinit skills --global all --remove`}
     grid-template-columns: minmax(0, 1fr);
     gap: 2px;
     padding-block: var(--space-2xs);
-    border-top: var(--hairline);
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .flags__row dt {
@@ -197,7 +198,7 @@ fwinit skills --global all --remove`}
 
   .flags__row dt :global(code) {
     background: none;
-    color: var(--accent);
+    color: var(--primary);
     padding: 0;
     font-size: var(--text-code);
     white-space: normal;
@@ -205,8 +206,10 @@ fwinit skills --global all --remove`}
 
   .flags__row dd {
     margin: 0;
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   @media (max-width: 900px) {

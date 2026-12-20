@@ -22,6 +22,16 @@ export const nav = [
   { href: '#faq', label: 'FAQ' },
 ] as const;
 
+export const colorThemes = [
+  { id: 'rosa', label: 'Rosa', hex: '#98316A' },
+  { id: 'morado', label: 'Morado', hex: '#6750A4' },
+  { id: 'rojo', label: 'Rojo', hex: '#A62B27' },
+  { id: 'azul', label: 'Azul', hex: '#1A5EAB' },
+  { id: 'verde', label: 'Verde', hex: '#157130' },
+  { id: 'gris', label: 'Gris', hex: '#5C5E63' },
+  { id: 'amarillo', label: 'Amarillo', hex: '#735C00' },
+] as const;
+
 export const packageManagers = [
   { id: 'pnpm', label: 'pnpm', command: 'pnpm add -g fwinit' },
   { id: 'npm', label: 'npm', command: 'npm install -g fwinit' },

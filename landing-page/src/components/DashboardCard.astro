@@ -1,5 +1,4 @@
 ---
-// Tarjeta de dashboard del catálogo con captura, sistema, app, descripción, comando y demo.
 import { ArrowUpRight, Copy, Terminal } from 'lucide-astro';
 import type { Dashboard } from '../data/dashboards';
 
@@ -79,8 +78,8 @@ const titleId = `dashboard-${dashboard.id}`;
 
   .dash-card__media {
     aspect-ratio: 16 / 10;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+    background: var(--surface-container);
     overflow: hidden;
   }
 
@@ -107,13 +106,15 @@ const titleId = `dashboard-${dashboard.id}`;
   }
 
   .dash-card__title {
-    font-size: var(--text-h4);
-    line-height: var(--leading-h3);
+    font-size: var(--text-title-large);
+    line-height: var(--leading-title-large);
   }
 
   .dash-card__desc {
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .dash-card__foot {
@@ -122,7 +123,7 @@ const titleId = `dashboard-${dashboard.id}`;
     gap: var(--space-2xs);
     margin-top: auto;
     padding-top: var(--space-sm);
-    border-top: var(--hairline);
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .dash-card__actions {
@@ -139,11 +140,11 @@ const titleId = `dashboard-${dashboard.id}`;
     gap: 6px;
     min-width: 0;
     padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    color: var(--text-secondary);
-    font-size: var(--text-caption);
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-s);
+    background: var(--surface-container-lowest);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
     line-height: 1.5;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -151,23 +152,15 @@ const titleId = `dashboard-${dashboard.id}`;
 
   .dash-card__cmd :global(svg) {
     margin-top: 3px;
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   .dash-card__copy {
     flex: none;
-    padding: 6px 10px;
   }
 
   .dash-card__demo {
     align-self: flex-start;
-    font-size: var(--text-caption);
-    color: var(--accent);
-    text-decoration: none;
-  }
-
-  .dash-card__demo:hover {
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    font-size: var(--text-label-medium);
   }
 </style>

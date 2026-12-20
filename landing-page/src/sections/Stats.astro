@@ -106,17 +106,19 @@ const cards = [
   }
 
   .stat__value {
-    color: var(--text);
+    color: var(--primary);
     font-family: var(--font-mono);
-    font-size: clamp(2.75rem, 4.6vw, 3.5rem);
-    font-weight: 600;
+    font-size: clamp(2.25rem, 4.2vw, var(--text-display-medium));
+    font-weight: 400;
     line-height: 1;
-    letter-spacing: -0.03em;
+    letter-spacing: -0.02em;
   }
 
   .stat__label {
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .stat__rows {
@@ -125,7 +127,7 @@ const cards = [
     margin: 0;
     padding: 0;
     list-style: none;
-    border-top: var(--hairline);
+    border-top: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .stat__row {
@@ -134,19 +136,20 @@ const cards = [
     justify-content: space-between;
     gap: var(--space-xs);
     padding-block: 10px;
-    border-bottom: var(--hairline);
-    font-size: var(--text-caption);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+    font-size: var(--text-label-medium);
+    line-height: var(--leading-label-medium);
   }
 
   .stat__row-key {
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
     text-transform: uppercase;
-    letter-spacing: 0.07em;
+    letter-spacing: var(--tracking-label-medium);
     flex: none;
   }
 
   .stat__row-value {
-    color: var(--text-secondary);
+    color: var(--on-surface-variant);
     font-family: var(--font-mono);
     text-align: right;
   }
@@ -163,13 +166,12 @@ const cards = [
   .stat__link {
     margin-top: auto;
     padding-top: var(--space-2xs);
-    color: var(--accent);
   }
 
   .stats__note {
     margin-top: var(--space-md);
     text-align: center;
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   @media (max-width: 700px) {

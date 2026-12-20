@@ -73,9 +73,9 @@ const { items, idPrefix, label, defaultId = items[0].id, hint } = Astro.props;
   }
 
   .install__box {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--surface-elevated);
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-l);
+    background: var(--surface-container-lowest);
     overflow: hidden;
   }
 
@@ -92,15 +92,15 @@ const { items, idPrefix, label, defaultId = items[0].id, hint } = Astro.props;
 
   .install__prompt {
     flex: none;
-    color: var(--accent);
+    color: var(--primary);
     font-size: var(--text-code);
-    font-weight: 600;
+    font-weight: 500;
   }
 
   .install__cmd {
     min-width: 0;
     overflow-x: auto;
-    color: var(--text);
+    color: var(--on-surface);
     font-size: var(--text-code);
   }
 
@@ -113,8 +113,6 @@ const { items, idPrefix, label, defaultId = items[0].id, hint } = Astro.props;
     margin-inline-start: auto;
   }
 
-  /* Las tabs viven debajo del comando, como en la referencia: la caja muestra
-     el resultado y las opciones quedan al costado de los pies. */
   .install__bar {
     display: flex;
     align-items: center;
@@ -125,11 +123,9 @@ const { items, idPrefix, label, defaultId = items[0].id, hint } = Astro.props;
   }
 
   .install__hint {
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
-  /* En pantallas angostas el hint "global" sobra: el panel que lo contiene ya
-     dice "Instalación global" en su etiqueta. */
   @media (max-width: 480px) {
     .install__hint {
       display: none;

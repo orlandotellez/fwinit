@@ -1,12 +1,7 @@
 ---
-import '@fontsource-variable/inter/wght.css';
-import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../styles/tokens.css';
 import '../styles/base.css';
 import '../styles/utilities.css';
-
-import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url';
-import monoLatin from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 
 import Footer from '../components/Footer.astro';
 import Header from '../components/Header.astro';
@@ -30,22 +25,27 @@ const socialImage = new URL('/og.svg', base).href;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es" data-color="rosa">
   <head>
     <meta charset="UTF-8" />
 
     <script is:inline>
       (function () {
+        var root = document.documentElement;
         try {
           var stored = localStorage.getItem('fwinit:theme');
           if (stored === 'light' || stored === 'dark') {
-            document.documentElement.dataset.theme = stored;
+            root.dataset.theme = stored;
           }
-        } catch (error) {
-          /* storage bloqueado: se sigue con la preferencia del sistema */
-        }
-        /* Sólo con JS se habilita el reveal; sin JS todo queda visible. */
-        document.documentElement.classList.add('js');
+        } catch (error) {}
+        var allowed = ['rosa', 'morado', 'rojo', 'azul', 'verde', 'gris', 'amarillo'];
+        var color = 'rosa';
+        try {
+          var storedColor = localStorage.getItem('fwinit:color');
+          if (storedColor && allowed.indexOf(storedColor) !== -1) color = storedColor;
+        } catch (error) {}
+        root.dataset.color = color;
+        root.classList.add('js');
       })();
     </script>
 
@@ -55,11 +55,9 @@ const socialImage = new URL('/og.svg', base).href;
     <link rel="canonical" href={canonical} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="sitemap" href="/sitemap.xml" />
-    <link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />
-    <link rel="preload" href={monoLatin} as="font" type="font/woff2" crossorigin />
     <meta name="generator" content={Astro.generator} />
-    <meta name="theme-color" content="#07090f" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#181114" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#FFF7FA" media="(prefers-color-scheme: light)" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
@@ -78,7 +76,6 @@ const socialImage = new URL('/og.svg', base).href;
   </head>
 
   <body id="top">
-    <div class="page-lines" aria-hidden="true"></div>
     <a class="skip-link" href="#main">Saltar al contenido</a>
     <Header />
     <main id="main">

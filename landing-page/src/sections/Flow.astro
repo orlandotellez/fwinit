@@ -61,16 +61,17 @@ const flow = [
     display: inline-flex;
     flex-direction: column;
     gap: 0;
-    padding: 8px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-pill);
-    background: var(--surface-elevated);
+    padding: 8px 18px;
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 70%, transparent);
+    border-radius: var(--shape-full);
+    background: var(--surface-container-low);
   }
 
   .flow__label {
-    color: var(--text);
-    font-size: var(--text-small);
-    font-weight: 600;
+    color: var(--on-surface);
+    font-size: var(--text-title-small);
+    line-height: var(--leading-title-small);
+    font-weight: 500;
   }
 
   .flow__pill--mono .flow__label {
@@ -79,20 +80,21 @@ const flow = [
   }
 
   .flow__detail {
-    color: var(--text-muted);
-    font-size: var(--text-caption);
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-small);
+    line-height: var(--leading-label-small);
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: var(--tracking-label-small);
   }
 
   .flow__arrow {
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   .flow__note {
     margin-top: var(--space-sm);
     text-align: center;
-    color: var(--text-muted);
+    color: var(--on-surface-variant);
   }
 
   @media (max-width: 700px) {
@@ -107,7 +109,7 @@ const flow = [
     }
 
     .flow__pill {
-      border-radius: var(--radius-md);
+      border-radius: var(--shape-m);
       text-align: center;
     }
 

@@ -1,9 +1,10 @@
-# Landing de fwinit — sistema docs-starship
+# Landing de fwinit — Material Design 3
 
-Landing oficial de **fwinit**, construida con Astro 7 y el sistema de diseño
-**docs-starship** (el de `skills/design/docs-starship/`). Estática, sin runtime de
-framework, con tema claro y oscuro completos, tokens medidos por WCAG y contenido que
-sólo describe lo que el repo ya implementa.
+Landing oficial de **fwinit**, construida con Astro 7 y el sistema de diseño **Material
+Design 3** tal como está implementado en `material-web/` (galería MD3, dashboards MD3 y
+las paletas de `material-web/index.html`). Estática, sin runtime de framework, con tema
+claro y oscuro completos, siete temas de color de marca y contenido que sólo describe lo
+que el repo ya implementa.
 
 ## Requisitos
 
@@ -37,12 +38,15 @@ npm run preview
 ```
 src/
 ├── styles/
-│   ├── tokens.css       # roles de color (dark en :root + light), tipos, spacing
-│   ├── base.css         # reset, tipografía, layout, botones, cards, code, tabs, accordion
+│   ├── tokens.css       # roles de color MD3 + 7 paletas en claro/oscuro, formas,
+│   │                    # elevación, movimiento y escala tipográfica
+│   ├── base.css         # reset, tipografía, layout, botones, cards, chips, tabs,
+│   │                    # code blocks, accordion
 │   └── utilities.css    # skip-link, reveal, pills, helpers
-├── layouts/Layout.astro  # head, anti-flash del tema, SEO/OG, fuentes, skip-link
+├── layouts/Layout.astro  # head, boot anti-flash de tema y color, SEO/OG, skip-link
 ├── components/
-│   ├── Header.astro      # fijo 72px, nav centrada, CTA, scroll-spy, panel móvil
+│   ├── Header.astro      # top app bar fija de 72px, nav centrada, selector de color,
+│   │                     # toggle de tema, CTA, panel móvil
 │   ├── Footer.astro      # marca + tres columnas de links + barra legal
 │   ├── ThemeToggle.astro # único escritor de data-theme
 │   ├── TerminalPanel.astro # momento de producto: demo animada de la CLI + árbol
@@ -55,7 +59,8 @@ src/
 ├── sections/             # hero · strip de stacks · value props (texto + 2 cards)
 │                         # stats (2 tarjetas con número real) · plantillas · comandos
 │                         # skills · pasos · flujo · FAQ · CTA final
-├── data/                 # datos reales: plantillas, dashboards, skills, sitio y versión
+├── data/                 # datos reales: plantillas, dashboards, skills, sitio,
+│                         # paletas de marca y versión
 ├── lib/github.ts         # estrellas resueltas en build (con fallback)
 ├── scripts/main.ts       # un solo entry, listeners delegados
 └── pages/
@@ -85,12 +90,11 @@ diseño (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`) ×
 
 ## Composición
 
-La estructura sigue la referencia de landing SaaS que pidió el usuario —hero centrado con
-píldora de estado, CTA único y panel de producto; franja de stacks; bloque de texto + dos
-tarjetas; dos tarjetas grandes con número real; secciones con título centrado— **sin copiar sus
-efectos**: el resplandor azul de la referencia se reemplazó por un marco plano en
-`--accent-soft` alrededor del panel del hero, porque el sistema docs-starship prohíbe gradientes
-y glow como identidad y resuelve la jerarquía con superficies y hairlines medidas.
+La estructura sigue la referencia de landing SaaS que pidió el usuario —hero con CTA y
+panel de producto; franja de stacks; bloque de texto + dos tarjetas; dos tarjetas grandes
+con número real; secciones con título centrado— resuelta con componentes MD3: superficies
+tonales (`surface-container-*`), tarjetas con borde `outline-variant` y elevación al
+hover, chips de filtro, pills y botones filled/tonal/outlined con state layers.
 
 ## De dónde sale el contenido
 
@@ -111,18 +115,66 @@ Nada de lo que se muestra es inventado:
 Al agregar una plantilla al CLI, hay que sumarla a `src/data/templates.ts` para que
 aparezca en la grilla y en los conteos.
 
-## Sistema de diseño
+## Sistema de diseño (Material Design 3)
 
-- Un solo acento (`--accent`) con su escala; el resto son superficies, textos y bordes.
-- Jerarquía por tamaño, peso y superficie: las tarjetas en reposo tienen **borde**, no sombra.
-- Inter para UI, JetBrains Mono para todo lo que nombre una entidad instalable.
-- Esquinas rectas: `--radius-sm`, `--radius-md` y `--radius-pill` valen `0` (roles con nombre para poder volver atrás cambiando tres valores).
-- Líneas estructurales punteadas (`--hairline` / `--hairline-strong`): marco lateral fijo de la
-  columna de contenido y separadores de sección. Los controles (`--border-input`), las tarjetas y
-  las ventanas de código quedan sólidos para no perder legibilidad ni la señal de foco.
-- Tema: oscuro por defecto en `:root`, claro como hermano completo. La preferencia vive
-  en `localStorage` (`fwinit:theme`); el script inline del `<head>` la aplica antes del
-  primer paint y el toggle sólo escribe cambios.
+La fuente de verdad es `material-web/`: los tokens y componentes de
+`design/md3-gallery/01-galeria-material-design-3.html`, los dashboards
+`dashboards/md3/*/assets/styles.css` y los bloques `:root[data-color=...]` de
+`material-web/index.html`. La landing reproduce ese sistema en `src/styles/`.
+
+### Tokens de color y paletas
+
+- Roles MD3 completos: `primary`, `on-primary`, `primary-container`, `on-primary-container`,
+  `secondary*`, `tertiary*`, `error*`, `surface`, `on-surface`, `surface-variant`,
+  `on-surface-variant`, `outline`, `outline-variant`, `surface-container-lowest/low/…/highest`,
+  `inverse-surface`, `inverse-on-surface`, `inverse-primary`, `scrim`.
+- **Rosa por defecto** (`#98316A`), igual que los dashboards MD3. `data-color` sobre
+  `<html>` elige entre las siete paletas de marca: `rosa`, `morado`, `rojo`, `azul`,
+  `verde`, `gris` y `amarillo`; cada una tiene su variante clara y oscura y los roles de
+  `error` se comparten, como en `material-web/index.html`.
+- El tema claro es la base de `:root`; el oscuro responde a `data-theme="dark"` y, sin
+  elección guardada, a `prefers-color-scheme: dark`.
+- La paleta se aplica antes del primer paint desde el script inline de `Layout.astro`,
+  leyendo `localStorage['fwinit:color']` (default `rosa`). El selector compacto del header
+  (siete swatches con `role="group"`, `aria-label` y `aria-pressed`, repetido en el panel
+  móvil) escribe `data-color` y persiste la elección; `initColor` en `src/scripts/main.ts`
+  mantiene el estado presionado sincronizado.
+- El toggle claro/oscuro sigue igual: `fwinit:theme` en `localStorage`, `data-theme` en
+  `<html>` y el mismo script inline de arranque.
+
+### Tipografía, formas, elevación y movimiento
+
+- Stack del sistema, sin fuentes remotas ni dependencias nuevas:
+  `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` para
+  UI y `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` para código.
+- Escala tipográfica MD3 completa (display, headline, title, body y label en large/medium/small)
+  expuesta como tokens `--text-*`, `--leading-*`, `--tracking-*`.
+- Formas `--shape-none` a `--shape-full` (4, 8, 12, 16, 28 y pill); botones, chips y tabs
+  usan pill, tarjetas `--shape-l` y bloques de código `--shape-l`.
+- Elevación `--elev-0` a `--elev-5` con los valores claro/oscuro de la galería.
+- Movimiento con `--ease-emphasized`, `--ease-standard`, `--dur-short/medium/long`; con
+  `prefers-reduced-motion` las transiciones se anulan.
+- La sintaxis de los code blocks se mapea a roles MD3 (`primary`, `tertiary`, `secondary`,
+  `error`, `on-surface-variant`) para heredar el contraste de cada paleta.
+
+### Componentes
+
+- Botones filled (`btn--primary`), tonal (`btn--secondary`), outlined (`btn--ghost`) e icon
+  buttons circulares, todos con state layer (`::before`) y foco visible de 3px en `primary`.
+- Tarjetas tonales (`surface-container-low` + borde `outline-variant`), hover con borde
+  `primary` y `--elev-2`.
+- Filter chips con `aria-pressed`, tabs segmentadas de package manager, top app bar con
+  blur y borde `outline-variant`, badges/chips tonales, accordion tipo lista MD3.
+- El foco nunca se quita: `:focus-visible` usa un outline de 3px en el color primario de la
+  paleta activa.
+
+### Contraste y accesibilidad
+
+- Las paletas son los valores medidos de `material-web`, pensados para WCAG AA sobre sus
+  superficies pares en claro y oscuro; los textos usan siempre `on-*` sobre su rol.
+- Skip-link, `:focus-visible` en todo focusable, `html.js` para reveal aditivo, panel móvil
+  con focus trap y `Esc`, tabs ARIA con navegación por flechas, `aria-live` para conteos y
+  copias, y `prefers-reduced-motion`.
 
 ## Demo animada de la CLI
 
@@ -137,19 +189,11 @@ git, muestra el resumen del scaffold y termina con `cd mi-proyecto && ls -a`.
 - Reserva la altura final antes de empezar, así el panel no empuja el hero mientras escribe.
 - El contenedor animado es `aria-hidden` y hay un resumen textual para lectores de pantalla.
 
-## Accesibilidad
-
-- Skip-link, `:focus-visible` en todo focusable, `--border-input` (≥ 3:1) en controles.
-- Sin JS la página se ve completa: el reveal es aditivo y `html.js` lo habilita.
-- Panel móvil con focus trap, `Esc` y bloqueo de scroll; tabs con roles ARIA y
-  navegación por flechas; conteos y copias anunciados por `aria-live`.
-- `prefers-reduced-motion` anula transiciones y scroll suave.
-
 ## Imagen social
 
-`public/og.svg` es un SVG de 1200×630 como default. Algunas plataformas no renderizan
-SVG en OG: si vas a difundir la landing, reemplazalo por un PNG de 1200×630 y actualizá
-los tags `og:image` / `twitter:image` en `src/layouts/Layout.astro`.
+`public/og.svg` es un SVG de 1200×630 como default, con los colores de la paleta rosa MD3.
+Algunas plataformas no renderizan SVG en OG: si vas a difundir la landing, reemplazalo por un
+PNG de 1200×630 y actualizá los tags `og:image` / `twitter:image` en `src/layouts/Layout.astro`.
 
 ## Deploy
 

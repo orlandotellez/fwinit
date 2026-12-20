@@ -1,5 +1,4 @@
 ---
-// Página del catálogo de dashboards con filtros por sistema de diseño y app.
 import Layout from '../layouts/Layout.astro';
 import SectionHead from '../components/SectionHead.astro';
 import DashboardCard from '../components/DashboardCard.astro';
@@ -116,7 +115,7 @@ const appCount = apps.length;
     gap: var(--space-sm);
     margin-bottom: var(--space-lg);
     padding-bottom: var(--space-sm);
-    border-bottom: var(--hairline);
+    border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
   }
 
   .catalog__filters {
@@ -132,10 +131,11 @@ const appCount = apps.length;
   }
 
   .filter-group__label {
-    color: var(--text-muted);
-    font-size: var(--text-caption);
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
+    line-height: var(--leading-label-medium);
+    font-weight: 500;
+    letter-spacing: var(--tracking-label-medium);
     text-transform: uppercase;
   }
 

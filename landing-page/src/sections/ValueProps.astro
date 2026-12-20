@@ -72,22 +72,22 @@ const cards = [
   }
 
   .value__title {
-    font-size: clamp(1.6rem, 2.6vw, var(--text-h2));
+    font-size: clamp(1.75rem, 2.6vw, var(--text-headline-large));
     max-width: 18ch;
   }
 
   .value__lede {
     max-width: 42ch;
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .value__link {
     margin-top: var(--space-2xs);
   }
 
-  /* Tarjeta centrada: ícono en círculo, título y texto al medio, como en la
-     referencia. La superficie es la misma de siempre (elevated + hairline). */
   .value__card {
     display: flex;
     flex-direction: column;
@@ -101,30 +101,33 @@ const cards = [
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 52px;
-    height: 52px;
+    width: 56px;
+    height: 56px;
     margin-bottom: var(--space-2xs);
-    border: 1px solid var(--accent-border);
-    border-radius: var(--radius-pill);
-    background: var(--accent-soft);
-    color: var(--accent);
+    border-radius: var(--shape-full);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
   }
 
   .value__card-title {
-    font-size: var(--text-h4);
+    font-size: var(--text-title-large);
+    line-height: var(--leading-title-large);
   }
 
   .value__card-text {
-    color: var(--text-secondary);
-    font-size: var(--text-small);
+    color: var(--on-surface-variant);
+    font-size: var(--text-body-medium);
+    line-height: var(--leading-body-medium);
+    letter-spacing: var(--tracking-body-medium);
   }
 
   .value__meta {
     margin-top: auto;
     padding-top: var(--space-2xs);
     background: none;
-    color: var(--text-muted);
-    font-size: var(--text-caption);
+    padding-inline: 0;
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
   }
 
   @media (max-width: 1024px) {

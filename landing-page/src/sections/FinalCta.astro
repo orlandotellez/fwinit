@@ -42,8 +42,9 @@ import { packageManagers, site } from '../data/site';
 <style>
   .cta {
     padding-block: var(--space-4xl);
-    background: var(--accent-soft);
-    border-block: 1px solid var(--accent-border);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+    border-block: 1px solid color-mix(in srgb, var(--primary) 25%, transparent);
   }
 
   .cta__inner {
@@ -55,13 +56,22 @@ import { packageManagers, site } from '../data/site';
     max-width: 720px;
   }
 
+  .cta .eyebrow {
+    background: var(--surface-container-lowest);
+    color: var(--on-surface);
+  }
+
   .cta__title {
-    font-size: clamp(1.75rem, 3.4vw, var(--text-h2));
+    color: var(--on-primary-container);
+    font-size: clamp(1.75rem, 3.4vw, var(--text-headline-large));
   }
 
   .cta__lede {
     max-width: 56ch;
-    color: var(--text-secondary);
+    color: var(--on-primary-container);
+    font-size: var(--text-body-large);
+    line-height: var(--leading-body-large);
+    letter-spacing: var(--tracking-body-large);
   }
 
   .cta__install {
@@ -70,8 +80,29 @@ import { packageManagers, site } from '../data/site';
     text-align: left;
   }
 
-  .cta__install :global(.install) {
-    background: var(--surface-elevated);
+  .cta__install :global(.install__box) {
+    background: var(--surface-container-lowest);
+  }
+
+  .cta__install :global(.install__hint) {
+    color: var(--on-primary-container);
+  }
+
+  .cta__install :global(.tabs) {
+    border-color: color-mix(in srgb, var(--on-primary-container) 40%, transparent);
+  }
+
+  .cta__install :global(.tab) {
+    color: var(--on-primary-container);
+  }
+
+  .cta__install :global(.tab + .tab) {
+    border-left-color: color-mix(in srgb, var(--on-primary-container) 40%, transparent);
+  }
+
+  .cta__install :global(.tab[aria-selected='true']) {
+    background: var(--surface-container-lowest);
+    color: var(--on-surface);
   }
 
   .cta__actions {
@@ -83,7 +114,7 @@ import { packageManagers, site } from '../data/site';
   }
 
   .cta__note {
-    color: var(--text-muted);
+    color: var(--on-primary-container);
   }
 
   @media (max-width: 480px) {
