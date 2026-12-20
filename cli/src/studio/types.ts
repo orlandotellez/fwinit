@@ -156,6 +156,18 @@ export interface SpecFile {
   warnings: string[];
 }
 
+/** Imagen de `specs/` lista para servir como bytes crudos. */
+export interface SpecAsset {
+  /** POSIX path relative to the specs root. */
+  path: string;
+  /** Absolute path on disk. */
+  absolutePath: string;
+  contentType: "image/png" | "image/jpeg" | "image/webp";
+  bytes: number;
+  modified: string;
+  data: Uint8Array;
+}
+
 /** A directory that `specs.ts` may serve a file from. */
 export interface SpecsRoots {
   specsRoot: string;

@@ -12,7 +12,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { buildSpecsTree, readSpecFile, SpecPathError } from "./specs.js";
+import { buildSpecsTree, readSpecAsset, readSpecFile, SpecPathError } from "./specs.js";
 import type { SpecNode, SpecsTree } from "./types.js";
 
 const scratch: string[] = [];
@@ -24,7 +24,7 @@ async function makeDir(prefix: string): Promise<string> {
 }
 
 /** Crea un proyecto temporal con los archivos dados (rutas relativas). */
-async function makeProject(files: Record<string, string>): Promise<string> {
+async function makeProject(files: Record<string, string | Uint8Array>): Promise<string> {
   const root = await makeDir("fwinit-studio-project-");
   for (const [relative, content] of Object.entries(files)) {
     const full = join(root, relative);
@@ -35,10 +35,11 @@ async function makeProject(files: Record<string, string>): Promise<string> {
 }
 
 /** Proyecto con `specs/` y un directorio `outside/` hermano de specs. */
-async function makeProjectWithOutside(files: Record<string, string>) {
+async function makeProjectWithOutside(files: Record<string, string | Uint8Array>) {
   const root = await makeProject(files);
   const outside = await makeDir("fwinit-studio-outside-");
   await writeFile(join(outside, "secret.md"), "# Secret\n");
+  await writeFile(join(outside, "secret.png"), new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
   return { root, outside };
 }
 
@@ -287,5 +288,88 @@ describe("readSpecFile", () => {
     );
 
     expect(file.path).toBe("docs/guide.md");
+  });
+});
+
+describe("readSpecAsset", () => {
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  test("happy path: lee bytes y content-type de png, jpg, jpeg y webp", async () => {
+    const root = await makeProject({
+      "specs/docs/flow.png": png,
+      "specs/docs/foto.jpg": new Uint8Array([0xff, 0xd8, 0xff]),
+      "specs/docs/foto2.jpeg": new Uint8Array([0xff, 0xd8, 0xfe]),
+      "specs/docs/plano.webp": new Uint8Array([0x52, 0x49, 0x46, 0x46]),
+    });
+    const roots = { specsRoot: join(root, "specs"), projectRoot: root };
+
+    const image = await readSpecAsset(roots, "./docs/flow.png");
+    expect(image.path).toBe("docs/flow.png");
+    expect(image.absolutePath).toBe(join(root, "specs", "docs", "flow.png"));
+    expect(image.contentType).toBe("image/png");
+    expect(image.bytes).toBe(png.byteLength);
+    expect(image.modified).toBe((await stat(image.absolutePath)).mtime.toISOString());
+    expect(Array.from(image.data)).toEqual(Array.from(png));
+
+    const cases: Array<[string, string]> = [
+      ["docs/foto.jpg", "image/jpeg"],
+      ["docs/foto2.jpeg", "image/jpeg"],
+      ["docs/plano.webp", "image/webp"],
+    ];
+    for (const [path, contentType] of cases) {
+      const asset = await readSpecAsset(roots, path);
+      expect(asset.contentType as string).toBe(contentType);
+      expect(asset.path).toBe(path);
+    }
+  });
+
+  test("rechaza con SpecPathError 'invalid' vacío, NUL y rutas absolutas", async () => {
+    const root = await makeProject({ "specs/docs/flow.png": png });
+    const roots = { specsRoot: join(root, "specs"), projectRoot: root };
+
+    for (const bad of ["", "docs/\u0000x.png", join(root, "specs", "docs", "flow.png")]) {
+      const error = await readSpecAsset(roots, bad).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SpecPathError);
+      expect((error as SpecPathError).code).toBe("invalid");
+    }
+  });
+
+  test("rechaza con 'outside' traversal y symlink que sale de specs/", async () => {
+    const { root, outside } = await makeProjectWithOutside({
+      "specs/docs/flow.png": png,
+    });
+    await symlink(join(outside, "secret.png"), join(root, "specs", "docs", "link.png"));
+    const roots = { specsRoot: join(root, "specs"), projectRoot: root };
+
+    for (const bad of ["../secret.png", "docs/../../secret.png", "docs/link.png"]) {
+      const error = await readSpecAsset(roots, bad).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SpecPathError);
+      expect((error as SpecPathError).code).toBe("outside");
+    }
+  });
+
+  test("rechaza con 'missing' una imagen inexistente", async () => {
+    const root = await makeProject({ "specs/docs/flow.png": png });
+    const error = await readSpecAsset(
+      { specsRoot: join(root, "specs"), projectRoot: root },
+      "docs/nope.png"
+    ).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(SpecPathError);
+    expect((error as SpecPathError).code).toBe("missing");
+  });
+
+  test("rechaza con 'unsupported' svg, extensiones de texto y directorios", async () => {
+    const root = await makeProject({
+      "specs/logo.svg": "<svg></svg>",
+      "specs/guide.md": "# Guide\n",
+      "specs/docs/flow.png": png,
+    });
+    const roots = { specsRoot: join(root, "specs"), projectRoot: root };
+
+    for (const bad of ["logo.svg", "guide.md", "docs"]) {
+      const error = await readSpecAsset(roots, bad).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(SpecPathError);
+      expect((error as SpecPathError).code).toBe("unsupported");
+    }
   });
 });

@@ -2608,6 +2608,35 @@ export const CLIENT_JS = `
 
   /* ── Specs view ────────────────────────────────────────────────────────── */
 
+  function fileKind(name) {
+    var lower = String(name || '').toLowerCase();
+    if (/\\.(png|jpe?g|webp)$/.test(lower)) return 'image';
+    if (/\\.(md|markdown|txt)$/.test(lower)) return 'text';
+    return 'file';
+  }
+
+  function fileIcon(name) {
+    if (fileKind(name) === 'image') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M20 15l-4.5-4.5L6 20"/></svg>';
+    }
+    if (fileKind(name) === 'text') {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h7l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M13 3.5V9h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg>';
+    }
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5h7l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z"/><path d="M13 3.5V9h5"/></svg>';
+  }
+
+  function findSpecNode(nodes, path) {
+    for (var i = 0; i < (nodes || []).length; i++) {
+      var node = nodes[i];
+      if (node.path === path) return node;
+      if (node.children) {
+        var found = findSpecNode(node.children, path);
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
   function matchesFilter(node, filter) {
     if (!filter) return true;
     if (node.path.toLowerCase().indexOf(filter) !== -1) return true;
@@ -2643,6 +2672,7 @@ export const CLIENT_JS = `
         }
         return;
       }
+      var kind = fileKind(node.name);
       container.appendChild(el('button', {
         type: 'button',
         class: 'row row--file',
@@ -2650,7 +2680,14 @@ export const CLIENT_JS = `
         title: node.path,
         onclick: function () { navigate(specHash(node.path)); }
       }, [
-        el('span', { class: 'row__name', text: node.name }),
+        el('span', { class: 'tree__toggle' }, [
+          el('span', {
+            class: 'row__icon row__icon--' + kind,
+            'aria-hidden': 'true',
+            html: fileIcon(node.name)
+          }),
+          el('span', { class: 'row__name', text: node.name })
+        ]),
         el('span', { class: 'row__meta', text: fmtBytes(node.bytes) })
       ]));
     });
@@ -2826,6 +2863,45 @@ export const CLIENT_JS = `
       return;
     }
     container.textContent = '';
+    if (fileKind(doc.path) === 'image') {
+      var assetUrl = '/api/specs/asset?path=' + encodeURIComponent(doc.path);
+      container.appendChild(el('header', { class: 'doc-head' }, [
+        el('p', { class: 'doc-head__path', text: 'specs/' + doc.path }),
+        el('h1', { class: 'doc-head__title', text: doc.title }),
+        el('div', { class: 'doc-head__stats' }, [
+          el('span', { text: fmtBytes(doc.bytes) }),
+          el('span', { text: 'modificado ' + fmtDate(doc.modified) }),
+          copyButton('Copiar ruta', doc.absolutePath),
+          el('a', {
+            class: 'btn',
+            href: assetUrl,
+            target: '_blank',
+            rel: 'noopener',
+            text: 'Abrir en nueva pestaña'
+          })
+        ])
+      ]));
+      var figure = el('figure', { class: 'spec-image' });
+      var img = el('img', {
+        class: 'spec-image__img',
+        src: assetUrl,
+        alt: doc.title,
+        decoding: 'async'
+      });
+      img.addEventListener('error', function () {
+        figure.textContent = '';
+        figure.appendChild(el('p', {
+          class: 'spec-image__error',
+          role: 'alert',
+          text: 'No se pudo cargar la imagen ' + doc.path + '.'
+        }));
+      });
+      figure.appendChild(img);
+      container.appendChild(figure);
+      renderToc([]);
+      container.scrollTop = 0;
+      return;
+    }
     container.appendChild(el('header', { class: 'doc-head' }, [
       el('p', { class: 'doc-head__path', text: 'specs/' + doc.path }),
       el('h1', { class: 'doc-head__title', text: doc.title }),
@@ -2875,7 +2951,42 @@ export const CLIENT_JS = `
       return;
     }
     var path = state.specPath;
-    q('[data-list="specs"]');
+    if (fileKind(path) === 'image') {
+      loadSpecs().then(function (specs) {
+        if (state.specPath !== path) return;
+        var node = findSpecNode(specs.tree, path);
+        if (!node || node.type !== 'file') {
+          state.doc = null;
+          renderSpecDoc();
+          var missing = q('[data-detail="specs"]');
+          if (missing) {
+            missing.textContent = '';
+            renderError(missing, new Error('No existe la imagen ' + path + ' en specs/.'));
+          }
+          return;
+        }
+        state.doc = {
+          path: node.path,
+          absolutePath: (specs.root ? specs.root + '/' : '') + node.path,
+          title: node.name,
+          bytes: node.bytes,
+          modified: node.modified,
+          headings: []
+        };
+        renderSpecDoc();
+        renderSpecTree();
+      }, function (error) {
+        if (state.specPath !== path) return;
+        state.doc = null;
+        renderSpecDoc();
+        var failed = q('[data-detail="specs"]');
+        if (failed) {
+          failed.textContent = '';
+          renderError(failed, error);
+        }
+      });
+      return;
+    }
     fetchJson('/api/specs/file?path=' + encodeURIComponent(path)).then(function (doc) {
       if (state.specPath !== path) return;
       state.doc = doc;

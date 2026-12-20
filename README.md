@@ -103,6 +103,12 @@ donde corrés el comando, renderizado como documentación navegable. Desde el
 detalle de una skill también podés **ejecutarla** con el agente que elijas, sin
 salir del navegador.
 
+El árbol de `specs/` marca cada archivo con un ícono según su tipo (documento
+para `.md`, `.markdown` y `.txt`; imagen para `.png`, `.jpg`, `.jpeg` y
+`.webp`). Al abrir una imagen, el lector la previsualiza servida de forma segura
+desde `specs/` —sólo archivos regulares dentro de esa carpeta, sin SVG— con su
+tamaño, fecha, **Copiar ruta** y un enlace para abrirla en otra pestaña.
+
 La vista de skills arranca en el **alcance del proyecto**, porque eso es lo que
 estás trabajando; el control `Globales` muestra todo lo instalado a nivel
 usuario, y si el proyecto todavía no tiene skills propias la lista te ofrece el

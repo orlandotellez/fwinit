@@ -99,3 +99,54 @@ describe("studio layout for real specs trees (S6)", () => {
     expect(CLIENT_JS).toContain("counts.title = bits.join");
   });
 });
+
+describe("studio specs tree icons and image reader (S7)", () => {
+  test("fileKind classifies markdown/text and supported images, not svg", () => {
+    const src = clientSource("fileKind");
+    expect(src).toContain("\\.(png|jpe?g|webp)$");
+    expect(src).toContain("\\.(md|markdown|txt)$");
+    expect(src).toContain("return 'image'");
+    expect(src).toContain("return 'text'");
+  });
+
+  test("tree renders an inline svg icon per file type with primary color on selection", () => {
+    const src = clientSource("fileIcon");
+    expect(src).toContain("<svg");
+    expect(src).toContain("fileKind(name)");
+    const tree = clientSource("renderTreeNodes");
+    expect(tree).toContain("row__icon");
+    expect(tree).toContain("fileIcon(node.name)");
+    expect(tree).toContain("text: node.name");
+
+    const icon = cssBlock(".row__icon");
+    expect(icon).toContain("width:");
+    expect(icon).toContain("height:");
+    expect(icon).toContain("color: var(--on-surface-variant)");
+    expect(cssBlock(".row[aria-current='true'] .row__icon")).toContain("color: var(--primary)");
+    expect(cssBlock(".tree__chevron")).toContain("width:");
+  });
+
+  test("image specs render a secure preview with header, copy, new-tab link and empty toc", () => {
+    const src = clientSource("renderSpecDoc");
+    expect(src).toContain("fileKind(doc.path) === 'image'");
+    expect(src).toContain("'/api/specs/asset?path='");
+    expect(src).toContain("Copiar ruta");
+    expect(src).toContain("spec-image__img");
+    expect(src).toContain("target: '_blank'");
+    expect(src).toContain("rel: 'noopener'");
+    expect(src).toContain("renderToc([])");
+    expect(src).toContain("No se pudo cargar la imagen");
+
+    const load = clientSource("loadSpecDoc");
+    expect(load).toContain("fileKind(path) === 'image'");
+    expect(load).toContain("findSpecNode");
+
+    const figure = cssBlock(".spec-image");
+    expect(figure).toContain("border-radius:");
+    expect(figure).toContain("background:");
+    expect(figure).toContain("max-width: 100%");
+    expect(cssBlock(".spec-image__img")).toContain("max-width: 100%");
+    expect(cssBlock(".spec-image__img")).toContain("height: auto");
+    expect(cssBlock(".spec-image__img")).toContain("border-radius:");
+  });
+});

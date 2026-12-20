@@ -26,6 +26,8 @@ async function makeDir(prefix: string): Promise<string> {
   return dir;
 }
 
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
 async function seedProject(): Promise<string> {
   const root = await makeDir("fwinit-studio-project-");
   await mkdir(join(root, "specs", "docs"), { recursive: true });
@@ -40,8 +42,14 @@ async function seedProject(): Promise<string> {
     "# Stack\n\n| Campo | Valor |\n| --- | --- |\n| Lenguaje | TypeScript |\n",
     "utf8"
   );
-  // Un archivo real con extensión no soportada, para probar el 415 del servidor.
-  await writeFile(join(root, "specs", "docs", "diagrama.png"), "not really a png", "utf8");
+  // Un archivo real con extensión no soportada para /api/specs/file, pero imagen válida para el asset.
+  await writeFile(join(root, "specs", "docs", "diagrama.png"), PNG_BYTES);
+  await writeFile(join(root, "specs", "docs", "grafico.jpg"), new Uint8Array([0xff, 0xd8, 0xff]));
+  await writeFile(join(root, "specs", "docs", "plano.webp"), new Uint8Array([0x52, 0x49, 0x46, 0x46]));
+  await writeFile(join(root, "specs", "docs", "logo.svg"), "<svg></svg>", "utf8");
+  const outsideImage = await makeDir("fwinit-studio-outside-");
+  await writeFile(join(outsideImage, "secret.png"), PNG_BYTES);
+  await symlink(join(outsideImage, "secret.png"), join(root, "specs", "docs", "escape.png"));
   await writeFile(
     join(root, "specs", "docs", "03-con-frontmatter.md"),
     "---\ntitle: Guía\nowner: equipo\n---\n\n# Guía\n\nCuerpo.\n",
@@ -109,6 +117,7 @@ describe("studio server", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(csp).toContain("default-src 'none'");
+    expect(csp).toContain("img-src 'self' data:");
     expect(csp).not.toContain("fonts.googleapis.com");
     expect(csp).not.toContain("fonts.gstatic.com");
     expect(response.headers.get("x-frame-options")).toBe("DENY");
@@ -154,7 +163,7 @@ describe("studio server", () => {
     expect(tree.found).toBe(true);
     expect(tree.projectRoot).toBe(projectRoot);
     expect(tree.sections).toEqual(["docs", "modules"]);
-    expect(tree.totals.files).toBe(4);
+    expect(tree.totals.files).toBe(7);
   });
 
   test("renders a spec file and escapes source HTML", async () => {
@@ -268,6 +277,46 @@ describe("studio server", () => {
     expect(unsupported.status).toBe(415);
   });
 
+  test("serves image assets with their content type, nosniff and no-store", async () => {
+    for (const [path, contentType] of [
+      ["docs/diagrama.png", "image/png"],
+      ["docs/grafico.jpg", "image/jpeg"],
+      ["docs/plano.webp", "image/webp"],
+    ]) {
+      const response = await fetch(
+        `${studio.address.url}/api/specs/asset?path=${encodeURIComponent(path)}`
+      );
+      const body = new Uint8Array(await response.arrayBuffer());
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe(contentType);
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      if (path.endsWith(".png")) expect(Array.from(body)).toEqual(Array.from(PNG_BYTES));
+      else expect(body.byteLength).toBeGreaterThan(0);
+    }
+  });
+
+  test("maps image asset errors and keeps the route read-only", async () => {
+    const base = `${studio.address.url}/api/specs/asset`;
+
+    expect((await fetch(`${base}`)).status).toBe(400);
+    expect((await fetch(`${base}?path=`)).status).toBe(400);
+    expect((await fetch(`${base}?path=${encodeURIComponent("docs/nope.png")}`)).status).toBe(404);
+    expect((await fetch(`${base}?path=${encodeURIComponent("/etc/passwd")}`)).status).toBe(400);
+    expect(
+      (await fetch(`${base}?path=${encodeURIComponent("../../etc/passwd")}`)).status
+    ).toBe(403);
+    expect((await fetch(`${base}?path=${encodeURIComponent("docs/escape.png")}`)).status).toBe(403);
+    expect((await fetch(`${base}?path=${encodeURIComponent("docs/logo.svg")}`)).status).toBe(415);
+    expect((await fetch(`${base}?path=${encodeURIComponent("docs/01-descripcion.md")}`)).status).toBe(415);
+
+    const post = await fetch(`${base}?path=${encodeURIComponent("docs/diagrama.png")}`, {
+      method: "POST",
+    });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, HEAD");
+  });
+
   test("answers a project without specs/ without failing", async () => {
     const treeResponse = await fetch(`${emptyStudio.address.url}/api/specs`);
     const tree = (await treeResponse.json()) as SpecsTree;
@@ -284,6 +333,12 @@ describe("studio server", () => {
     const post = await fetch(`${studio.address.url}/api/skills`, { method: "POST" });
     expect(post.status).toBe(405);
     expect(post.headers.get("allow")).toBe("GET, HEAD");
+
+    const assetPost = await fetch(`${studio.address.url}/api/specs/asset?path=docs/diagrama.png`, {
+      method: "POST",
+    });
+    expect(assetPost.status).toBe(405);
+    expect(assetPost.headers.get("allow")).toBe("GET, HEAD");
 
     const unknown = await fetch(`${studio.address.url}/nope`);
     expect(unknown.status).toBe(404);

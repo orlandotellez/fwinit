@@ -7,7 +7,7 @@ import { isModelAgent, ModelCatalog } from "./models.js";
 import { isRunAgent, isRunScope, RunError, RunManager, type RunErrorCode } from "./run.js";
 import { isRunId } from "./run-store.js";
 import { listSkillFiles, readSkillFile, SkillFileError } from "./skill-files.js";
-import { buildSpecsTree, readSpecFile, SpecPathError } from "./specs.js";
+import { buildSpecsTree, readSpecAsset, readSpecFile, SpecPathError } from "./specs.js";
 import { discoverSkills } from "./skills.js";
 import type {
   SkillFileRef,
@@ -101,7 +101,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
-    "img-src data:",
+    "img-src 'self' data:",
     "style-src 'unsafe-inline'",
     "script-src 'unsafe-inline'",
     "connect-src 'self'",
@@ -137,6 +137,17 @@ function sendHtml(response: ServerResponse, html: string): void {
     "Cache-Control": "no-store",
   });
   response.end(html);
+}
+
+function sendAsset(response: ServerResponse, asset: Awaited<ReturnType<typeof readSpecAsset>>): void {
+  const payload = Buffer.from(asset.data);
+  response.writeHead(200, {
+    ...SECURITY_HEADERS,
+    "Content-Type": asset.contentType,
+    "Content-Length": payload.length,
+    "Cache-Control": "no-store",
+  });
+  response.end(payload);
 }
 
 function sendText(response: ServerResponse, status: number, text: string): void {
@@ -676,6 +687,28 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
 
     if (pathname === "/api/specs") {
       sendJson(response, 200, await buildSpecsTree(projectRoot));
+      return;
+    }
+
+    if (pathname === "/api/specs/asset") {
+      const relativePath = url.searchParams.get("path");
+      if (!relativePath) {
+        sendJson(response, 400, { error: "Falta el parámetro path." });
+        return;
+      }
+      const specsRoot = join(projectRoot, "specs");
+      try {
+        sendAsset(response, await readSpecAsset({ specsRoot, projectRoot }, relativePath));
+      } catch (error) {
+        if (error instanceof SpecPathError) {
+          sendJson(response, SPEC_ERROR_STATUS[error.code] ?? 400, {
+            error: error.message,
+            code: error.code,
+          });
+          return;
+        }
+        throw error;
+      }
       return;
     }
 

@@ -12,10 +12,12 @@
  * El render de markdown vive en `markdown.ts`; acá sólo se conecta con el
  * filesystem y se derivan los metadatos que consume el cliente.
  */
+import type { Stats } from "node:fs";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { renderMarkdown } from "./markdown.js";
 import type {
+  SpecAsset,
   SpecFile,
   SpecNode,
   SpecsRoots,
@@ -26,6 +28,12 @@ import type {
 /** Nombres que nunca se escanean (además de todo lo que empieza con punto). */
 const SKIPPED_NAMES = new Set([".git", "node_modules"]);
 const SUPPORTED_EXTENSIONS = new Set([".md", ".markdown", ".txt"]);
+const IMAGE_CONTENT_TYPES: Record<string, SpecAsset["contentType"]> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+};
 
 export type SpecPathErrorCode = "invalid" | "outside" | "missing" | "unsupported";
 
@@ -251,17 +259,17 @@ export function normalizeSpecLinks(html: string, basePath: string): string {
   });
 }
 
-/**
- * Lee y renderiza una spec relativa al specs root.
- *
- * Rechaza con `SpecPathError` (`invalid`, `outside`, `missing`, `unsupported`)
- * todo pedido que no sea un archivo regular `.md`/`.markdown`/`.txt` dentro del
- * árbol real de `specs/`.
- */
-export async function readSpecFile(
+interface ResolvedSpecPath {
+  logicalRoot: string;
+  logical: string;
+  real: string;
+  info: Stats;
+}
+
+async function resolveSpecPath(
   roots: SpecsRoots,
   relativePath: string
-): Promise<SpecFile> {
+): Promise<ResolvedSpecPath> {
   const segments = assertRelativePath(relativePath);
 
   const logicalRoot = resolve(roots.specsRoot);
@@ -300,6 +308,22 @@ export async function readSpecFile(
     throw new SpecPathError("unsupported", relativePath, "La spec no es un archivo regular.");
   }
 
+  return { logicalRoot, logical, real, info };
+}
+
+/**
+ * Lee y renderiza una spec relativa al specs root.
+ *
+ * Rechaza con `SpecPathError` (`invalid`, `outside`, `missing`, `unsupported`)
+ * todo pedido que no sea un archivo regular `.md`/`.markdown`/`.txt` dentro del
+ * árbol real de `specs/`.
+ */
+export async function readSpecFile(
+  roots: SpecsRoots,
+  relativePath: string
+): Promise<SpecFile> {
+  const { logicalRoot, logical, real, info } = await resolveSpecPath(roots, relativePath);
+
   const extension = extname(real).toLowerCase();
   if (!SUPPORTED_EXTENSIONS.has(extension)) {
     throw new SpecPathError(
@@ -329,5 +353,42 @@ export async function readSpecFile(
     bytes: info.size,
     modified: info.mtime.toISOString(),
     warnings: collectWarnings(markdown),
+  };
+}
+
+/**
+ * Lee una imagen de `specs/` con las mismas garantías de contención que
+ * `readSpecFile`: sólo `.png`, `.jpg`, `.jpeg` o `.webp` regulares, nunca SVG.
+ */
+export async function readSpecAsset(
+  roots: SpecsRoots,
+  relativePath: string
+): Promise<SpecAsset> {
+  const { logicalRoot, logical, real, info } = await resolveSpecPath(roots, relativePath);
+
+  const extension = extname(real).toLowerCase();
+  const contentType = IMAGE_CONTENT_TYPES[extension];
+  if (!contentType) {
+    throw new SpecPathError(
+      "unsupported",
+      relativePath,
+      `Extensión no soportada (${extension || "sin extensión"}); usá .png, .jpg, .jpeg o .webp.`
+    );
+  }
+
+  const data = await readFile(real).catch(() => null);
+  if (data === null) {
+    throw new SpecPathError("missing", relativePath, `No se pudo leer ${relativePath}.`);
+  }
+
+  const posixPath = relative(logicalRoot, logical).split(sep).join("/");
+
+  return {
+    path: posixPath,
+    absolutePath: logical,
+    contentType,
+    bytes: info.size,
+    modified: info.mtime.toISOString(),
+    data,
   };
 }
