@@ -17,7 +17,8 @@ const lines = [
 ];
 ---
 
-<span class:list={['ascii-logo', className]} role="img" aria-label={label}>
+<span class:list={['ascii-logo', className]}>
+  <span class="visually-hidden">{label}</span>
   <pre class="ascii-logo__art" aria-hidden="true">{lines.join('\n')}</pre>
 </span>
 

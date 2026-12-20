@@ -1,5 +1,6 @@
 ---
 import { ArrowRight, ArrowUpRight } from 'lucide-astro';
+import AsciiLogo from '../components/AsciiLogo.astro';
 import InstallTabs from '../components/InstallTabs.astro';
 import TerminalPanel from '../components/TerminalPanel.astro';
 import { packageManagers, site } from '../data/site';
@@ -9,7 +10,8 @@ import { packageManagers, site } from '../data/site';
   <div class="container hero__grid">
     <div class="hero__copy">
       <h1 class="hero__title" id="hero-title">
-        fwinit es un <span class="accent">scaffolding full stack</span>. Todo adentro.
+        <AsciiLogo class="hero__logo" />
+        {' '}es un <span class="accent">scaffolding full stack</span>. Todo adentro.
       </h1>
 
       <p class="hero__lede">
@@ -75,6 +77,15 @@ import { packageManagers, site } from '../data/site';
     line-height: 1.14;
     letter-spacing: var(--tracking-display-medium);
     max-width: 20ch;
+  }
+
+  .hero__title :global(.hero__logo) {
+    display: block;
+    margin-bottom: var(--space-sm);
+  }
+
+  .hero__title :global(.hero__logo .ascii-logo__art) {
+    font-size: clamp(5.2px, 1.9vw, 9.2px);
   }
 
   .hero__lede {
