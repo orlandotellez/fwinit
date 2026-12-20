@@ -126,8 +126,8 @@ export const TOKENS_CSS = `
   --text-column: 800px;
   --header-height: 72px;
   --statusbar-height: 40px;
-  --rail-width: 320px;
-  --toc-width: 232px;
+  --rail-width: clamp(220px, 20vw, 280px);
+  --toc-width: 200px;
 
   --hairline: 1px solid color-mix(in srgb, var(--outline-variant) 80%, transparent);
   --hairline-strong: 1px solid var(--outline-variant);

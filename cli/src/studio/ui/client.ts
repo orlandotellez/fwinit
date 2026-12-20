@@ -401,6 +401,7 @@ export const CLIENT_JS = `
       if (state.skills) bits.push(state.skills.totals.project + ' skills del proyecto');
       if (state.specs) bits.push(state.specs.totals.files + ' archivos de specs');
       counts.textContent = bits.join(' · ');
+      counts.title = bits.join(' · ');
     }
     var root = q('[data-status-root]');
     if (root) {
@@ -2421,6 +2422,7 @@ export const CLIENT_JS = `
     if (state.skillFile.html) {
       var article = el('article', { class: 'doc' });
       article.innerHTML = sanitize(state.skillFile.html);
+      wrapTables(article);
       // El nombre de la skill ya es el título del detalle; el h1 del archivo sobra.
       var duplicate = q('h1', article);
       if (duplicate) duplicate.remove();
@@ -2630,7 +2632,7 @@ export const CLIENT_JS = `
         }, [
           el('span', { class: 'tree__toggle' }, [
             el('span', { class: 'tree__chevron', dataset: { open: open ? 'true' : 'false' }, text: '›' }),
-            node.name
+            el('span', { class: 'row__name', text: node.name })
           ]),
           el('span', { class: 'row__meta', text: String(countFiles(node)) + ' arch.' })
         ]));
@@ -2706,6 +2708,16 @@ export const CLIENT_JS = `
       });
     });
     return root.innerHTML;
+  }
+
+  function wrapTables(root) {
+    qa('table', root).forEach(function (table) {
+      if (!table.parentNode) return;
+      if (table.parentNode.classList && table.parentNode.classList.contains('table-wrap')) return;
+      var wrap = el('div', { class: 'table-wrap' });
+      table.parentNode.insertBefore(wrap, table);
+      wrap.appendChild(table);
+    });
   }
 
   function renderToc(headings) {
@@ -2826,6 +2838,7 @@ export const CLIENT_JS = `
     ]));
     var article = el('article', { class: 'doc' });
     article.innerHTML = sanitize(doc.html || '');
+    wrapTables(article);
     // El título ya vive en la cabecera del documento: repetirlo en el cuerpo
     // deja dos h1 iguales en la misma página.
     var duplicateTitle = q('h1', article);
