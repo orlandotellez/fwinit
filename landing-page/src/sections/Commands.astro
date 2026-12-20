@@ -68,7 +68,7 @@ const flags = [
     <div class="commands__grid" data-reveal>
       <CodeBlock
         class="commands__main"
-        label="fwinit"
+        label="fwinit · menú interactivo"
         code={`$ fwinit
 ? ¿Qué querés crear?
 > Full stack (backend + frontend)
@@ -152,15 +152,25 @@ fwinit skills --global all --remove`}
 
   .commands__grid {
     display: grid;
-    grid-template-columns: 1.05fr 0.95fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-sm);
-    align-items: start;
+    align-items: stretch;
+  }
+
+  .commands__grid :global(.commands__main) {
+    grid-column: 1 / -1;
   }
 
   .commands__stack {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-sm);
+    align-items: stretch;
+  }
+
+  .commands__stack > :global(*) {
+    height: 100%;
   }
 
   .commands__flags {
@@ -213,7 +223,8 @@ fwinit skills --global all --remove`}
   }
 
   @media (max-width: 900px) {
-    .commands__grid {
+    .commands__grid,
+    .commands__stack {
       grid-template-columns: minmax(0, 1fr);
     }
 

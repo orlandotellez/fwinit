@@ -693,7 +693,7 @@ kbd {
 
 .code__pre {
   padding: 16px;
-  overflow-x: auto;
+  overflow: hidden;
   color: var(--on-surface);
   line-height: 1.7;
   tab-size: 2;
@@ -701,7 +701,8 @@ kbd {
 
 .code__pre code {
   font-size: var(--text-code);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .code--plain .code__pre {
