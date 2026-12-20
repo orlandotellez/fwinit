@@ -36,6 +36,10 @@ fwinit fastify mi-api
 fwinit aspnet mi-app
 fwinit react-native mi-mobile
 
+# Dashboard estático: sistema + app + nombre (HTML/CSS/JS sin build)
+fwinit md3 barberia mi-panel
+fwinit hig mi-panel --app barberia
+
 # Crear un proyecto completo: backend + frontend (+ db incluida en el backend)
 fwinit fullstack mi-proyecto
 
@@ -351,6 +355,22 @@ sincronizados por `localStorage`.
 - **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
 - **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
 
+### Dashboards estáticos (7 sistemas × 8 apps)
+
+Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
+
+```bash
+fwinit md3 barberia mi-panel            # copia templates/MD3/barberia/ → mi-panel/
+fwinit md3 mi-panel --app barberia      # la app se elige con --app
+fwinit md3 mi-panel                     # sin app: la pregunta en modo interactivo
+```
+
+- El proyecto generado tiene `index.html`, sus sub-páginas y `assets/` en la raíz (no usa layout de capa).
+- La app se pregunta con los labels de `material-web/index.html`: Barbería, Inventario, Punto de venta, Agenda, Restaurante + KDS, Finanzas, RRHH y CRM.
+- Sin app y sin TTY sale con código 1 y lista las apps válidas. Un sistema o una app inválidos también salen con 1 nombrando las opciones válidas.
+- Los dashboards no aparecen como frontend en `fullstack` (que sigue usando Astro, Tauri, React Native y Flutter); `fwinit list` los muestra junto al resto.
+- No llevan `npm install` ni `build`: `postInit.install` avisa que no hay dependencias y `postInit.dev` sirve la carpeta con `python3 -m http.server 8080`.
+
 ### Proyecto full stack
 
 ```bash
@@ -396,7 +416,7 @@ fwinit express mi-api --no-backend
 fwinit express mi-api --backend
 ```
 
-Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fwinit flutter mi-app` (o `react-native`) pregunta por `frontend/`.
+Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fwinit flutter mi-app` (o `react-native`) pregunta por `frontend/`. Los dashboards estáticos son la excepción: siempre copian la app elegida a la raíz del proyecto.
 
 ## Templates disponibles
 
@@ -410,6 +430,15 @@ Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fw
 | `tauri` | frontend | Dashboard de escritorio con React, Vite y Tauri 2 | node |
 | `react-native` | frontend | App móvil con React Native, Expo y TypeScript | node |
 | `flutter` | frontend | App multiplataforma con Flutter, Clean Architecture y Riverpod | flutter |
+| `md3` | frontend | Dashboards estáticos de Material Design 3: 8 apps en HTML, CSS y JS, sin build | node |
+| `hig` | frontend | Dashboards estáticos de Apple Human Interface Guidelines: 8 apps en HTML, CSS y JS, sin build | node |
+| `skillset` | frontend | Dashboards estáticos de Skillset neutro: 8 apps en HTML, CSS y JS, sin build | node |
+| `skeleton` | frontend | Dashboards estáticos de Skeleton wireframe: 8 apps en HTML, CSS y JS, sin build | node |
+| `pastel` | frontend | Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build | node |
+| `console` | frontend | Dashboards estáticos de Console estilo opencode: 8 apps en HTML, CSS y JS, sin build | node |
+| `fluent` | frontend | Dashboards estáticos de Fluent 2 Microsoft: 8 apps en HTML, CSS y JS, sin build | node |
+
+Los siete templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
 
 La capa y el runtime son metadata de cada template (`layer` y `runtime` en `templates/<TEMPLATE>/template.json`), pero **el template se registra en `cli/src/templates.ts`**: el `template.json` documenta y aporta los comandos de `postInit`, no resuelve el alias. Para sumar un template nuevo alcanzan la carpeta, su `template.json` y su entrada en `TEMPLATES`.
 
@@ -529,7 +558,14 @@ fwinit/
 │   ├── ASTRO/           # Landing estática Astro 7 (frontend)
 │   ├── TAURI/           # Dashboard de escritorio Tauri 2 (frontend)
 │   ├── REACT-NATIVE/    # App React Native + Expo (frontend)
-│   └── FLUTTER/         # App Flutter + Riverpod + Clean Architecture (frontend)
+│   ├── FLUTTER/         # App Flutter + Riverpod + Clean Architecture (frontend)
+│   ├── MD3/             # Dashboards estáticos Material Design 3 (8 apps, frontend)
+│   ├── HIG/             # Dashboards estáticos Apple HIG (8 apps, frontend)
+│   ├── SKILLSET/        # Dashboards estáticos Skillset (8 apps, frontend)
+│   ├── SKELETON/        # Dashboards estáticos Skeleton (8 apps, frontend)
+│   ├── PASTEL/          # Dashboards estáticos Pastel (8 apps, frontend)
+│   ├── CONSOLE/         # Dashboards estáticos Console (8 apps, frontend)
+│   └── FLUENT/          # Dashboards estáticos Fluent 2 (8 apps, frontend)
 └── README.md
 ```
 
@@ -539,6 +575,8 @@ fwinit/
 - `.env.example` — Variables de entorno de ejemplo
 - `.gitignore` — Archivos excluidos del tracking (incluye el estado de AI de desarrollo)
 - Código fuente listo para usar
+
+Los templates de dashboard son la excepción: no tienen `.env.example` ni build; traen `template.json` y las 8 carpetas de apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`), y el CLI copia solo la elegida.
 
 ## Solución a problemas comunes
 

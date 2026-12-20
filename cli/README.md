@@ -27,6 +27,15 @@ fwinit aspnet mi-app
 fwinit react-native mi-mobile
 fwinit flutter mi-app
 
+# Dashboard estático: sistema + app + nombre (HTML/CSS/JS sin build)
+fwinit md3 barberia mi-panel
+
+# Elegir la app con flag (dos argumentos posicionales)
+fwinit hig mi-panel --app barberia
+
+# En terminal interactiva, si omitís la app te la pregunta
+fwinit pastel mi-panel
+
 # Flutter: saltear la pregunta de organización (bundle id)
 fwinit flutter mi-app -o ar.miempresa
 
@@ -79,6 +88,22 @@ fwinit --help
 - **Full stack**: te pregunta primero el backend y después el frontend, y arma el monorepo completo.
 - **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el layout y el package manager.
 
+### Dashboards estáticos (7 sistemas × 8 apps)
+
+Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
+
+```bash
+fwinit md3 barberia mi-panel            # copia templates/MD3/barberia/ → mi-panel/
+fwinit md3 mi-panel --app barberia      # la app se elige con --app
+fwinit md3 mi-panel                     # sin app: la pregunta en modo interactivo
+```
+
+- El proyecto generado tiene `index.html`, sus sub-páginas y `assets/` en la raíz (no usa layout de capa).
+- La app se pregunta con los labels de `material-web/index.html`: Barbería, Inventario, Punto de venta, Agenda, Restaurante + KDS, Finanzas, RRHH y CRM.
+- Sin app y sin TTY sale con código 1 y lista las apps válidas. Un sistema o una app inválidos también salen con 1 nombrando las opciones válidas.
+- Los dashboards no aparecen como frontend en `fullstack` (que sigue usando Astro, Tauri, React Native y Flutter); `fwinit list` los muestra junto al resto.
+- No llevan `npm install` ni `build`: `postInit.install` avisa que no hay dependencias y `postInit.dev` sirve la carpeta con `python3 -m http.server 8080`.
+
 ### Proyecto full stack
 
 ```bash
@@ -126,6 +151,7 @@ Igual para frontend: `fwinit react-native mi-app` o `fwinit flutter mi-app` preg
 | `--no-backend` | Dejar el código en la raíz del proyecto (saltea la pregunta) |
 | `-b, --backend-template <tpl>` | Backend a usar en fullstack (saltea la pregunta) |
 | `-f, --frontend-template <tpl>` | Frontend a usar en fullstack (saltea la pregunta) |
+| `--app <slug>` | App del dashboard a instalar con dos argumentos posicionales (`fwinit <sistema> <nombre> --app <app>`) |
 | `--git` | Inicializar un repositorio git (saltea la pregunta) |
 | `--no-git` | No inicializar git (saltea la pregunta) |
 
@@ -141,6 +167,15 @@ Igual para frontend: `fwinit react-native mi-app` o `fwinit flutter mi-app` preg
 | `tauri` | frontend | Dashboard de escritorio con React, Vite y Tauri 2 | node |
 | `react-native` | frontend | App móvil con React Native, Expo y TypeScript | node |
 | `flutter` | frontend | App multiplataforma con Flutter, Clean Architecture y Riverpod | flutter |
+| `md3` | frontend | Dashboards estáticos de Material Design 3: 8 apps en HTML, CSS y JS, sin build | node |
+| `hig` | frontend | Dashboards estáticos de Apple Human Interface Guidelines: 8 apps en HTML, CSS y JS, sin build | node |
+| `skillset` | frontend | Dashboards estáticos de Skillset neutro: 8 apps en HTML, CSS y JS, sin build | node |
+| `skeleton` | frontend | Dashboards estáticos de Skeleton wireframe: 8 apps en HTML, CSS y JS, sin build | node |
+| `pastel` | frontend | Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build | node |
+| `console` | frontend | Dashboards estáticos de Console estilo opencode: 8 apps en HTML, CSS y JS, sin build | node |
+| `fluent` | frontend | Dashboards estáticos de Fluent 2 Microsoft: 8 apps en HTML, CSS y JS, sin build | node |
+
+Los siete templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
 
 La capa y el runtime son metadata de cada template (`layer` y `runtime` en `templates/<TEMPLATE>/template.json`), pero **el template se registra en `cli/src/templates.ts`**: el `template.json` documenta y aporta los comandos de `postInit`, no resuelve el alias. Para sumar un template nuevo alcanzan la carpeta, su `template.json` y su entrada en `TEMPLATES`.
 
@@ -151,7 +186,7 @@ El runtime `bun` de un template se porta automáticamente a `node` (npm/pnpm) si
 ## Qué hace
 
 1. Descarga el ZIP del repositorio de templates desde GitHub (una sola vez, también en fullstack)
-2. Extrae y copia el template (o los dos, `backend/` + `frontend/`) al proyecto
+2. Extrae y copia el template (o los dos, `backend/` + `frontend/`) al proyecto; en dashboards copia solo la carpeta de la app elegida (`index.html`, sub-páginas y `assets/`) a la raíz
 3. Sustituye el nombre del proyecto (package.json, app.json de Expo, proyectos ASP.NET con "Example", y en Flutter el paquete Dart, los imports, los bundle ids nativos y los nombres de binario)
 4. Si corresponde, porta el template de runtime bun a node (npm/pnpm)
 5. Instala `.opencode/`, `.pi/` y `.agents/` con las skills `create-specs` y `create-specs-from-code`, sus comandos (`/create-specs` rutea entre ambos según el estado del repo), la biblioteca de diseño y el catálogo `ui-ux-pro-max` (mismo bundle para OpenCode, Pi/Gentle Shell y Agent Skills: elegí el agente que quieras)

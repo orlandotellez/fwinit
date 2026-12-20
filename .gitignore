@@ -43,3 +43,6 @@ coverage/
 .atl/
 
 odd
+
+# Galería de dashboards (repo separado)
+material-web/

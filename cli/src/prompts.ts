@@ -2,6 +2,7 @@ import inquirer from "inquirer";
 import chalk from "chalk";
 import {
   getTemplatesByLayer,
+  isDashboardTemplate,
   type Template,
   type TemplateLayer,
 } from "./templates.js";
@@ -152,8 +153,11 @@ export async function selectScope(
 // columna (inquirer), así el menú queda alineado.
 export async function selectTemplateFromLayer(
   layer: TemplateLayer,
-  options: PromptOptions<Template> = {}
+  options: PromptOptions<Template> & { excludeDashboards?: boolean } = {}
 ): Promise<StepResult<Template>> {
+  const templates = getTemplatesByLayer(layer).filter(
+    (t) => !(options.excludeDashboards === true && isDashboardTemplate(t))
+  );
   return promptWithBack<Template>({
     type: "list",
     name: "template",
@@ -165,9 +169,29 @@ export async function selectTemplateFromLayer(
     ),
     theme: selectionTheme,
     default: options.defaultValue,
-    choices: getTemplatesByLayer(layer).map((t) => ({
+    choices: templates.map((t) => ({
       ...describeChoice(t.name, t.description),
       value: t,
+    })),
+  });
+}
+
+export async function selectDashboardApp(
+  template: Template,
+  options: PromptOptions<string> = {}
+): Promise<StepResult<string>> {
+  return promptWithBack<string>({
+    type: "list",
+    name: "app",
+    message: withHint(
+      `¿Qué app de ${template.name} querés crear?`,
+      options.canGoBack
+    ),
+    theme: selectionTheme,
+    default: options.defaultValue,
+    choices: (template.apps ?? []).map((app) => ({
+      ...describeChoice(app.label, app.slug),
+      value: app.slug,
     })),
   });
 }

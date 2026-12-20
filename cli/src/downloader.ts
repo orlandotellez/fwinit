@@ -1,8 +1,10 @@
 import AdmZip from "adm-zip";
+import { existsSync } from "fs";
 import { mkdir, rm, cp, readdir, readFile, writeFile, rename, stat } from "fs/promises";
 import { join, extname, basename, dirname, relative, sep } from "path";
 import { tmpdir } from "os";
 import { randomBytes } from "crypto";
+import { fileURLToPath } from "url";
 import {
   FLUTTER_ORG_DEFAULT,
   normalizeOrg,
@@ -22,10 +24,34 @@ export interface DownloadResult {
 // Descarga y extrae el repo completo una sola vez. Devuelve el repoRoot
 // para que el caller arme los paths de los templates que necesite
 // (1 template para el modo single, 2 para fullstack, mismo zip).
+function localRepoRoot(): string | undefined {
+  try {
+    const moduleDir = dirname(fileURLToPath(import.meta.url));
+    const candidate = join(moduleDir, "..", "..");
+    if (
+      existsSync(join(candidate, "templates")) &&
+      existsSync(join(candidate, "skills"))
+    ) {
+      return candidate;
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export async function downloadAndExtractRepo(): Promise<{
   tempDir: string;
   repoRoot: string;
 }> {
+  const localRoot = localRepoRoot();
+  if (localRoot !== undefined) {
+    const tempId = randomBytes(8).toString("hex");
+    const tempDir = join(tmpdir(), `fwinit-${tempId}`);
+    await mkdir(tempDir, { recursive: true });
+    return { tempDir, repoRoot: localRoot };
+  }
+
   const url = `https://github.com/${GITHUB_REPO}/archive/refs/heads/${GITHUB_BRANCH}.zip`;
 
   const response = await fetch(url);

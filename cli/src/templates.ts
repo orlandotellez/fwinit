@@ -2,6 +2,11 @@ export type TemplateRuntime = "node" | "bun" | "dotnet" | "flutter";
 
 export type TemplateLayer = "backend" | "frontend";
 
+export interface DashboardApp {
+  slug: string;
+  label: string;
+}
+
 export interface Template {
   name: string;
   alias: string[];
@@ -9,7 +14,19 @@ export interface Template {
   folder: string;
   runtime: TemplateRuntime;
   layer: TemplateLayer;
+  apps?: readonly DashboardApp[];
 }
+
+export const DASHBOARD_APPS: readonly DashboardApp[] = [
+  { slug: "barberia", label: "Barbería" },
+  { slug: "inventario", label: "Inventario" },
+  { slug: "pos", label: "Punto de venta" },
+  { slug: "agenda", label: "Agenda" },
+  { slug: "restaurante", label: "Restaurante + KDS" },
+  { slug: "finanzas", label: "Finanzas" },
+  { slug: "rrhh", label: "RRHH" },
+  { slug: "crm", label: "CRM" },
+];
 
 export const TEMPLATES: Template[] = [
   {
@@ -76,10 +93,98 @@ export const TEMPLATES: Template[] = [
     runtime: "flutter",
     layer: "frontend",
   },
+  {
+    name: "MD3",
+    alias: ["md3", "material-design-3"],
+    description:
+      "Dashboards estáticos de Material Design 3: 8 apps en HTML, CSS y JS, sin build",
+    folder: "MD3",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "HIG",
+    alias: ["hig", "apple", "human-interface-guidelines"],
+    description:
+      "Dashboards estáticos de Apple Human Interface Guidelines: 8 apps en HTML, CSS y JS, sin build",
+    folder: "HIG",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "SKILLSET",
+    alias: ["skillset"],
+    description:
+      "Dashboards estáticos de Skillset neutro: 8 apps en HTML, CSS y JS, sin build",
+    folder: "SKILLSET",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "SKELETON",
+    alias: ["skeleton"],
+    description:
+      "Dashboards estáticos de Skeleton wireframe: 8 apps en HTML, CSS y JS, sin build",
+    folder: "SKELETON",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "PASTEL",
+    alias: ["pastel"],
+    description:
+      "Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build",
+    folder: "PASTEL",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "CONSOLE",
+    alias: ["console"],
+    description:
+      "Dashboards estáticos de Console estilo opencode: 8 apps en HTML, CSS y JS, sin build",
+    folder: "CONSOLE",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
+  {
+    name: "FLUENT",
+    alias: ["fluent", "fluent-2"],
+    description:
+      "Dashboards estáticos de Fluent 2 Microsoft: 8 apps en HTML, CSS y JS, sin build",
+    folder: "FLUENT",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
 ];
 
 export function getTemplatesByLayer(layer: TemplateLayer): Template[] {
   return TEMPLATES.filter((t) => t.layer === layer);
+}
+
+export function isDashboardTemplate(template: Template): boolean {
+  return (template.apps?.length ?? 0) > 0;
+}
+
+export function getFullStackFrontendTemplates(): Template[] {
+  return getTemplatesByLayer("frontend").filter(
+    (t) => !isDashboardTemplate(t)
+  );
+}
+
+export function findDashboardApp(
+  template: Template,
+  input: string
+): DashboardApp | undefined {
+  const normalized = input.toLowerCase().trim();
+  return template.apps?.find((app) => app.slug === normalized);
 }
 
 export function findTemplate(input: string): Template | undefined {

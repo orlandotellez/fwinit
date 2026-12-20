@@ -14,6 +14,7 @@
  */
 import {
   findTemplate,
+  isDashboardTemplate,
   type Template,
   type TemplateRuntime,
 } from "./templates.js";
@@ -24,6 +25,7 @@ export type FlowStepId =
   | "scope"
   | "backend-template"
   | "frontend-template"
+  | "dashboard-app"
   | "project-name"
   | "package-manager"
   | "layer-layout"
@@ -41,6 +43,7 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
   "scope",
   "backend-template",
   "frontend-template",
+  "dashboard-app",
   "project-name",
   "package-manager",
   "layer-layout",
@@ -88,6 +91,7 @@ export interface FlowFlags {
   frontendTemplate?: string;
   /** `-o, --org` (Flutter). */
   org?: string;
+  app?: string;
 }
 
 export interface PlanInput {
@@ -136,6 +140,11 @@ export function planSteps(input: PlanInput): FlowStepId[] {
     else if (scope === "frontend") steps.push("frontend-template");
   }
 
+  const dashboard =
+    !isFullStack && template !== undefined && isDashboardTemplate(template);
+
+  if (dashboard && flags.app === undefined) steps.push("dashboard-app");
+
   if (projectName === undefined) steps.push("project-name");
 
   const runtimes: TemplateRuntime[] = [];
@@ -152,13 +161,14 @@ export function planSteps(input: PlanInput): FlowStepId[] {
     : template !== undefined;
 
   if (
+    !dashboard &&
     flags.pm === undefined &&
     (!selectionKnown || runtimes.some(usesPackageManager))
   ) {
     steps.push("package-manager");
   }
 
-  if (!isFullStack && flags.layerLayout === undefined) {
+  if (!isFullStack && !dashboard && flags.layerLayout === undefined) {
     steps.push("layer-layout");
   }
 
@@ -189,6 +199,7 @@ export interface FlowAnswers {
   template?: Template;
   backendTemplate?: Template;
   frontendTemplate?: Template;
+  dashboardApp?: string;
   projectName?: string;
   packageManager?: PackageManager;
   layerLayout?: boolean;
@@ -254,6 +265,7 @@ export function applyAnswer(
       delete next.template;
       delete next.backendTemplate;
       delete next.frontendTemplate;
+      delete next.dashboardApp;
       delete next.layerLayout;
       delete next.org;
       next.scope = scope;
@@ -271,6 +283,7 @@ export function applyAnswer(
             : "frontendTemplate";
       if (answers[key] === selected) break;
       next[key] = selected;
+      delete next.dashboardApp;
       const runtimes = selectionRuntimes(next);
       if (!runtimes.includes("flutter")) delete next.org;
       if (runtimes.length > 0 && !runtimes.some(usesPackageManager)) {
@@ -278,6 +291,9 @@ export function applyAnswer(
       }
       break;
     }
+    case "dashboard-app":
+      next.dashboardApp = value as string;
+      break;
     case "project-name":
       next.projectName = value as string;
       break;
@@ -316,6 +332,8 @@ export function answerFor(step: FlowStepId, answers: FlowAnswers): unknown {
       return answers.scope === "fullstack"
         ? answers.frontendTemplate
         : answers.template;
+    case "dashboard-app":
+      return answers.dashboardApp;
     case "project-name":
       return answers.projectName;
     case "package-manager":

@@ -8,8 +8,11 @@ import { mkdir, cp, readFile } from "fs/promises";
 import { join, basename } from "path";
 import {
   TEMPLATES,
+  findDashboardApp,
   findTemplate,
+  getFullStackFrontendTemplates,
   getTemplatesByLayer,
+  isDashboardTemplate,
   type Template,
 } from "./templates.js";
 import {
@@ -31,6 +34,7 @@ import { contextLine, separatorRow } from "./menu.js";
 import {
   selectScope,
   selectTemplateFromLayer,
+  selectDashboardApp,
   askProjectName,
   selectPackageManager,
   askLayerLayout,
@@ -94,6 +98,10 @@ function applyColorFlag(): void {
   if (program.opts().color === false || noColorEnv) {
     chalk.level = 0;
   }
+}
+
+function hasInteractiveTTY(): boolean {
+  return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
 // Conteo de skills globales para la línea de contexto. Es cortesía: si el
@@ -306,6 +314,7 @@ interface Creation {
   template?: Template;
   backendTpl?: Template;
   frontendTpl?: Template;
+  dashboardApp?: string;
   projectName: string;
   pm?: PackageManager;
   org?: string;
@@ -330,11 +339,14 @@ async function createFromSelection(sel: Creation): Promise<void> {
   }
 
   const projectPath = getProjectPath(projectName);
+  const template = sel.template;
+  const isDashboard =
+    template !== undefined && isDashboardTemplate(template);
 
   const spinner = ora(
     sel.fullStack
       ? "Descargando templates..."
-      : `Descargando template ${sel.template!.name}...`
+      : `Descargando template ${template!.name}...`
   ).start();
 
   if (sel.fullStack) {
@@ -349,7 +361,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
     spinner.succeed("Template descargado");
   } else {
     const { tempDir, templatePath, repoRoot } = await downloadAndExtract(
-      sel.template!.folder
+      template!.folder
     );
 
     // Con layout de capa, el código del template vive en backend/
@@ -360,10 +372,16 @@ async function createFromSelection(sel: Creation): Promise<void> {
 
     spinner.text = "Creando proyecto...";
 
-    await copyTemplate(templatePath, codePath);
-    await substituteTemplate(codePath, projectName, sel.template!.folder, {
+    const sourcePath = isDashboard && sel.dashboardApp
+      ? join(templatePath, sel.dashboardApp)
+      : templatePath;
+    await copyTemplate(sourcePath, codePath);
+    await substituteTemplate(codePath, projectName, template!.folder, {
       org: sel.org,
     });
+    const postInit = isDashboard
+      ? await readTemplatePostInit(templatePath)
+      : await readTemplatePostInit(codePath);
     await installAgentSkills(repoRoot, projectPath);
 
     // Con layout de capa, .opencode/, .pi/, .agents/ y specs/ viven fuera de
@@ -376,7 +394,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
 
     // Template nativo de bun + npm/pnpm → portar a runtime node
     // (scripts con tsx, tests con vitest, sin bun-types)
-    if (sel.template!.runtime === "bun" && sel.pm && sel.pm !== "bun") {
+    if (template!.runtime === "bun" && sel.pm && sel.pm !== "bun") {
       await adaptToNodeRuntime(codePath);
     }
 
@@ -386,9 +404,9 @@ async function createFromSelection(sel: Creation): Promise<void> {
 
     printSuccess(
       projectName,
-      sel.template!.name,
+      template!.name,
       sel.pm ?? "npm",
-      await readTemplatePostInit(codePath),
+      postInit,
       sel.useLayerLayout ? layer : undefined
     );
 
@@ -731,6 +749,7 @@ async function runStudioFromMenu(): Promise<void> {
 program
   .argument("[template]", "Template a usar (o 'fullstack' para backend + frontend)")
   .argument("[project-name]", "Nombre del proyecto")
+  .argument("[app-or-name]", "App del dashboard (fwinit <sistema> <app> <nombre>)")
   .option("--no-banner", "No mostrar el banner ASCII en el menú interactivo")
   .option(
     "--no-color",
@@ -745,10 +764,15 @@ program
   .option("--no-backend", "Dejar el código en la raíz del proyecto (saltea la pregunta)")
   .option("-b, --backend-template <tpl>", "Backend a usar en fullstack (saltea la pregunta)")
   .option("-f, --frontend-template <tpl>", "Frontend a usar en fullstack (saltea la pregunta)")
+  .option("--app <slug>", "App del dashboard a instalar (con dos argumentos posicionales)")
   .option("--git", "Inicializar un repositorio git (saltea la pregunta)")
   .option("--no-git", "No inicializar git (saltea la pregunta)")
   .action(
-    async (templateArg?: string, projectNameArg?: string) => {
+    async (
+      templateArg?: string,
+      projectNameArg?: string,
+      thirdArg?: string
+    ) => {
       try {
         applyColorFlag();
 
@@ -787,6 +811,7 @@ program
           backend,
           backendTemplate,
           frontendTemplate,
+          app: appFlag,
           git,
         } = program.opts<{
           pm?: string;
@@ -794,6 +819,7 @@ program
           backend?: boolean;
           backendTemplate?: string;
           frontendTemplate?: string;
+          app?: string;
           git?: boolean;
         }>();
 
@@ -815,6 +841,8 @@ program
         const rawArg = templateArg?.toLowerCase();
         let forcedScope: ProjectScope | undefined;
         let forcedTemplate: Template | undefined;
+        let dashboardAppArg: string | undefined;
+        let effectiveProjectName = projectNameArg;
         if (rawArg === "fullstack") {
           forcedScope = "fullstack";
         } else if (rawArg !== undefined) {
@@ -843,6 +871,82 @@ program
           forcedScope = forcedTemplate.layer;
         }
 
+        const appOption = appFlag?.trim();
+        const isDashboardArg =
+          forcedTemplate !== undefined && isDashboardTemplate(forcedTemplate);
+        const dashboardNonInteractive = isDashboardArg && !hasInteractiveTTY();
+        if (isDashboardArg) {
+          const folderSlug = forcedTemplate!.folder.toLowerCase();
+          const validApps = (forcedTemplate!.apps ?? [])
+            .map((app) => app.slug)
+            .join(", ");
+          if (thirdArg !== undefined) {
+            if (appOption !== undefined) {
+              console.error(
+                chalk.red(
+                  `\n\u2716 Usá --app solo con dos argumentos posicionales: fwinit ${folderSlug} <nombre> --app <app>\n`
+                )
+              );
+              process.exit(1);
+            }
+            dashboardAppArg = projectNameArg;
+            effectiveProjectName = thirdArg;
+          } else {
+            dashboardAppArg = appOption;
+            effectiveProjectName = projectNameArg;
+          }
+
+          if (dashboardAppArg !== undefined) {
+            const found = findDashboardApp(forcedTemplate!, dashboardAppArg);
+            if (!found) {
+              console.error(
+                chalk.red(
+                  `\n\u2716 App "${dashboardAppArg}" inválida para ${folderSlug}. Apps válidas: ${validApps}\n`
+                )
+              );
+              process.exit(1);
+            }
+            dashboardAppArg = found.slug;
+          } else if (!hasInteractiveTTY()) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Falta la app para ${folderSlug}. Usá: fwinit ${folderSlug} <app> <nombre> o --app <app>. Apps válidas: ${validApps}\n`
+              )
+            );
+            process.exit(1);
+          }
+
+          if (
+            dashboardNonInteractive &&
+            dashboardAppArg !== undefined &&
+            effectiveProjectName === undefined
+          ) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Falta el nombre del proyecto. Usá: fwinit ${folderSlug} <app> <nombre>\n`
+              )
+            );
+            process.exit(1);
+          }
+        } else {
+          if (thirdArg !== undefined) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Argumentos de más. Uso: fwinit <template> <nombre>\n`
+              )
+            );
+            process.exit(1);
+          }
+          if (appOption !== undefined) {
+            console.error(
+              chalk.red(
+                `\n\u2716 --app solo aplica a los templates de dashboard.\n`
+              )
+            );
+            process.exit(1);
+          }
+        }
+
         const flagBackendTpl = backendTemplate
           ? findTemplate(backendTemplate)
           : undefined;
@@ -853,11 +957,13 @@ program
         // Flags que ya respondieron un paso: su pregunta no se hace.
         const cliFlags: FlowFlags = {
           pm: pmArg as PackageManager | undefined,
-          git,
+          git:
+            dashboardNonInteractive && git === undefined ? false : git,
           layerLayout: backend,
           backendTemplate,
           frontendTemplate,
           org: orgArg,
+          app: dashboardAppArg,
         };
 
         const plannedSteps = (answers: FlowAnswers): FlowStepId[] =>
@@ -865,7 +971,7 @@ program
             scope: answers.scope ?? forcedScope,
             isFullStack: (answers.scope ?? forcedScope) === "fullstack",
             template: answers.template ?? forcedTemplate,
-            projectName: answers.projectName ?? projectNameArg,
+            projectName: answers.projectName ?? effectiveProjectName,
             flags: {
               ...cliFlags,
               // El template ya respondido entra al plan: los pasos que dependen
@@ -874,6 +980,7 @@ program
                 cliFlags.backendTemplate ?? answers.backendTemplate?.name,
               frontendTemplate:
                 cliFlags.frontendTemplate ?? answers.frontendTemplate?.name,
+              app: cliFlags.app ?? answers.dashboardApp,
             },
           });
 
@@ -908,6 +1015,18 @@ program
             );
             process.exit(1);
           }
+          if (fullStack && frontendTpl && isDashboardTemplate(frontendTpl)) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Frontend "${frontendTpl.folder.toLowerCase()}" no está disponible para fullstack.\n`
+              )
+            );
+            console.error("Frontends disponibles para fullstack:");
+            for (const t of getFullStackFrontendTemplates()) {
+              console.error(`  - ${t.folder.toLowerCase()}`);
+            }
+            process.exit(1);
+          }
 
           // Runtimes seleccionados: definen si aparece Flutter (y su org) y si
           // hace falta pedir un package manager (ASP.NET usa dotnet y Flutter
@@ -933,20 +1052,29 @@ program
             }
           }
 
+          const dashboard =
+            !fullStack &&
+            template !== undefined &&
+            isDashboardTemplate(template);
+
           return {
             fullStack,
             template,
             backendTpl,
             frontendTpl,
+            dashboardApp: dashboard
+              ? answers.dashboardApp ?? dashboardAppArg
+              : undefined,
             // El paso del nombre garantiza un valor (o vino como argumento).
-            projectName: answers.projectName ?? projectNameArg ?? "",
+            projectName: answers.projectName ?? effectiveProjectName ?? "",
             pm: answers.packageManager ?? (pmArg as PackageManager | undefined),
             org,
             // En fullstack el layout es fijo: backend/ + frontend/.
-            useLayerLayout: fullStack
-              ? false
-              : answers.layerLayout ?? backend ?? false,
-            wantsGit: answers.git ?? git ?? true,
+            useLayerLayout:
+              fullStack || dashboard
+                ? false
+                : answers.layerLayout ?? backend ?? false,
+            wantsGit: answers.git ?? cliFlags.git ?? true,
           };
         };
 
@@ -976,14 +1104,29 @@ program
                 canGoBack: context.canGoBack,
               });
             case "backend-template":
+              return selectTemplateFromLayer("backend", {
+                defaultValue: previous as Template | undefined,
+                canGoBack: context.canGoBack,
+              });
             case "frontend-template":
-              return selectTemplateFromLayer(
-                step === "backend-template" ? "backend" : "frontend",
-                {
-                  defaultValue: previous as Template | undefined,
-                  canGoBack: context.canGoBack,
-                }
-              );
+              return selectTemplateFromLayer("frontend", {
+                defaultValue: previous as Template | undefined,
+                canGoBack: context.canGoBack,
+                excludeDashboards:
+                  (context.answers.scope ?? forcedScope) === "fullstack",
+              });
+            case "dashboard-app": {
+              const dashboardTemplate =
+                context.answers.template ?? forcedTemplate;
+              if (dashboardTemplate === undefined) {
+                throw new Error("No hay template de dashboard seleccionado");
+              }
+              return selectDashboardApp(dashboardTemplate, {
+                defaultValue:
+                  typeof previous === "string" ? previous : undefined,
+                canGoBack: context.canGoBack,
+              });
+            }
             case "project-name":
               return askProjectName({
                 defaultValue:
