@@ -822,6 +822,11 @@ dialog.sdrawer::backdrop { background: rgba(16, 8, 14, 0.55); }
   .cards--compact .avatar--xl { width: 64px; height: 64px; font-size: 20px; }
 }
 
+@media (min-width: 1041px) {
+  html:has(body.gallery) { height: auto; overflow: visible; }
+  body.gallery { height: auto; overflow: visible; }
+}
+
 .tabs { display: none; }
 dialog.psheet {
   width: min(100%, 520px);
