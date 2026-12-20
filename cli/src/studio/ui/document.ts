@@ -152,11 +152,17 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
   <section class="view view--design" data-view-panel="design" data-active="false" aria-label="Sistemas de diseño">
     <aside class="rail">
       <div class="rail__head">
-        <p class="rail__title">Sistemas de diseño</p>
+        <p class="rail__title">Design</p>
         <p class="rail__hint" data-design-summary>—</p>
       </div>
-      <div class="rail__body" data-list="design">
-        <p class="loading">Leyendo los sistemas de diseño…</p>
+      <div class="rail__body">
+        <div class="rail__group" data-design-project-group hidden></div>
+        <div class="rail__section">
+          <p class="rail__section-title">Sistemas de diseño</p>
+          <div data-list="design">
+            <p class="loading">Leyendo los sistemas de diseño…</p>
+          </div>
+        </div>
       </div>
     </aside>
     <section class="pane pane--design" data-detail="design">

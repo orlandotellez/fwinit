@@ -279,6 +279,11 @@ button {
   background: var(--surface-container-highest);
 }
 
+.badge--project {
+  color: var(--on-tertiary-container);
+  background: var(--tertiary-container);
+}
+
 .btn {
   position: relative;
   display: inline-flex;
@@ -491,6 +496,27 @@ button {
   color: var(--on-surface-variant);
   font-family: var(--font-mono);
   font-size: var(--text-label-small);
+}
+
+.rail__group,
+.rail__section {
+  display: grid;
+  gap: var(--space-3xs);
+  min-width: 0;
+}
+
+.rail__group[hidden] {
+  display: none;
+}
+
+.rail__section-title {
+  margin: 0;
+  padding: 6px var(--space-xs) 2px;
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: var(--text-label-small);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .rail__body {
@@ -799,6 +825,14 @@ button {
 
 .row--design .row__meta {
   max-width: 10rem;
+}
+
+.row--design-project .row__meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: 12rem;
 }
 
 .row--design[aria-current='true'] .row__name,
@@ -1301,12 +1335,58 @@ button {
   box-shadow: var(--elev-1);
 }
 
+.design-card--project {
+  border-color: color-mix(in srgb, var(--tertiary) 45%, var(--outline-variant));
+}
+
 .design-card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2xs);
   flex-wrap: wrap;
+}
+
+.design-card__badges {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3xs);
+  flex-wrap: wrap;
+}
+
+.design-card__path {
+  color: var(--on-surface-variant);
+  font-family: var(--font-mono);
+  font-size: var(--text-label-small);
+  overflow-wrap: anywhere;
+}
+
+.design-card__dashboards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.design-chip {
+  padding: 2px 8px;
+  border-radius: var(--shape-full);
+  background: var(--surface-container-highest);
+  color: var(--on-surface-variant);
+  font-size: var(--text-label-small);
+}
+
+.design-chip--muted {
+  opacity: 0.6;
+}
+
+.design-hint {
+  max-width: 1200px;
+  margin: 0 auto var(--space-sm);
+  padding: 10px 14px;
+  border: 1px dashed var(--outline-variant);
+  border-radius: var(--shape-m);
+  color: var(--on-surface-variant);
+  font-size: var(--text-body-small);
 }
 
 .design-card__name {
@@ -1389,6 +1469,29 @@ button {
   color: var(--on-surface-variant);
   font-size: var(--text-body-medium);
   line-height: var(--leading-body-large);
+}
+
+.design-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.design-tabs__tab {
+  padding: 6px 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-full);
+  background: transparent;
+  color: var(--on-surface-variant);
+  font-family: var(--font-sans);
+  font-size: var(--text-label-medium);
+  cursor: pointer;
+}
+
+.design-tabs__tab[aria-selected='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
 }
 
 .design-gallery__viewport {

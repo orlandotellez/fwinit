@@ -131,6 +131,18 @@ describe("studio document", () => {
     expect(CLIENT_JS).toContain("Abrir en pestaña nueva");
   });
 
+  test("el rail de Design separa el sistema del proyecto y el catálogo del repo", () => {
+    expect(html).toContain("data-design-project-group");
+    expect(html).toContain("Sistemas de diseño");
+    expect(CLIENT_JS).toContain("Este proyecto");
+    expect(CLIENT_JS).toContain("#/design/proyecto/");
+    expect(CLIENT_JS).toContain("parts[1] === 'proyecto'");
+    expect(CLIENT_JS).toContain("Ver sistema del proyecto");
+    expect(CLIENT_JS).toContain("Volver a los sistemas");
+    expect(CLIENT_JS).toContain("/design-project/");
+    expect(CLIENT_JS).toContain("Este proyecto no tiene design-system/ todavía");
+  });
+
   test("elegir una skill en la lista la abre en el panel derecho de la vista Skills", () => {
     const list = CLIENT_JS.slice(
       CLIENT_JS.indexOf("function renderSkillList("),

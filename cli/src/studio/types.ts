@@ -178,11 +178,33 @@ export interface DesignSystemEntry {
   command: string;
 }
 
+export interface ProjectDesignDashboard {
+  slug: string;
+  label: string;
+  path: string;
+  hasIndex: boolean;
+}
+
+export interface ProjectDesignSystem {
+  id: string;
+  name: string;
+  title: string;
+  hasGallery: boolean;
+  galleryPath: string;
+  dashboards: ProjectDesignDashboard[];
+}
+
+export interface ProjectDesignReport {
+  found: boolean;
+  systems: ProjectDesignSystem[];
+}
+
 export interface DesignReport {
   available: boolean;
   reason: string | null;
   repoRoot: string | null;
   systems: DesignSystemEntry[];
+  project: ProjectDesignReport;
   generatedAt: string;
 }
 

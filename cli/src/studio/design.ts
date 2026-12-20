@@ -1,10 +1,16 @@
 /** Design-system catalog, template repo cache and validated gallery reader for the read-only studio. */
-import { readFile, readdir, stat } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { extname, join, relative, resolve, sep } from "node:path";
 import { cleanup, downloadAndExtractRepo } from "../downloader.js";
-import { getDesignSystemTemplates } from "../templates.js";
+import { findDashboardApp, getDesignSystemTemplates } from "../templates.js";
 import type { Template } from "../templates.js";
-import type { DesignReport, DesignSystemEntry } from "./types.js";
+import type {
+  DesignReport,
+  DesignSystemEntry,
+  ProjectDesignDashboard,
+  ProjectDesignReport,
+  ProjectDesignSystem,
+} from "./types.js";
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
@@ -225,17 +231,114 @@ function extractHtmlTitle(html: string): string | null {
   return title === "" ? null : title;
 }
 
+export async function readProjectDesignSystems(
+  projectRoot: string
+): Promise<ProjectDesignReport> {
+  const empty: ProjectDesignReport = { found: false, systems: [] };
+  const designRoot = join(projectRoot, "design-system");
+  let rootInfo;
+  try {
+    rootInfo = await stat(designRoot);
+  } catch {
+    return empty;
+  }
+  if (!rootInfo.isDirectory()) return empty;
+
+  let entries;
+  try {
+    entries = await readdir(designRoot, { withFileTypes: true });
+  } catch {
+    return empty;
+  }
+  const folders = new Set(
+    entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+  );
+
+  const systems: ProjectDesignSystem[] = [];
+  for (const template of getDesignSystemTemplates()) {
+    const id = template.folder.toLowerCase();
+    if (!folders.has(id)) continue;
+    const dir = join(designRoot, id);
+    const indexPath = join(dir, "index.html");
+    let hasGallery = false;
+    try {
+      const info = await stat(indexPath);
+      hasGallery = info.isFile();
+    } catch {
+      hasGallery = false;
+    }
+
+    const json = await readGalleryJson(dir);
+    let title = json?.title ?? null;
+    if (title === null && hasGallery) {
+      try {
+        title = extractHtmlTitle(await readFile(indexPath, "utf8"));
+      } catch {
+        title = null;
+      }
+    }
+
+    const dashboardDir = join(dir, "dashboard");
+    let dashboardFolders: string[] = [];
+    try {
+      const dashboardEntries = await readdir(dashboardDir, { withFileTypes: true });
+      dashboardFolders = dashboardEntries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
+    } catch {
+      dashboardFolders = [];
+    }
+
+    const dashboards: ProjectDesignDashboard[] = [];
+    for (const app of template.apps ?? []) {
+      const matched = dashboardFolders.find(
+        (name) => findDashboardApp(template, name)?.slug === app.slug
+      );
+      if (!matched) continue;
+      let hasIndex = false;
+      try {
+        const info = await stat(join(dashboardDir, matched, "index.html"));
+        hasIndex = info.isFile();
+      } catch {
+        hasIndex = false;
+      }
+      dashboards.push({
+        slug: app.slug,
+        label: app.label,
+        path: `design-system/${id}/dashboard/${app.slug}/index.html`,
+        hasIndex,
+      });
+    }
+
+    systems.push({
+      id,
+      name: template.name,
+      title: title ?? template.name,
+      hasGallery,
+      galleryPath: `design-system/${id}/index.html`,
+      dashboards,
+    });
+  }
+
+  return { found: true, systems };
+}
+
 export async function buildDesignReport(
   repoRoot: string | null,
-  reason?: string
+  reason?: string,
+  projectRoot?: string
 ): Promise<DesignReport> {
   const generatedAt = new Date().toISOString();
+  const project: ProjectDesignReport = projectRoot
+    ? await readProjectDesignSystems(projectRoot)
+    : { found: false, systems: [] };
   if (repoRoot === null) {
     return {
       available: false,
       reason: reason ?? "No se pudo resolver el repositorio de templates.",
       repoRoot: null,
       systems: [],
+      project,
       generatedAt,
     };
   }
@@ -270,8 +373,149 @@ export async function buildDesignReport(
     reason: null,
     repoRoot,
     systems,
+    project,
     generatedAt,
   };
+}
+
+export type ProjectDesignPathErrorCode = "invalid" | "outside" | "missing" | "unsupported";
+
+export class ProjectDesignPathError extends Error {
+  readonly code: ProjectDesignPathErrorCode;
+  readonly path: string;
+
+  constructor(code: ProjectDesignPathErrorCode, path: string, message: string) {
+    super(message);
+    this.name = "ProjectDesignPathError";
+    this.code = code;
+    this.path = path;
+  }
+}
+
+export interface ProjectDesignFile {
+  contentType: string;
+  html: boolean;
+  data: Uint8Array;
+}
+
+const PROJECT_DESIGN_EXTENSIONS: Record<string, { contentType: string; html: boolean }> = {
+  ".html": { contentType: "text/html; charset=utf-8", html: true },
+  ".css": { contentType: "text/css; charset=utf-8", html: false },
+  ".js": { contentType: "text/javascript; charset=utf-8", html: false },
+  ".mjs": { contentType: "text/javascript; charset=utf-8", html: false },
+  ".json": { contentType: "application/json; charset=utf-8", html: false },
+  ".svg": { contentType: "image/svg+xml", html: false },
+  ".webp": { contentType: "image/webp", html: false },
+  ".png": { contentType: "image/png", html: false },
+  ".jpg": { contentType: "image/jpeg", html: false },
+  ".jpeg": { contentType: "image/jpeg", html: false },
+  ".gif": { contentType: "image/gif", html: false },
+  ".ico": { contentType: "image/x-icon", html: false },
+  ".woff": { contentType: "font/woff", html: false },
+  ".woff2": { contentType: "font/woff2", html: false },
+  ".txt": { contentType: "text/plain; charset=utf-8", html: false },
+  ".xml": { contentType: "application/xml; charset=utf-8", html: false },
+};
+
+function isPathInside(root: string, candidate: string): boolean {
+  if (candidate === root) return true;
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
+  return candidate.startsWith(prefix);
+}
+
+async function realpathOrNull(path: string): Promise<string | null> {
+  try {
+    return await realpath(path);
+  } catch {
+    return null;
+  }
+}
+
+export async function readProjectDesignFile(
+  projectRoot: string,
+  system: string,
+  relativePath: string
+): Promise<ProjectDesignFile> {
+  const systemId = system.trim().toLowerCase();
+  const template = SLUG_PATTERN.test(systemId)
+    ? getDesignSystemTemplates().find((entry) => entry.folder.toLowerCase() === systemId)
+    : undefined;
+  if (!template) {
+    throw new ProjectDesignPathError("missing", system, "Sistema de diseño desconocido.");
+  }
+  const rest = relativePath;
+  if (rest.trim() === "") {
+    throw new ProjectDesignPathError("invalid", rest, "La ruta del archivo está vacía.");
+  }
+  if (rest.includes("\u0000")) {
+    throw new ProjectDesignPathError("invalid", rest, "La ruta del archivo contiene un NUL.");
+  }
+  if (rest.startsWith("/") || rest.startsWith("\\") || /^[A-Za-z]:[\\/]/.test(rest)) {
+    throw new ProjectDesignPathError(
+      "invalid",
+      rest,
+      "La ruta del archivo debe ser relativa al sistema de diseño."
+    );
+  }
+  const segments = rest.split(/[\\/]+/).filter((segment) => segment !== "" && segment !== ".");
+  if (segments.length === 0) {
+    throw new ProjectDesignPathError("invalid", rest, "La ruta del archivo está vacía.");
+  }
+  if (segments.includes("..")) {
+    throw new ProjectDesignPathError(
+      "outside",
+      rest,
+      "La ruta pedida está fuera del sistema de diseño."
+    );
+  }
+
+  const logicalRoot = resolve(projectRoot, "design-system", systemId);
+  const logical = resolve(logicalRoot, ...segments);
+  if (!isPathInside(logicalRoot, logical)) {
+    throw new ProjectDesignPathError(
+      "outside",
+      rest,
+      "La ruta pedida está fuera del sistema de diseño."
+    );
+  }
+
+  const realRoot = await realpathOrNull(logicalRoot);
+  if (realRoot === null) {
+    throw new ProjectDesignPathError("missing", rest, "El sistema de diseño no está en el proyecto.");
+  }
+  const real = await realpathOrNull(logical);
+  if (real === null) {
+    throw new ProjectDesignPathError("missing", rest, `No existe el archivo ${rest}.`);
+  }
+  if (!isPathInside(realRoot, real)) {
+    throw new ProjectDesignPathError(
+      "outside",
+      rest,
+      "El archivo resuelve fuera del sistema de diseño."
+    );
+  }
+
+  const info = await stat(real).catch(() => null);
+  if (info === null) {
+    throw new ProjectDesignPathError("missing", rest, `No existe el archivo ${rest}.`);
+  }
+  if (!info.isFile()) {
+    throw new ProjectDesignPathError("unsupported", rest, "El recurso no es un archivo regular.");
+  }
+  const extension = extname(real).toLowerCase();
+  const descriptor = PROJECT_DESIGN_EXTENSIONS[extension];
+  if (!descriptor) {
+    throw new ProjectDesignPathError(
+      "unsupported",
+      rest,
+      `Extensión no soportada (${extension || "sin extensión"}).`
+    );
+  }
+  const data = await readFile(real).catch(() => null);
+  if (data === null) {
+    throw new ProjectDesignPathError("missing", rest, `No se pudo leer ${rest}.`);
+  }
+  return { contentType: descriptor.contentType, html: descriptor.html, data };
 }
 
 export async function readDesignGallery(

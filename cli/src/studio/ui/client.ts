@@ -27,6 +27,8 @@ export const CLIENT_JS = `
     design: null,
     designError: null,
     designSystem: null,
+    designProjectSystem: null,
+    designProjectDashboard: null,
     doc: null,
     expanded: {},
     drawerOpen: false,
@@ -240,7 +242,15 @@ export const CLIENT_JS = `
       state.reading = first === 'leer' || parts.length >= 4;
     } else if (first === 'design') {
       state.view = 'design';
-      state.designSystem = parts[1] || null;
+      if (parts[1] === 'proyecto') {
+        state.designProjectSystem = parts[2] || null;
+        state.designProjectDashboard = parts[3] || null;
+        state.designSystem = null;
+      } else {
+        state.designProjectSystem = null;
+        state.designProjectDashboard = null;
+        state.designSystem = parts[1] || null;
+      }
     } else {
       state.view = 'specs';
       var nextPath = parts.slice(1).join('/') || null;
@@ -1099,6 +1109,15 @@ export const CLIENT_JS = `
     return '#/design/' + encodeURIComponent(systemId);
   }
 
+  function designProjectHash(systemId, app) {
+    return '#/design/proyecto/' + encodeURIComponent(systemId) + (app ? '/' + encodeURIComponent(app) : '');
+  }
+
+  function designProjectUrl(systemId, app) {
+    return '/design-project/' + encodeURIComponent(systemId) + '/' +
+      (app ? 'dashboard/' + encodeURIComponent(app) + '/index.html' : 'index.html');
+  }
+
   function designGalleryUrl(systemId) {
     return '/api/design/gallery?system=' + encodeURIComponent(systemId);
   }
@@ -1112,9 +1131,23 @@ export const CLIENT_JS = `
     return null;
   }
 
+  function findProjectDesignSystem(report, id) {
+    var project = report && report.project ? report.project : { systems: [] };
+    var systems = project.systems || [];
+    for (var i = 0; i < systems.length; i++) {
+      if (systems[i].id === id) return systems[i];
+    }
+    return null;
+  }
+
   function renderDesignList() {
     var container = q('[data-list="design"]');
     if (!container) return;
+    var projectHost = q('[data-design-project-group]');
+    if (projectHost) {
+      projectHost.textContent = '';
+      projectHost.hidden = true;
+    }
     container.textContent = '';
     var summary = q('[data-design-summary]');
     if (state.designError) {
@@ -1127,19 +1160,45 @@ export const CLIENT_JS = `
     }
     var report = state.design;
     if (!report) {
+      if (summary) summary.textContent = '—';
       container.appendChild(el('p', { class: 'loading', text: 'Leyendo los sistemas de diseño…' }));
       return;
     }
+    var project = report.project || { found: false, systems: [] };
+    var projectSystems = project.systems || [];
+    if (projectHost && projectSystems.length) {
+      projectHost.hidden = false;
+      projectHost.appendChild(el('p', { class: 'rail__section-title', text: 'Este proyecto' }));
+      projectSystems.forEach(function (system) {
+        var dashboards = system.dashboards || [];
+        var metaChildren = [el('span', { class: 'badge badge--project', text: 'proyecto' })];
+        if (dashboards.length) {
+          metaChildren.push(el('span', { class: 'badge badge--muted', text: String(dashboards.length) + ' dash' }));
+        }
+        projectHost.appendChild(el('button', {
+          type: 'button',
+          class: 'row row--design row--design-project',
+          'aria-current': state.designProjectSystem === system.id ? 'true' : 'false',
+          title: 'design-system/' + system.id + '/',
+          onclick: function () { navigate(designProjectHash(system.id)); }
+        }, [
+          el('span', { class: 'row__name', text: system.name }),
+          el('span', { class: 'row__meta' }, metaChildren)
+        ]));
+      });
+    }
+    var systems = report.systems || [];
+    var bits = [];
+    if (projectSystems.length) bits.push(projectSystems.length + ' proyecto');
+    if (report.available) bits.push(systems.length + ' sistemas');
+    if (summary) summary.textContent = bits.length ? bits.join(' · ') : 'no disponible';
     if (!report.available) {
-      if (summary) summary.textContent = 'no disponible';
       container.appendChild(el('p', {
         class: 'row--empty',
         text: report.reason || 'Los sistemas de diseño no están disponibles.'
       }));
       return;
     }
-    var systems = report.systems || [];
-    if (summary) summary.textContent = systems.length + ' sistemas';
     if (!systems.length) {
       container.appendChild(el('p', { class: 'row--empty', text: 'No hay sistemas de diseño' }));
       return;
@@ -1147,7 +1206,7 @@ export const CLIENT_JS = `
     container.appendChild(el('button', {
       type: 'button',
       class: 'row row--design',
-      'aria-current': state.designSystem ? 'false' : 'true',
+      'aria-current': !state.designSystem && !state.designProjectSystem ? 'true' : 'false',
       onclick: function () { navigate('#/design'); }
     }, [
       el('span', { class: 'row__name', text: 'Todos' }),
@@ -1191,6 +1250,177 @@ export const CLIENT_JS = `
       })
     ]));
     return card;
+  }
+
+  function projectDesignCard(system) {
+    var card = el('article', { class: 'design-card design-card--project' });
+    var dashboards = system.dashboards || [];
+    card.appendChild(el('div', { class: 'design-card__head' }, [
+      el('h2', { class: 'design-card__name', text: system.name }),
+      el('div', { class: 'design-card__badges' }, [
+        el('span', { class: 'badge badge--project', text: 'proyecto' }),
+        el('span', { class: 'badge badge--muted', text: system.id })
+      ])
+    ]));
+    card.appendChild(el('p', { class: 'design-card__title', text: system.title || system.name }));
+    card.appendChild(el('p', {
+      class: 'design-card__desc',
+      text: system.hasGallery
+        ? 'Galería y dashboards del sistema de diseño de este proyecto.'
+        : 'Sistema de diseño de este proyecto.'
+    }));
+    card.appendChild(el('p', { class: 'design-card__path', text: 'design-system/' + system.id + '/' }));
+    if (dashboards.length) {
+      card.appendChild(el('div', { class: 'design-card__dashboards' }, dashboards.map(function (dashboard) {
+        return el('span', {
+          class: 'design-chip' + (dashboard.hasIndex ? '' : ' design-chip--muted'),
+          title: dashboard.path,
+          text: dashboard.label
+        });
+      })));
+    }
+    card.appendChild(el('div', { class: 'design-card__actions' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn btn--primary',
+        text: 'Ver sistema del proyecto',
+        onclick: function () { navigate(designProjectHash(system.id)); }
+      })
+    ]));
+    return card;
+  }
+
+  function renderProjectDesignDetail(container, report) {
+    container.dataset.mode = 'gallery';
+    var system = findProjectDesignSystem(report, state.designProjectSystem);
+    if (!system) {
+      container.appendChild(el('div', { class: 'design-gallery' }, [
+        el('header', { class: 'design-gallery__head' }, [
+          el('div', { class: 'doc-head__stats' }, [
+            el('button', {
+              type: 'button',
+              class: 'btn',
+              text: 'Volver a los sistemas',
+              onclick: function () { navigate('#/design'); }
+            })
+          ])
+        ]),
+        emptyState({
+          title: 'Este sistema de diseño ya no está en el proyecto',
+          text: 'No existe design-system/' + state.designProjectSystem + '/ en este proyecto.',
+          path: 'design-system/' + state.designProjectSystem + '/',
+          hint: 'Elegí otro sistema del proyecto o volvé al catálogo.'
+        })
+      ]));
+      container.scrollTop = 0;
+      return;
+    }
+
+    var dashboards = system.dashboards || [];
+    var activeApp = state.designProjectDashboard;
+    var activeDashboard = null;
+    if (activeApp) {
+      for (var i = 0; i < dashboards.length; i++) {
+        if (dashboards[i].slug === activeApp) activeDashboard = dashboards[i];
+      }
+      if (!activeDashboard) activeApp = null;
+    }
+    var url = designProjectUrl(system.id, activeApp);
+    var head = el('header', { class: 'design-gallery__head' }, [
+      el('p', { class: 'doc-head__path', text: 'design-system/' + system.id + '/' }),
+      el('h1', { class: 'doc-head__title', text: system.name }),
+      el('p', { class: 'design-gallery__brief', text: system.title || system.name }),
+      el('div', { class: 'doc-head__stats' }, [
+        el('span', { class: 'badge badge--project', text: 'proyecto' }),
+        el('span', { class: 'badge badge--muted', text: system.id }),
+        el('button', {
+          type: 'button',
+          class: 'btn',
+          text: 'Volver a los sistemas',
+          onclick: function () { navigate('#/design'); }
+        }),
+        el('a', {
+          class: 'btn btn--primary',
+          href: url,
+          target: '_blank',
+          rel: 'noopener',
+          text: 'Abrir en pestaña nueva'
+        })
+      ])
+    ]);
+
+    var content = [];
+    if (dashboards.length) {
+      var tabs = el('div', { class: 'design-tabs', role: 'tablist', 'aria-label': 'Vista del sistema de diseño' });
+      tabs.appendChild(el('button', {
+        type: 'button',
+        class: 'design-tabs__tab',
+        role: 'tab',
+        'aria-selected': activeApp ? 'false' : 'true',
+        text: 'Galería',
+        onclick: function () { navigate(designProjectHash(system.id)); }
+      }));
+      dashboards.forEach(function (dashboard) {
+        tabs.appendChild(el('button', {
+          type: 'button',
+          class: 'design-tabs__tab',
+          role: 'tab',
+          'aria-selected': activeApp === dashboard.slug ? 'true' : 'false',
+          text: dashboard.label,
+          title: dashboard.path,
+          onclick: function () { navigate(designProjectHash(system.id, dashboard.slug)); }
+        }));
+      });
+      content.push(tabs);
+    }
+
+    var hasViewable = activeDashboard ? activeDashboard.hasIndex : system.hasGallery;
+    if (!hasViewable) {
+      content.push(emptyState({
+        title: activeDashboard ? 'El dashboard no tiene index.html' : 'La galería no está disponible',
+        text: activeDashboard
+          ? 'La carpeta del dashboard existe pero le falta index.html.'
+          : 'No se encontró index.html en design-system/' + system.id + '/.',
+        path: activeDashboard ? activeDashboard.path : system.galleryPath,
+        hint: 'Elegí otra pestaña o revisá los archivos descargados.'
+      }));
+      container.appendChild(el('div', { class: 'design-gallery' }, [head].concat(content)));
+      container.scrollTop = 0;
+      return;
+    }
+
+    var loading = el('p', { class: 'loading design-gallery__loading', text: 'Cargando…' });
+    var viewport = el('div', { class: 'design-gallery__viewport' });
+    var frame = el('iframe', {
+      class: 'design-gallery__frame',
+      src: url,
+      title: (activeDashboard ? activeDashboard.label + ' · ' : 'Galería · ') + (system.title || system.name)
+    });
+    frame.addEventListener('load', function () {
+      loading.hidden = true;
+      frame.dataset.loaded = 'true';
+      try {
+        var frameDoc = frame.contentDocument;
+        if (frameDoc && frameDoc.documentElement) {
+          frame.style.height = Math.max(480, frameDoc.documentElement.scrollHeight) + 'px';
+        }
+      } catch (error) {
+        frame.style.height = '';
+      }
+    });
+    frame.addEventListener('error', function () {
+      viewport.textContent = '';
+      viewport.appendChild(emptyState({
+        title: 'No se pudo cargar el sistema de diseño',
+        text: 'El studio no pudo mostrar ' + (activeDashboard ? activeDashboard.label : 'la galería') + '.',
+        hint: url
+      }));
+    });
+    viewport.appendChild(loading);
+    viewport.appendChild(frame);
+    content.push(viewport);
+    container.appendChild(el('div', { class: 'design-gallery' }, [head].concat(content)));
+    container.scrollTop = 0;
   }
 
   function renderDesignGallery(container, system) {
@@ -1278,6 +1508,10 @@ export const CLIENT_JS = `
       container.appendChild(el('p', { class: 'loading', text: 'Leyendo los sistemas de diseño…' }));
       return;
     }
+    if (state.designProjectSystem) {
+      renderProjectDesignDetail(container, report);
+      return;
+    }
     if (!report.available) {
       container.appendChild(emptyState({
         title: 'Los sistemas de diseño no están disponibles',
@@ -1308,14 +1542,25 @@ export const CLIENT_JS = `
       }));
       return;
     }
+    var project = report.project || { found: false, systems: [] };
+    var projectSystems = project.systems || [];
     container.appendChild(el('header', { class: 'design-head' }, [
       el('p', { class: 'doc-head__path', text: 'material-web/design/' }),
       el('h1', { class: 'doc-head__title', text: 'Sistemas de diseño' }),
       el('div', { class: 'doc-head__stats' }, [
-        el('span', { text: systems.length + ' sistemas · galerías HTML autocontenidas' })
+        el('span', {
+          text: String(projectSystems.length) + ' del proyecto · ' + String(systems.length) + ' del catálogo del repo'
+        })
       ])
     ]));
+    if (!projectSystems.length) {
+      container.appendChild(el('p', {
+        class: 'design-hint',
+        text: 'Este proyecto no tiene design-system/ todavía'
+      }));
+    }
     var grid = el('div', { class: 'design-grid' });
+    projectSystems.forEach(function (entry) { grid.appendChild(projectDesignCard(entry)); });
     systems.forEach(function (entry) { grid.appendChild(designCard(entry)); });
     container.appendChild(grid);
     container.scrollTop = 0;

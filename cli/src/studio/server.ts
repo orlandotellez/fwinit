@@ -3,7 +3,14 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
-import { createDesignRepo, buildDesignReport, readDesignGallery, DesignGalleryError } from "./design.js";
+import {
+  createDesignRepo,
+  buildDesignReport,
+  readDesignGallery,
+  readProjectDesignFile,
+  DesignGalleryError,
+  ProjectDesignPathError,
+} from "./design.js";
 import { listSkillFiles, readSkillFile, SkillFileError } from "./skill-files.js";
 import { buildSpecsTree, readSpecAsset, readSpecFile, SpecPathError } from "./specs.js";
 import { discoverSkills } from "./skills.js";
@@ -53,11 +60,15 @@ function isAllowedHost(header: string | undefined, port: number): boolean {
   return requestedPort !== "" && requestedPort === String(port);
 }
 
-const SECURITY_HEADERS: Record<string, string> = {
+const SECURITY_BASE_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
   "Cross-Origin-Opener-Policy": "same-origin",
+};
+
+const SECURITY_HEADERS: Record<string, string> = {
+  ...SECURITY_BASE_HEADERS,
   "Content-Security-Policy": [
     "default-src 'none'",
     "base-uri 'none'",
@@ -82,7 +93,25 @@ const GALLERY_CSP = [
   "frame-ancestors 'self'",
 ].join("; ");
 
+const PROJECT_DESIGN_CSP = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const SPEC_ERROR_STATUS: Record<string, number> = {
+  invalid: 400,
+  outside: 403,
+  missing: 404,
+  unsupported: 415,
+};
+
+const PROJECT_DESIGN_ERROR_STATUS: Record<string, number> = {
   invalid: 400,
   outside: 403,
   missing: 404,
@@ -144,6 +173,31 @@ function sendAsset(
   response.end(payload);
 }
 
+function sendProjectDesignFile(
+  response: ServerResponse,
+  file: { contentType: string; html: boolean; data: Uint8Array }
+): void {
+  const payload = Buffer.from(file.data);
+  if (file.html) {
+    response.writeHead(200, {
+      ...SECURITY_BASE_HEADERS,
+      "X-Frame-Options": "SAMEORIGIN",
+      "Content-Security-Policy": PROJECT_DESIGN_CSP,
+      "Content-Type": file.contentType,
+      "Content-Length": payload.length,
+      "Cache-Control": "no-store",
+    });
+  } else {
+    response.writeHead(200, {
+      ...SECURITY_BASE_HEADERS,
+      "Content-Type": file.contentType,
+      "Content-Length": payload.length,
+      "Cache-Control": "no-store",
+    });
+  }
+  response.end(payload);
+}
+
 function sendText(response: ServerResponse, status: number, text: string): void {
   response.writeHead(status, {
     ...SECURITY_HEADERS,
@@ -193,7 +247,7 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
 
     const isRead = method === "GET" || method === "HEAD";
     if (!isRead) {
-      if (READ_ROUTES.has(pathname)) {
+      if (READ_ROUTES.has(pathname) || pathname.startsWith("/design-project/")) {
         response.setHeader("Allow", "GET, HEAD");
         sendJson(response, 405, { error: "Método no permitido." });
         return;
@@ -328,7 +382,11 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
 
     if (pathname === "/api/design") {
       const resolved = await designRepo.resolve();
-      const report = await buildDesignReport(resolved.repoRoot, resolved.reason ?? undefined);
+      const report = await buildDesignReport(
+        resolved.repoRoot,
+        resolved.reason ?? undefined,
+        projectRoot
+      );
       sendJson(response, 200, report);
       return;
     }
@@ -353,6 +411,31 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
       } catch (error) {
         if (error instanceof DesignGalleryError) {
           sendJson(response, DESIGN_ERROR_STATUS[error.code] ?? 400, {
+            error: error.message,
+            code: error.code,
+          });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
+
+    if (pathname.startsWith("/design-project/")) {
+      const remainder = pathname.slice("/design-project/".length);
+      const slash = remainder.indexOf("/");
+      if (slash <= 0) {
+        sendText(response, 404, "Not found");
+        return;
+      }
+      const systemId = remainder.slice(0, slash);
+      const rest = remainder.slice(slash + 1);
+      try {
+        const file = await readProjectDesignFile(projectRoot, systemId, rest);
+        sendProjectDesignFile(response, file);
+      } catch (error) {
+        if (error instanceof ProjectDesignPathError) {
+          sendJson(response, PROJECT_DESIGN_ERROR_STATUS[error.code] ?? 400, {
             error: error.message,
             code: error.code,
           });

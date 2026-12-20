@@ -50,6 +50,47 @@ async function seedProject(): Promise<string> {
   const outsideImage = await makeDir("fwinit-studio-outside-");
   await writeFile(join(outsideImage, "secret.png"), PNG_BYTES);
   await symlink(join(outsideImage, "secret.png"), join(root, "specs", "docs", "escape.png"));
+  await mkdir(join(root, "design-system", "md3", "dashboard", "pos", "assets"), {
+    recursive: true,
+  });
+  await mkdir(join(root, "design-system", "foo"), { recursive: true });
+  await writeFile(
+    join(root, "design-system", "md3", "index.html"),
+    "<!doctype html><html><head><title>Galería del proyecto</title></head><body>galería</body></html>",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "md3", "design.json"),
+    JSON.stringify({ title: "MD3 del proyecto" }),
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "md3", "dashboard", "pos", "index.html"),
+    "<!doctype html><html><head><title>POS</title></head><body>punto de venta</body></html>",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "md3", "dashboard", "pos", "assets", "app.js"),
+    "console.log('pos');",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "md3", "dashboard", "pos", "ventas.html"),
+    "<!doctype html><html><body>ventas</body></html>",
+    "utf8"
+  );
+  await writeFile(join(root, "design-system", "md3", "notes.md"), "# notas", "utf8");
+  await writeFile(
+    join(root, "design-system", "foo", "index.html"),
+    "<!doctype html><html><body>foo</body></html>",
+    "utf8"
+  );
+  const outsideDesign = await makeDir("fwinit-studio-design-outside-");
+  await writeFile(join(outsideDesign, "secret.txt"), "secreto del sistema", "utf8");
+  await symlink(
+    join(outsideDesign, "secret.txt"),
+    join(root, "design-system", "md3", "escape.txt")
+  );
   await writeFile(
     join(root, "specs", "docs", "03-con-frontmatter.md"),
     "---\ntitle: Guía\nowner: equipo\n---\n\n# Guía\n\nCuerpo.\n",
@@ -335,6 +376,42 @@ describe("studio server", () => {
     expect(response.status).toBe(200);
     expect(report.available).toBe(true);
     expect(report.repoRoot).not.toBeNull();
+    const projectReport = report as typeof report & {
+      project: {
+        found: boolean;
+        systems: Array<{
+          id: string;
+          name: string;
+          title: string;
+          hasGallery: boolean;
+          galleryPath: string;
+          dashboards: Array<{
+            slug: string;
+            label: string;
+            path: string;
+            hasIndex: boolean;
+          }>;
+        }>;
+      };
+    };
+    expect(projectReport.project.found).toBe(true);
+    expect(projectReport.project.systems).toHaveLength(1);
+    expect(projectReport.project.systems[0]).toMatchObject({
+      id: "md3",
+      name: "MD3",
+      title: "MD3 del proyecto",
+      hasGallery: true,
+      galleryPath: "design-system/md3/index.html",
+    });
+    expect(projectReport.project.systems[0]?.dashboards).toEqual([
+      {
+        slug: "pos",
+        label: "Punto de venta",
+        path: "design-system/md3/dashboard/pos/index.html",
+        hasIndex: true,
+      },
+    ]);
+
     expect(report.systems.map((system) => system.id)).toEqual([
       "md3",
       "hig",
@@ -400,12 +477,73 @@ describe("studio server", () => {
     }
   });
 
+  test("serves project design files with CSP for HTML and safe types for assets", async () => {
+    const html = await fetch(`${studio.address.url}/design-project/md3/index.html`);
+    const htmlText = await html.text();
+    const csp = html.headers.get("content-security-policy") ?? "";
+    expect(html.status).toBe(200);
+    expect(html.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(html.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(html.headers.get("cache-control")).toBe("no-store");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(htmlText).toContain("Galería del proyecto");
+
+    const dashboard = await fetch(
+      `${studio.address.url}/design-project/md3/dashboard/pos/index.html`
+    );
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await dashboard.text()).toContain("punto de venta");
+
+    const subpage = await fetch(`${studio.address.url}/design-project/md3/dashboard/pos/ventas.html`);
+    expect(subpage.status).toBe(200);
+    expect(subpage.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(await subpage.text()).toContain("ventas");
+
+    const script = await fetch(
+      `${studio.address.url}/design-project/md3/dashboard/pos/assets/app.js`
+    );
+    expect(script.status).toBe(200);
+    expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(script.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(script.headers.get("content-security-policy")).toBeNull();
+    expect(await script.text()).toBe("console.log('pos');");
+  });
+
+  test("confines project design routes and maps errors", async () => {
+    const base = `${studio.address.url}/design-project`;
+
+    expect([400, 403, 404]).toContain(await rawRequest("/design-project/md3/../../etc/passwd"));
+    const traversal = await fetch(`${base}/md3/%2e%2e%2f%2e%2e%2fetc%2fpasswd`);
+    expect([400, 403, 404]).toContain(traversal.status);
+    expect(await traversal.text()).not.toContain("root:");
+    expect(await rawRequest("/design-project/md3//etc/passwd")).toBe(400);
+    const escaped = await fetch(`${base}/md3/escape.txt`);
+    expect([400, 403, 404]).toContain(escaped.status);
+    expect(await escaped.text()).not.toContain("secreto del sistema");
+
+    expect((await fetch(`${base}/nope/index.html`)).status).toBe(404);
+    expect((await fetch(`${base}/md3/nope.html`)).status).toBe(404);
+    expect((await fetch(`${base}/md3/notes.md`)).status).toBe(415);
+
+    const post = await fetch(`${base}/md3/index.html`, { method: "POST" });
+    expect(post.status).toBe(405);
+    expect(post.headers.get("allow")).toBe("GET, HEAD");
+  });
+
   test("answers a project without specs/ without failing", async () => {
     const treeResponse = await fetch(`${emptyStudio.address.url}/api/specs`);
     const tree = (await treeResponse.json()) as SpecsTree;
     expect(treeResponse.status).toBe(200);
     expect(tree.found).toBe(false);
     expect(tree.root).toBeNull();
+
+    const emptyDesign = (await (await fetch(`${emptyStudio.address.url}/api/design`)).json()) as {
+      project: { found: boolean; systems: unknown[] };
+    };
+    expect(emptyDesign.project).toEqual({ found: false, systems: [] });
 
     const page = await fetch(`${emptyStudio.address.url}/`);
     expect(page.status).toBe(200);

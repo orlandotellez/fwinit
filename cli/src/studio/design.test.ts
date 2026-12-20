@@ -1,7 +1,12 @@
 /** Design-system report and gallery access for the read-only studio. */
 import { describe, expect, test } from "bun:test";
 import { resolve } from "node:path";
-import { DesignGalleryError, buildDesignReport, readDesignGallery } from "./design.js";
+import {
+  DesignGalleryError,
+  buildDesignReport,
+  readDesignGallery,
+  readProjectDesignSystems,
+} from "./design.js";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
 const SYSTEMS = ["md3", "hig", "skillset", "skeleton", "pastel", "console", "fluent"];
@@ -68,6 +73,11 @@ describe("studio design systems", () => {
     expect(hig?.galleryPath).toBe("material-web/design/hig-gallery/01-galeria-hig.html");
   });
 
+  test("report omits the project section when no projectRoot is given", async () => {
+    const report = await buildDesignReport(repoRoot);
+    expect(report.project).toEqual({ found: false, systems: [] });
+  });
+
   test("unavailable report carries the reason and no systems", async () => {
     const report = await buildDesignReport(null, "sin repositorio");
 
@@ -76,6 +86,7 @@ describe("studio design systems", () => {
       reason: "sin repositorio",
       repoRoot: null,
       systems: [],
+      project: { found: false, systems: [] },
       generatedAt: report.generatedAt,
     });
     expect(Number.isNaN(Date.parse(report.generatedAt))).toBe(false);
@@ -94,6 +105,104 @@ describe("studio design systems", () => {
     await expectGalleryError(repoRoot, "md3/../../etc", "invalid");
     await expectGalleryError(repoRoot, "nope", "missing");
     await expectGalleryError(resolve(repoRoot, "does-not-exist"), "md3", "missing");
+  });
+});
+
+describe("studio project design systems", () => {
+  test("discovers project systems, design.json title and tracked dashboards", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "fwinit-studio-project-design-"));
+    try {
+      mkdirSync(join(root, "design-system", "md3", "dashboard", "pos", "assets"), {
+        recursive: true,
+      });
+      mkdirSync(join(root, "design-system", "md3", "dashboard", "crm"), { recursive: true });
+      mkdirSync(join(root, "design-system", "foo"), { recursive: true });
+      writeFileSync(join(root, "design-system", "md3", "index.html"), "<title>HTML</title>");
+      writeFileSync(
+        join(root, "design-system", "md3", "design.json"),
+        JSON.stringify({ title: "MD3 del proyecto" })
+      );
+      writeFileSync(join(root, "design-system", "md3", "dashboard", "pos", "index.html"), "<html></html>");
+      writeFileSync(join(root, "design-system", "md3", "dashboard", "pos", "assets", "app.js"), "console.log('pos');");
+      writeFileSync(join(root, "design-system", "foo", "index.html"), "<html></html>");
+
+      const project = await readProjectDesignSystems(root);
+
+      expect(project.found).toBe(true);
+      expect(project.systems).toEqual([
+        {
+          id: "md3",
+          name: "MD3",
+          title: "MD3 del proyecto",
+          hasGallery: true,
+          galleryPath: "design-system/md3/index.html",
+          dashboards: [
+            {
+              slug: "pos",
+              label: "Punto de venta",
+              path: "design-system/md3/dashboard/pos/index.html",
+              hasIndex: true,
+            },
+            {
+              slug: "crm",
+              label: "CRM",
+              path: "design-system/md3/dashboard/crm/index.html",
+              hasIndex: false,
+            },
+          ],
+        },
+      ]);
+
+      const report = await buildDesignReport(repoRoot, undefined, root);
+      expect(report.project.found).toBe(true);
+      expect(report.project.systems[0]?.id).toBe("md3");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("falls back to the HTML title and then the template name", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "fwinit-studio-project-design-title-"));
+    try {
+      mkdirSync(join(root, "design-system", "hig"), { recursive: true });
+      mkdirSync(join(root, "design-system", "skeleton"), { recursive: true });
+      writeFileSync(
+        join(root, "design-system", "hig", "index.html"),
+        "<!doctype html><html><head><title>HIG hecho a mano</title></head></html>"
+      );
+      const project = await readProjectDesignSystems(root);
+      expect(project.systems.map((system) => system.id)).toEqual(["hig", "skeleton"]);
+      expect(project.systems[0]).toMatchObject({
+        title: "HIG hecho a mano",
+        hasGallery: true,
+        dashboards: [],
+      });
+      expect(project.systems[1]).toMatchObject({
+        title: "SKELETON",
+        hasGallery: false,
+        dashboards: [],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("reports an absent design-system directory without failing", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "fwinit-studio-project-design-empty-"));
+    try {
+      expect(await readProjectDesignSystems(root)).toEqual({ found: false, systems: [] });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
