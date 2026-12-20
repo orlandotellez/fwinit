@@ -148,7 +148,7 @@ describe("studio specs tree icons and image reader (S7)", () => {
     expect(src).toContain("spec-image__img");
     expect(src).toContain("target: '_blank'");
     expect(src).toContain("rel: 'noopener'");
-    expect(src).toContain("renderToc([])");
+    expect(src).toContain("renderToc([], 'specs')");
     expect(src).toContain("No se pudo cargar la imagen");
 
     const load = clientSource("loadSpecDoc");

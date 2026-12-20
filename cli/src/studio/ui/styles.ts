@@ -438,7 +438,7 @@ button {
 }
 
 .view--skills {
-  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--toc-width);
   grid-template-rows: minmax(0, 1fr);
 }
 
@@ -483,14 +483,12 @@ button {
 
 .rail__body::-webkit-scrollbar,
 .pane::-webkit-scrollbar,
-.reader__body::-webkit-scrollbar,
 .toc::-webkit-scrollbar {
   width: 10px;
 }
 
 .rail__body::-webkit-scrollbar-thumb,
 .pane::-webkit-scrollbar-thumb,
-.reader__body::-webkit-scrollbar-thumb,
 .toc::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: var(--shape-full);
@@ -617,30 +615,20 @@ button {
   margin-top: var(--space-xs);
 }
 
-.group__head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2xs);
-  width: 100%;
-  padding: var(--space-2xs) var(--space-xs);
-  border-radius: var(--shape-m);
+.row--group {
+  min-height: 34px;
+}
+
+.row--group .row__name {
   color: var(--on-surface-variant);
   font-family: var(--font-sans);
   font-size: var(--text-label-medium);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  text-align: left;
-  transition: background-color var(--dur-short) var(--ease-standard);
 }
 
-.group__head:hover {
-  background: color-mix(in srgb, var(--on-surface) 8%, transparent);
-  color: var(--on-surface);
-}
-
-.group__count {
-  margin-left: auto;
+.row--group .row__meta {
   padding: 1px 8px;
   border-radius: var(--shape-full);
   background: var(--surface-container-high);
@@ -650,8 +638,17 @@ button {
   letter-spacing: 0;
 }
 
+.group__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  margin-left: var(--space-2xs);
+  padding-left: var(--space-2xs);
+  border-left: var(--hairline);
+}
+
 .group__path {
-  padding: 0 var(--space-xs) var(--space-3xs);
+  padding: 2px var(--space-xs) var(--space-3xs);
   color: var(--on-surface-variant);
   font-family: var(--font-mono);
   font-size: var(--text-label-small);
@@ -842,6 +839,11 @@ button {
   background: var(--surface-container-low);
 }
 
+.pane[data-detail='skills'] > .meta {
+  max-width: 880px;
+  margin-inline: auto;
+}
+
 .meta__row {
   display: grid;
   grid-template-columns: minmax(104px, 132px) minmax(0, 1fr);
@@ -877,91 +879,12 @@ button {
   color: var(--on-surface);
 }
 
-.view--reader {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
-}
-
-.reader {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  background: var(--surface);
-}
-
-.reader__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2xs) var(--space-md);
-  padding: var(--space-sm) var(--space-lg);
-  background: var(--surface-container-low);
-  border-bottom: var(--hairline-strong);
-}
-
-.reader__back {
-  flex: none;
-}
-
-.reader__id {
-  display: grid;
-  gap: var(--space-3xs);
-  min-width: 0;
-}
-
-.reader__title {
-  color: var(--on-surface);
-  font-size: var(--text-headline-small);
-  font-weight: 500;
-  line-height: var(--leading-headline-small);
-  letter-spacing: var(--tracking-headline-small);
-  overflow-wrap: anywhere;
-}
-
-.reader__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs);
-  min-width: 0;
-  color: var(--on-surface-variant);
-  font-family: var(--font-mono);
-  font-size: var(--text-label-large);
-  overflow-wrap: anywhere;
-}
-
-.reader__body {
-  min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  padding: var(--space-lg) clamp(var(--space-sm), 2.5vw, var(--space-xl)) var(--space-2xl);
-  background: var(--surface);
-  scrollbar-width: thin;
-  scrollbar-color: var(--outline-variant) transparent;
-}
-
-.reader__inner {
-  min-width: 0;
-  max-width: 76ch;
-  margin-inline: auto;
-}
-
-.reader__doc {
-  border-bottom: var(--hairline-strong);
-  padding-bottom: var(--space-lg);
-}
-
-@media (max-width: 820px) {
-  .reader__body {
-    padding: var(--space-md) var(--space-sm) var(--space-xl);
-  }
-}
-
 .filelist {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2xs);
+  max-width: 880px;
+  margin-inline: auto;
   margin-bottom: var(--space-lg);
 }
 
@@ -1498,7 +1421,8 @@ button {
 }
 
 @media (max-width: 1280px) {
-  .view--specs {
+  .view--specs,
+  .view--skills {
     grid-template-columns: var(--rail-width) minmax(0, 1fr);
   }
 

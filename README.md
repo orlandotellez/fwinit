@@ -101,12 +101,16 @@ del proyecto), y el árbol de `specs/` del directorio donde corrés el comando,
 renderizado como documentación navegable. El studio no ejecuta agentes ni
 instala nada: sólo lee y muestra.
 
-Las skills se leen en su propia página: al elegir una en la lista se abre su
-`SKILL.md`, sus archivos en pestañas y sus metadatos (directorio, archivo,
-destino, alcance, versión, licencia, autor, archivos, tamaño y fecha). El botón
-**← Regresar** —o `Escape`— vuelve a la lista; la lectura es una ruta del
-router (`#/leer/<alcance>/<agente>/<skill>`), así que atrás/adelante del
-navegador funcionan.
+Las skills se leen dentro de la misma vista **Skills**, como las specs: el rail
+izquierdo (filtro, Proyecto/Globales y grupos por agente) queda siempre visible,
+la fila abierta se marca como actual y el panel derecho muestra el `SKILL.md`,
+sus archivos en pestañas, los metadatos (directorio, archivo, destino, alcance,
+versión, licencia, autor, archivos, tamaño y fecha) y el outline **En esta
+página** si el documento tiene secciones. La lectura es una ruta del router
+(`#/leer/<alcance>/<agente>/<skill>`), así que enlaces directos y atrás/adelante
+del navegador funcionan; `Escape` vuelve a la lista. Los grupos por agente
+arrancan cerrados y se abren con un click, igual que las carpetas del árbol de
+specs.
 
 El árbol de `specs/` marca cada archivo con un ícono según su tipo (documento
 para `.md`, `.markdown` y `.txt`; imagen para `.png`, `.jpg`, `.jpeg` y

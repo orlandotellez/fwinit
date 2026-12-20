@@ -113,9 +113,9 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
     <section class="pane" data-detail="specs">
       <p class="loading">Buscando specs/…</p>
     </section>
-    <aside class="toc" data-toc aria-label="En esta página">
+    <aside class="toc" data-toc="specs" aria-label="En esta página">
       <p class="toc__title">En esta página</p>
-      <div class="toc__list" data-toc-list></div>
+      <div class="toc__list" data-toc-list="specs"></div>
     </aside>
   </section>
 
@@ -139,12 +139,10 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
     <section class="pane" data-detail="skills">
       <p class="loading">Leyendo las skills instaladas…</p>
     </section>
-  </section>
-
-  <section class="view view--reader" data-view-panel="reader" data-active="false" aria-label="Lectura de la skill">
-    <div class="reader" data-reader>
-      <p class="loading">Leyendo la skill…</p>
-    </div>
+    <aside class="toc" data-toc="skills" aria-label="En esta página">
+      <p class="toc__title">En esta página</p>
+      <div class="toc__list" data-toc-list="skills"></div>
+    </aside>
   </section>
 </main>
 

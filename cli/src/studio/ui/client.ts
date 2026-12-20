@@ -1,4 +1,4 @@
-/** Browser client for the read-only studio: specs tree and reader, skills list and skill reader page. */
+/** Browser client for the read-only studio: specs tree and reader, skills rail and skill detail pane. */
 export const CLIENT_JS = `
 (function () {
   'use strict';
@@ -9,9 +9,10 @@ export const CLIENT_JS = `
 
   var state = {
     view: 'specs',
-    reader: false,
+    reading: false,
     returnFromReader: false,
     returnSkillKey: null,
+    focusSkill: false,
     scope: 'project',
     skillKey: null,
     specPath: null,
@@ -24,10 +25,9 @@ export const CLIENT_JS = `
     skills: null,
     specs: null,
     doc: null,
-    collapsed: {},
     expanded: {},
     drawerOpen: false,
-    tocLinks: []
+    tocLinks: { specs: [], skills: [] }
   };
 
   function q(sel, root) {
@@ -207,29 +207,38 @@ export const CLIENT_JS = `
     var parts = raw.split('/').map(function (part) {
       try { return decodeURIComponent(part); } catch (error) { return part; }
     });
-    var reading = parts[0] === 'leer';
-    if (!reading && state.reader) state.returnFromReader = true;
-    state.reader = reading;
-    state.view = !reading && parts[0] === 'specs' ? 'specs' : 'skills';
-    if (reading) {
+    var wasReading = state.reading;
+    var prevScope = state.scope;
+    var prevKey = state.skillKey;
+    var first = parts[0] || '';
+    state.reading = false;
+    if (first === 'leer' || first === 'skills') {
+      state.view = 'skills';
       if (parts.length >= 4) {
         state.scope = parts[1] === 'project' ? 'project' : 'global';
         state.skillKey = parts.slice(2).join('/');
+        state.expanded['skills:' + state.scope + ':' + state.skillKey.split('/')[0]] = true;
         syncScopeButtons();
+      } else {
+        state.skillKey = null;
       }
-      render();
-      return;
-    }
-    if (state.view === 'skills') {
-      if (parts.length >= 4) {
-        state.scope = parts[1] === 'project' ? 'project' : 'global';
-        state.skillKey = parts.slice(2).join('/');
-        syncScopeButtons();
-      }
+      state.reading = first === 'leer' || parts.length >= 4;
     } else {
+      state.view = 'specs';
       var nextPath = parts.slice(1).join('/') || null;
       if (state.doc && state.doc.path !== nextPath) state.doc = null;
       state.specPath = nextPath;
+    }
+    if (state.reading && state.skillKey && (!wasReading || prevScope !== state.scope || prevKey !== state.skillKey)) {
+      state.focusSkill = true;
+    }
+    if (wasReading && !state.reading) {
+      state.returnFromReader = true;
+      if (prevKey) {
+        var prevParts = prevKey.split('/');
+        state.returnSkillKey = prevParts[0] + '/' + prevScope + '/' + prevParts.slice(1).join('/');
+        state.expanded['skills:' + prevScope + ':' + prevParts[0]] = true;
+      }
     }
     render();
     if (state.view === 'specs') loadSpecDoc();
@@ -242,10 +251,6 @@ export const CLIENT_JS = `
     else location.hash = hash;
   }
 
-  function skillHash(target, name) {
-    return '#/skills/' + state.scope + '/' + encodeURIComponent(target) + '/' + encodeURIComponent(name);
-  }
-
   function readerHash(target, scope, name) {
     return '#/leer/' + scope + '/' + encodeURIComponent(target) + '/' + encodeURIComponent(name);
   }
@@ -256,13 +261,10 @@ export const CLIENT_JS = `
 
   function syncShell() {
     qa('[data-view]').forEach(function (tab) {
-      tab.setAttribute('aria-selected', tab.dataset.view === state.view && !state.reader ? 'true' : 'false');
+      tab.setAttribute('aria-selected', tab.dataset.view === state.view ? 'true' : 'false');
     });
     qa('[data-view-panel]').forEach(function (panel) {
-      var active = state.reader
-        ? panel.dataset.viewPanel === 'reader'
-        : panel.dataset.viewPanel === state.view;
-      panel.dataset.active = active ? 'true' : 'false';
+      panel.dataset.active = panel.dataset.viewPanel === state.view ? 'true' : 'false';
     });
     var skillsCount = q('[data-count="skills"]');
     var specsCount = q('[data-count="specs"]');
@@ -311,12 +313,9 @@ export const CLIENT_JS = `
   function setScope(scope) {
     state.scope = scope === 'project' ? 'project' : 'global';
     state.skillKey = null;
+    state.reading = false;
     syncScopeButtons();
-    var first = state.skills ? visibleSkills(state.skills, state.scope)[0] : null;
-    if (first) {
-      state.skillKey = first.target + '/' + first.name;
-      history.replaceState(null, '', skillHash(first.target, first.name));
-    }
+    history.replaceState(null, '', '#/skills');
     renderSkillList();
     renderSkillDetail();
     syncShell();
@@ -387,33 +386,38 @@ export const CLIENT_JS = `
       });
       var dir = state.scope === 'global' ? target.globalDir : target.projectDir;
       var exists = state.scope === 'global' ? target.globalExists : target.projectExists;
-      var collapsed = state.collapsed[state.scope + ':' + target.id] === true;
+      var groupKey = 'skills:' + state.scope + ':' + target.id;
+      var open = state.expanded[groupKey] === true;
       var group = el('div', { class: 'group' });
 
       group.appendChild(el('button', {
         type: 'button',
-        class: 'group__head',
-        'aria-expanded': collapsed ? 'false' : 'true',
+        class: 'row row--dir row--group',
+        'aria-expanded': open ? 'true' : 'false',
         onclick: function () {
-          state.collapsed[state.scope + ':' + target.id] = !collapsed;
+          state.expanded[groupKey] = !open;
           renderSkillList();
         }
       }, [
-        target.label,
-        el('span', { class: 'group__count', text: String(skills.length) })
+        el('span', { class: 'tree__toggle' }, [
+          el('span', { class: 'tree__chevron', dataset: { open: open ? 'true' : 'false' }, text: '\u203a' }),
+          el('span', { class: 'row__name', text: target.label })
+        ]),
+        el('span', { class: 'row__meta', text: String(skills.length) })
       ]));
 
-      if (!collapsed) {
-        group.appendChild(el('p', { class: 'group__path', title: dir, text: shortPath(dir) }));
+      if (open) {
+        var body = el('div', { class: 'group__body' });
+        body.appendChild(el('p', { class: 'group__path', title: dir, text: shortPath(dir) }));
         if (!exists || !skills.length) {
-          group.appendChild(el('p', {
+          body.appendChild(el('p', {
             class: 'row--empty',
             text: exists ? 'No hay skills acá' : 'No instalado'
           }));
         }
         skills.forEach(function (skill) {
           var key = skill.target + '/' + skill.scope + '/' + skill.name;
-          group.appendChild(el('button', {
+          body.appendChild(el('button', {
             type: 'button',
             class: 'row row--skill',
             'aria-current': state.skillKey === skill.target + '/' + skill.name ? 'true' : 'false',
@@ -425,6 +429,7 @@ export const CLIENT_JS = `
             el('span', { class: 'row__meta', text: skillMetaLine(skill) })
           ]));
         });
+        group.appendChild(body);
       }
       container.appendChild(group);
     });
@@ -463,16 +468,87 @@ export const CLIENT_JS = `
     container.textContent = '';
     if (!state.skills) {
       container.appendChild(el('p', { class: 'loading', text: 'Leyendo las skills instaladas…' }));
+      renderToc([], 'skills');
       return;
     }
-    var target = (state.skills.targets || [])[0] || null;
-    var dir = target ? (state.scope === 'global' ? target.globalDir : target.projectDir) : '';
-    container.appendChild(emptyState({
-      title: 'Elegí una skill',
-      text: 'Elegí una skill de la izquierda para leer su SKILL.md y sus archivos. El studio sólo muestra contenido: no ejecuta agentes ni instala nada.',
-      path: dir ? shortPath(dir) : undefined,
-      hint: 'fwinit skills --global opencode|pi|gentle-shell'
-    }));
+    var skill = selectedSkill();
+    if (!skill) {
+      var ref = readerSkillRef();
+      if (ref) {
+        var missingTitle = el('h1', { class: 'doc-head__title', tabindex: '-1', text: ref.name });
+        container.appendChild(el('header', { class: 'doc-head' }, [
+          el('p', { class: 'doc-head__path', text: 'skills/' + ref.target + '/' + ref.name }),
+          missingTitle,
+          el('div', { class: 'doc-head__stats' }, [
+            el('span', { text: (ref.scope === 'global' ? 'global' : 'proyecto') + ' · no instalada' })
+          ])
+        ]));
+        container.appendChild(emptyState({
+          title: 'La skill no está instalada',
+          text: 'Su contenido no está en este destino, así que no hay archivos que leer.',
+          hint: 'Elegí otra skill en la lista para leer su contenido.'
+        }));
+        renderToc([], 'skills');
+        if (state.focusSkill) {
+          state.focusSkill = false;
+          if (missingTitle.focus) missingTitle.focus();
+        }
+        container.scrollTop = 0;
+        return;
+      }
+      var target = (state.skills.targets || [])[0] || null;
+      var dir = target ? (state.scope === 'global' ? target.globalDir : target.projectDir) : '';
+      container.appendChild(emptyState({
+        title: 'Elegí una skill',
+        text: 'Elegí una skill de la izquierda para leer su SKILL.md y sus archivos. El studio sólo muestra contenido: no ejecuta agentes ni instala nada.',
+        path: dir ? shortPath(dir) : undefined,
+        hint: 'fwinit skills --global opencode|pi|gentle-shell'
+      }));
+      renderToc([], 'skills');
+      return;
+    }
+
+    var report = null;
+    (state.skills.targets || []).forEach(function (entry) {
+      if (entry.id === skill.target) report = entry;
+    });
+
+    var title = el('h1', { class: 'doc-head__title', tabindex: '-1', text: skill.name });
+    container.appendChild(el('header', { class: 'doc-head' }, [
+      el('p', { class: 'doc-head__path', text: shortPath(skill.dir) }),
+      title,
+      el('div', { class: 'doc-head__stats' }, [
+        el('span', { text: readerMetaLine(skill, report) })
+      ])
+    ]));
+    container.appendChild(el('section', { class: 'skill-doc', dataset: { skillDoc: '' } }));
+    container.appendChild(el('div', { class: 'meta' }, [
+      metaRow('Directorio', shortPath(skill.dir), true),
+      metaRow('Archivo', skill.path.replace(meta.projectRoot || '', '')),
+      metaRow('Destino', report ? report.label : skill.target),
+      metaRow('Alcance', skill.scope === 'global' ? 'instalación global del usuario' : 'este proyecto'),
+      metaRow('Versión', skill.version),
+      metaRow('Licencia', skill.license),
+      metaRow('Autor', skill.author),
+      metaRow('Archivos', String(skill.files)),
+      metaRow('Tamaño', fmtBytes(skill.bytes)),
+      metaRow('Modificado', fmtDate(skill.modified))
+    ]));
+    if (skill.warnings && skill.warnings.length) {
+      container.appendChild(el('div', { class: 'meta' }, skill.warnings.map(function (warning) {
+        return el('div', { class: 'meta__row' }, [
+          el('span', { class: 'meta__key', text: 'Aviso' }),
+          el('span', { class: 'meta__value', text: warning })
+        ]);
+      })));
+    }
+
+    ensureSkillDoc(skill);
+    if (state.focusSkill) {
+      state.focusSkill = false;
+      if (title.focus) title.focus();
+    }
+    container.scrollTop = 0;
   }
 
   function skillKeyOf(skill) {
@@ -562,16 +638,19 @@ export const CLIENT_JS = `
         text: state.skillFileError.message || 'Error desconocido.',
         hint: 'El archivo está fuera de la carpeta de la skill o no es de texto.'
       }));
+      renderToc([], 'skills');
       return;
     }
     if (!state.skillFiles) {
       host.appendChild(el('p', { class: 'loading', text: 'Leyendo el contenido de la skill…' }));
+      renderToc([], 'skills');
       return;
     }
 
     var files = state.skillFiles.files || [];
     if (!files.length) {
       host.appendChild(el('p', { class: 'empty__hint', text: 'Esta skill no tiene archivos de texto para mostrar.' }));
+      renderToc([], 'skills');
       return;
     }
 
@@ -590,9 +669,11 @@ export const CLIENT_JS = `
 
     if (!state.skillFile) {
       host.appendChild(el('p', { class: 'loading', text: 'Leyendo…' }));
+      renderToc([], 'skills');
       return;
     }
 
+    var headings = [];
     if (state.skillFile.html) {
       var article = el('article', { class: 'doc' });
       article.innerHTML = sanitize(state.skillFile.html);
@@ -608,9 +689,11 @@ export const CLIENT_JS = `
         });
       });
       host.appendChild(article);
+      headings = articleHeadings(article);
     } else {
       host.appendChild(el('pre', { class: 'doc-plain', text: state.skillFile.text }));
     }
+    renderToc(headings, 'skills');
 
     if (state.skillFile.warnings && state.skillFile.warnings.length) {
       var warnings = el('div', { class: 'meta' }, state.skillFile.warnings.map(function (warning) {
@@ -623,6 +706,18 @@ export const CLIENT_JS = `
     }
   }
 
+  function articleHeadings(article) {
+    return qa('h1, h2, h3', article).filter(function (heading) {
+      return heading.id;
+    }).map(function (heading) {
+      return {
+        level: Number(heading.tagName.slice(1)),
+        text: heading.textContent,
+        id: heading.id
+      };
+    });
+  }
+
   function readerSkillRef() {
     if (!state.skillKey) return null;
     var parts = state.skillKey.split('/');
@@ -632,29 +727,16 @@ export const CLIENT_JS = `
 
   function openReader(skill) {
     state.returnSkillKey = skill.target + '/' + skill.scope + '/' + skill.name;
-    state.skillKey = skill.target + '/' + skill.name;
     state.scope = skill.scope;
+    state.skillKey = skill.target + '/' + skill.name;
+    syncScopeButtons();
     navigate(readerHash(skill.target, skill.scope, skill.name));
-  }
-
-  function leaveReader() {
-    state.returnFromReader = true;
-    var skill = selectedSkill();
-    if (skill) {
-      navigate(skillHash(skill.target, skill.name));
-      return;
-    }
-    var ref = readerSkillRef();
-    if (ref) {
-      navigate('#/skills/' + ref.scope + '/' + encodeURIComponent(ref.target) + '/' + encodeURIComponent(ref.name));
-      return;
-    }
-    navigate('#/skills');
   }
 
   function restoreReaderFocus() {
     if (!state.returnFromReader) return;
     state.returnFromReader = false;
+    if (state.view !== 'skills') return;
     var key = state.returnSkillKey;
     var button = key ? q('.row--skill[data-skill-key="' + key + '"]') : null;
     if (button && button.focus) button.focus();
@@ -667,87 +749,6 @@ export const CLIENT_JS = `
     if (skill.version) bits.push('v' + skill.version);
     bits.push(skill.files + (skill.files === 1 ? ' archivo' : ' archivos'));
     return bits.join(' \u00b7 ');
-  }
-
-  function renderReader() {
-    var host = q('[data-reader]');
-    if (!host) return;
-    host.textContent = '';
-    if (!state.skills) {
-      host.appendChild(el('p', { class: 'loading', text: 'Leyendo las skills instaladas\u2026' }));
-      return;
-    }
-
-    var head = el('header', { class: 'reader__head' }, [
-      el('button', {
-        type: 'button',
-        class: 'btn reader__back',
-        'data-reader-back': '',
-        text: '\u2190 Regresar',
-        onclick: function () { leaveReader(); }
-      })
-    ]);
-
-    var skill = selectedSkill();
-    if (!skill) {
-      var ref = readerSkillRef();
-      head.appendChild(el('div', { class: 'reader__id' }, [
-        el('h1', { class: 'reader__title', tabindex: '-1', text: ref ? ref.name : 'Skill' }),
-        el('p', { class: 'reader__meta', text: 'esta skill ya no está instalada: no hay contenido para leer' })
-      ]));
-      host.appendChild(head);
-      host.appendChild(el('div', { class: 'reader__body' }, [
-        el('div', { class: 'reader__inner' }, [
-          emptyState({
-            title: 'La skill no está instalada',
-            text: 'Su contenido no está en este destino, así que no hay archivos que leer.',
-            hint: 'Volvé con Regresar para elegir otra skill.'
-          })
-        ])
-      ]));
-      return;
-    }
-
-    var report = null;
-    (state.skills.targets || []).forEach(function (entry) {
-      if (entry.id === skill.target) report = entry;
-    });
-
-    var title = el('h1', { class: 'reader__title', tabindex: '-1', text: skill.name });
-    head.appendChild(el('div', { class: 'reader__id' }, [
-      title,
-      el('p', { class: 'reader__meta', text: readerMetaLine(skill, report) })
-    ]));
-
-    var inner = el('div', { class: 'reader__inner' }, [
-      el('section', { class: 'reader__doc', dataset: { skillDoc: '' } }),
-      el('div', { class: 'meta' }, [
-        metaRow('Directorio', shortPath(skill.dir), true),
-        metaRow('Archivo', skill.path.replace(meta.projectRoot || '', '')),
-        metaRow('Destino', report ? report.label : skill.target),
-        metaRow('Alcance', skill.scope === 'global' ? 'instalación global del usuario' : 'este proyecto'),
-        metaRow('Versión', skill.version),
-        metaRow('Licencia', skill.license),
-        metaRow('Autor', skill.author),
-        metaRow('Archivos', String(skill.files)),
-        metaRow('Tamaño', fmtBytes(skill.bytes)),
-        metaRow('Modificado', fmtDate(skill.modified))
-      ])
-    ]);
-    if (skill.warnings && skill.warnings.length) {
-      inner.appendChild(el('div', { class: 'meta' }, skill.warnings.map(function (warning) {
-        return el('div', { class: 'meta__row' }, [
-          el('span', { class: 'meta__key', text: 'Aviso' }),
-          el('span', { class: 'meta__value', text: warning })
-        ]);
-      })));
-    }
-
-    host.appendChild(head);
-    host.appendChild(el('div', { class: 'reader__body' }, [inner]));
-
-    ensureSkillDoc(skill);
-    if (title.focus) title.focus();
   }
 
   function fileKind(name) {
@@ -899,16 +900,18 @@ export const CLIENT_JS = `
     });
   }
 
-  function renderToc(headings) {
-    var list = q('[data-toc-list]');
+  function renderToc(headings, view) {
+    var list = q('[data-toc-list="' + view + '"]');
     if (!list) return;
     list.textContent = '';
-    state.tocLinks = [];
+    var links = [];
+    state.tocLinks[view] = links;
     var items = (headings || []).filter(function (heading) { return heading.level >= 2 && heading.level <= 3; });
     if (!items.length) {
       list.appendChild(el('p', { class: 'empty__hint', text: 'Sin secciones' }));
       return;
     }
+    var root = q('[data-view-panel="' + view + '"]') || document;
     items.forEach(function (heading) {
       var link = el('a', {
         class: 'toc__link',
@@ -917,15 +920,15 @@ export const CLIENT_JS = `
         text: heading.text,
         onclick: function (event) {
           event.preventDefault();
-          var target = document.getElementById(heading.id);
+          var target = root.querySelector('[id="' + heading.id + '"]');
           if (target) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
         }
       });
       list.appendChild(link);
-      state.tocLinks.push(link);
+      links.push(link);
     });
-    if (window.requestAnimationFrame) window.requestAnimationFrame(syncToc);
-    else syncToc();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(function () { syncToc(view); });
+    else syncToc(view);
   }
 
   function markToc(links, active) {
@@ -935,9 +938,9 @@ export const CLIENT_JS = `
     }
   }
 
-  function syncToc() {
-    var links = state.tocLinks;
-    var pane = q('[data-detail="specs"]');
+  function syncToc(view) {
+    var links = state.tocLinks[view] || [];
+    var pane = q('[data-detail="' + view + '"]');
     if (!links.length || !pane) return;
     if (pane.clientHeight === 0) return;
     if (pane.scrollHeight <= pane.clientHeight + 2) {
@@ -946,9 +949,10 @@ export const CLIENT_JS = `
     }
     var paneTop = pane.getBoundingClientRect().top;
     var atBottom = pane.scrollTop + pane.clientHeight >= pane.scrollHeight - 2;
+    var root = q('[data-view-panel="' + view + '"]') || document;
     var active = null;
     for (var i = 0; i < links.length; i++) {
-      var heading = document.getElementById(links[i].dataset.target);
+      var heading = root.querySelector('[id="' + links[i].dataset.target + '"]');
       if (!heading) continue;
       if (heading.getBoundingClientRect().top - paneTop <= 32) active = links[i];
     }
@@ -974,7 +978,7 @@ export const CLIENT_JS = `
         path: specs.projectRoot + '/specs',
         hint: 'Skill: create-specs · /create-specs'
       }));
-      renderToc([]);
+      renderToc([], 'specs');
       return;
     }
     var doc = state.doc;
@@ -988,7 +992,7 @@ export const CLIENT_JS = `
           hint: specs.totals.files + ' archivos · ' + fmtBytes(specs.totals.bytes)
         })
       );
-      renderToc([]);
+      renderToc([], 'specs');
       return;
     }
     container.textContent = '';
@@ -1027,7 +1031,7 @@ export const CLIENT_JS = `
       });
       figure.appendChild(img);
       container.appendChild(figure);
-      renderToc([]);
+      renderToc([], 'specs');
       container.scrollTop = 0;
       return;
     }
@@ -1065,7 +1069,7 @@ export const CLIENT_JS = `
         ]);
       })));
     }
-    renderToc(doc.headings);
+    renderToc(doc.headings, 'specs');
     container.scrollTop = 0;
   }
 
@@ -1131,10 +1135,6 @@ export const CLIENT_JS = `
 
   function render() {
     syncShell();
-    if (state.reader) {
-      renderReader();
-      return;
-    }
     if (state.view === 'skills') {
       renderSkillList();
       renderSkillDetail();
@@ -1146,21 +1146,14 @@ export const CLIENT_JS = `
 
   function bootSkills() {
     loadSkills().then(function () {
-      if (!state.skillKey) {
-        var first = visibleSkills(state.skills, state.scope)[0];
-        if (first) state.skillKey = first.target + '/' + first.name;
-      }
       renderSkillList();
       renderSkillDetail();
       syncShell();
-      if (state.reader) renderReader();
     }, function (error) {
       var list = q('[data-list="skills"]');
       var detail = q('[data-detail="skills"]');
       if (list) { list.textContent = ''; renderError(list, error); }
       if (detail) { detail.textContent = ''; renderError(detail, error); }
-      var readerHost = q('[data-reader]');
-      if (readerHost && state.reader) { readerHost.textContent = ''; renderError(readerHost, error); }
     });
   }
 
@@ -1239,11 +1232,6 @@ export const CLIENT_JS = `
     document.addEventListener('keydown', function (event) {
       var target = event.target;
       var typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      if (event.key === 'Escape' && state.reader) {
-        event.preventDefault();
-        leaveReader();
-        return;
-      }
       if (event.key === '/' && !typing) {
         event.preventDefault();
         var input = q('[data-search="' + state.view + '"]');
@@ -1262,26 +1250,32 @@ export const CLIENT_JS = `
         target.blur();
         return;
       }
+      if (event.key === 'Escape' && state.reading) {
+        event.preventDefault();
+        navigate('#/skills');
+        return;
+      }
       if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 't') { toggleTheme(); return; }
       if (event.key === '1') { navigate('#/specs'); return; }
       if (event.key === '2') { navigate('#/skills'); return; }
     });
 
-    var pane = q('[data-detail="specs"]');
-    if (pane) {
+    ['specs', 'skills'].forEach(function (view) {
+      var pane = q('[data-detail="' + view + '"]');
+      if (!pane) return;
       var pendingSync = false;
       pane.addEventListener('scroll', function () {
         if (pendingSync) return;
         pendingSync = true;
         var run = function () {
           pendingSync = false;
-          syncToc();
+          syncToc(view);
         };
         if (window.requestAnimationFrame) window.requestAnimationFrame(run);
         else run();
       });
-    }
+    });
 
     window.addEventListener('hashchange', route);
 

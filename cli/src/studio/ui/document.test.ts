@@ -80,8 +80,9 @@ describe("studio document", () => {
     expect(html).not.toContain('"install"');
     expect(html).not.toContain("data-run-history");
     expect(html).not.toContain("data-run-panel");
-    expect(html).toContain("data-view-panel=\"reader\"");
-    expect(html).toContain("data-reader");
+    expect(html).not.toContain("data-view-panel=\"reader\"");
+    expect(html).not.toContain("data-reader");
+    expect(html).not.toContain("view--reader");
     for (const forbidden of [
       "/api/skills/install",
       "/api/skills/run",
@@ -108,7 +109,12 @@ describe("studio document", () => {
     expect(TOKENS_CSS).not.toContain("--syn-");
   });
 
-  test("elegir una skill en la lista abre directo su lector de solo lectura", () => {
+  test("ambas vistas exponen su propio outline de secciones", () => {
+    expect(html).toContain('data-toc-list="specs"');
+    expect(html).toContain('data-toc-list="skills"');
+  });
+
+  test("elegir una skill en la lista la abre en el panel derecho de la vista Skills", () => {
     const list = CLIENT_JS.slice(
       CLIENT_JS.indexOf("function renderSkillList("),
       CLIENT_JS.indexOf("function selectedSkill(")
@@ -118,14 +124,14 @@ describe("studio document", () => {
     expect(CLIENT_JS).toContain("function openReader(");
     expect(CLIENT_JS).toContain("navigate(readerHash(skill.target, skill.scope, skill.name))");
     expect(CLIENT_JS).toContain("'#/leer/'");
-    expect(CLIENT_JS).toContain("function renderReader(");
+    expect(CLIENT_JS).not.toContain("renderReader(");
     expect(CLIENT_JS).toContain("ensureSkillDoc(");
   });
 
-  test("el lector de skills sigue siendo la ruta de lectura con regreso", () => {
-    expect(CLIENT_JS).toContain("parts[0] === 'leer'");
-    expect(CLIENT_JS).toContain("'\u2190 Regresar'");
-    expect(CLIENT_JS).toContain("function leaveReader(");
+  test("la lectura de skills es una ruta hash sin botón Regresar ni diálogo", () => {
+    expect(CLIENT_JS).toContain("first === 'leer'");
+    expect(CLIENT_JS).not.toContain("'\u2190 Regresar'");
+    expect(CLIENT_JS).not.toContain("data-reader-back");
     expect(CLIENT_JS).toContain("window.addEventListener('hashchange', route)");
     expect(CLIENT_JS).not.toContain("showModal");
     expect(html).not.toContain("<dialog");
