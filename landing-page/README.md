@@ -49,19 +49,39 @@ src/
 │   ├── InstallTabs.astro # tabs ARIA de package manager (sincronizadas + persistidas)
 │   ├── CodeBlock.astro   # label + copiar + overflow interno
 │   ├── TemplateCard.astro# tarjeta de entidad compartida por las 8 plantillas
+│   ├── DashboardCard.astro # tarjeta de dashboard del catálogo /plantillas
 │   ├── SectionHead.astro # eyebrow + H2 + lede
 │   └── Faq.astro         # accordion exclusivo con aria-expanded
 ├── sections/             # hero · strip de stacks · value props (texto + 2 cards)
 │                         # stats (2 tarjetas con número real) · plantillas · comandos
 │                         # skills · pasos · flujo · FAQ · CTA final
-├── data/                 # datos reales: plantillas, skills, sitio y versión
+├── data/                 # datos reales: plantillas, dashboards, skills, sitio y versión
 ├── lib/github.ts         # estrellas resueltas en build (con fallback)
 ├── scripts/main.ts       # un solo entry, listeners delegados
 └── pages/
     ├── index.astro       # composición de secciones + JSON-LD
+    ├── plantillas.astro  # catálogo de 56 dashboards con filtros y URL params
     ├── robots.txt.ts     # generado en build
     └── sitemap.xml.ts    # generado en build
+public/
+└── templates/<sys>/<app>.webp # capturas 1200×750 de cada dashboard
 ```
+
+## Catálogo de dashboards (`/plantillas`)
+
+La ruta `/plantillas` lista los 56 dashboards de `material-web/dashboards/`: 7 sistemas de
+diseño (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`) × 8 apps
+(`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`).
+
+- Los nombres, taglines y descripciones de `src/data/dashboards.ts` salen de
+  `material-web/index.html`.
+- Cada tarjeta muestra la captura `public/templates/<sys>/<app>.webp` (1200×750, lazy-loaded),
+  el badge del sistema, la app, la descripción, el comando
+  `fwinit <sys> <app> mi-<app>` con botón de copiar y el link a la carpeta demo en GitHub.
+- Los filtros por sistema de diseño y por app se combinan, actualizan el conteo en vivo con
+  `aria-pressed` / `role=status` y se sincronizan con los parámetros `sistema` y `app` de la URL.
+- El nav del header y el menú móvil enlazan a `/plantillas` y vuelven a `/#...` desde esa
+  página; el sitemap incluye la ruta y la sección `#plantillas` del inicio enlaza al catálogo.
 
 ## Composición
 

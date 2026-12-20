@@ -1,0 +1,173 @@
+---
+// Tarjeta de dashboard del catálogo con captura, sistema, app, descripción, comando y demo.
+import { ArrowUpRight, Copy, Terminal } from 'lucide-astro';
+import type { Dashboard } from '../data/dashboards';
+
+interface Props {
+  dashboard: Dashboard;
+}
+
+const { dashboard } = Astro.props;
+const titleId = `dashboard-${dashboard.id}`;
+---
+
+<article
+  class="card card--interactive dash-card"
+  data-copy-scope
+  aria-labelledby={titleId}
+>
+  <div class="dash-card__media">
+    <img
+      class="dash-card__image"
+      src={dashboard.image}
+      alt={`Captura del dashboard de ${dashboard.appLabel} con ${dashboard.systemName}`}
+      width="1200"
+      height="750"
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
+
+  <div class="dash-card__body">
+    <div class="dash-card__head">
+      <span class="badge badge--category">{dashboard.systemName}</span>
+    </div>
+
+    <h3 class="dash-card__title" id={titleId}>{dashboard.appLabel}</h3>
+    <p class="dash-card__desc">{dashboard.description}</p>
+
+    <footer class="dash-card__foot">
+      <code class="dash-card__cmd" data-code-value={dashboard.command}>
+        <Terminal size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
+        <span>{dashboard.command}</span>
+      </code>
+
+      <div class="dash-card__actions">
+        <button
+          type="button"
+          class="btn btn--sm btn--ghost dash-card__copy"
+          data-copy
+          aria-label={`Copiar el comando para instalar ${dashboard.appLabel} con ${dashboard.systemName}`}
+        >
+          <Copy size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
+          <span data-copy-label>Copiar</span>
+        </button>
+
+        <a
+          class="head-row__link dash-card__demo"
+          href={dashboard.demoUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Ver demo
+          <ArrowUpRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
+        </a>
+      </div>
+    </footer>
+  </div>
+</article>
+
+<style>
+  .dash-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .dash-card__media {
+    aspect-ratio: 16 / 10;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .dash-card__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .dash-card__body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    min-width: 0;
+    padding: var(--space-md);
+  }
+
+  .dash-card__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2xs);
+  }
+
+  .dash-card__title {
+    font-size: var(--text-h4);
+    line-height: var(--leading-h3);
+  }
+
+  .dash-card__desc {
+    color: var(--text-secondary);
+    font-size: var(--text-small);
+  }
+
+  .dash-card__foot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2xs);
+    margin-top: auto;
+    padding-top: var(--space-sm);
+    border-top: var(--hairline);
+  }
+
+  .dash-card__actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+
+  .dash-card__cmd {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text-secondary);
+    font-size: var(--text-caption);
+    line-height: 1.5;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .dash-card__cmd :global(svg) {
+    margin-top: 3px;
+    color: var(--text-muted);
+  }
+
+  .dash-card__copy {
+    flex: none;
+    padding: 6px 10px;
+  }
+
+  .dash-card__demo {
+    align-self: flex-start;
+    font-size: var(--text-caption);
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .dash-card__demo:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+</style>

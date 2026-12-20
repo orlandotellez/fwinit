@@ -14,6 +14,7 @@ function init(): void {
   initCopy();
   initAccordion();
   initTemplateFilter();
+  initDashboardFilters();
   initScrollSpy();
   initReveal();
   initDemo();
@@ -377,6 +378,149 @@ function initTemplateFilter(): void {
   window.addEventListener('popstate', () => {
     const value = new URL(window.location.href).searchParams.get(LAYER_PARAM);
     apply(isLayerFilter(value) ? value : 'all', false);
+  });
+}
+
+
+function initDashboardFilters(): void {
+  const grid = document.querySelector<HTMLElement>('[data-dash-grid]');
+  if (!grid) return;
+
+  const items = Array.from(grid.querySelectorAll<HTMLElement>('[data-dash-item]')).map(
+    (item) => ({
+      item,
+      system: item.dataset.dashSystem ?? '',
+      app: item.dataset.dashApp ?? '',
+    }),
+  );
+  const systemButtons = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-dash-filter-system]'),
+  );
+  const appButtons = Array.from(
+    document.querySelectorAll<HTMLElement>('[data-dash-filter-app]'),
+  );
+  if (items.length === 0 || systemButtons.length === 0 || appButtons.length === 0) return;
+
+  const status = document.querySelector<HTMLElement>('[data-dash-status]');
+  const systemCounts = new Map<string, HTMLElement>();
+  const appCounts = new Map<string, HTMLElement>();
+
+  for (const node of document.querySelectorAll<HTMLElement>('[data-dash-count-system]')) {
+    const key = node.dataset.dashCountSystem;
+    if (key) systemCounts.set(key, node);
+  }
+  for (const node of document.querySelectorAll<HTMLElement>('[data-dash-count-app]')) {
+    const key = node.dataset.dashCountApp;
+    if (key) appCounts.set(key, node);
+  }
+
+  const systemValues = new Set(
+    systemButtons
+      .map((button) => button.dataset.dashFilterSystem ?? '')
+      .filter((value) => value !== '' && value !== 'all'),
+  );
+  const appValues = new Set(
+    appButtons
+      .map((button) => button.dataset.dashFilterApp ?? '')
+      .filter((value) => value !== '' && value !== 'all'),
+  );
+
+  const normalize = (value: string | null, allowed: Set<string>): string =>
+    value !== null && allowed.has(value) ? value : 'all';
+
+  let currentSystem = 'all';
+  let currentApp = 'all';
+
+  const apply = (system: string, app: string, syncUrl: boolean): void => {
+    const bySystem = new Map<string, number>();
+    const byApp = new Map<string, number>();
+    let matchingApp = 0;
+    let matchingSystem = 0;
+    let visible = 0;
+
+    for (const entry of items) {
+      const matchesSystem = system === 'all' || entry.system === system;
+      const matchesApp = app === 'all' || entry.app === app;
+      const show = matchesSystem && matchesApp;
+      entry.item.hidden = !show;
+      if (show) visible += 1;
+
+      if (matchesApp) {
+        matchingApp += 1;
+        bySystem.set(entry.system, (bySystem.get(entry.system) ?? 0) + 1);
+      }
+      if (matchesSystem) {
+        matchingSystem += 1;
+        byApp.set(entry.app, (byApp.get(entry.app) ?? 0) + 1);
+      }
+    }
+
+    for (const button of systemButtons) {
+      const value = button.dataset.dashFilterSystem;
+      button.setAttribute('aria-pressed', value === system ? 'true' : 'false');
+    }
+    for (const button of appButtons) {
+      const value = button.dataset.dashFilterApp;
+      button.setAttribute('aria-pressed', value === app ? 'true' : 'false');
+    }
+
+    const systemAll = systemCounts.get('all');
+    if (systemAll) systemAll.textContent = String(matchingApp);
+    for (const [id, node] of systemCounts) {
+      if (id === 'all') continue;
+      node.textContent = String(bySystem.get(id) ?? 0);
+    }
+
+    const appAll = appCounts.get('all');
+    if (appAll) appAll.textContent = String(matchingSystem);
+    for (const [id, node] of appCounts) {
+      if (id === 'all') continue;
+      node.textContent = String(byApp.get(id) ?? 0);
+    }
+
+    if (status) {
+      status.textContent = `Mostrando ${visible} de ${items.length} dashboards`;
+    }
+
+    if (!syncUrl) return;
+    const url = new URL(window.location.href);
+    if (system === 'all') url.searchParams.delete('sistema');
+    else url.searchParams.set('sistema', system);
+    if (app === 'all') url.searchParams.delete('app');
+    else url.searchParams.set('app', app);
+    window.history.replaceState({}, '', url);
+  };
+
+  const readUrl = (): void => {
+    const params = new URL(window.location.href).searchParams;
+    currentSystem = normalize(params.get('sistema'), systemValues);
+    currentApp = normalize(params.get('app'), appValues);
+  };
+
+  readUrl();
+  apply(currentSystem, currentApp, false);
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    if (!target) return;
+
+    const systemButton = target.closest<HTMLElement>('[data-dash-filter-system]');
+    if (systemButton) {
+      currentSystem = normalize(systemButton.dataset.dashFilterSystem ?? null, systemValues);
+      apply(currentSystem, currentApp, true);
+      return;
+    }
+
+    const appButton = target.closest<HTMLElement>('[data-dash-filter-app]');
+    if (appButton) {
+      currentApp = normalize(appButton.dataset.dashFilterApp ?? null, appValues);
+      apply(currentSystem, currentApp, true);
+    }
+  });
+
+  window.addEventListener('popstate', () => {
+    readUrl();
+    apply(currentSystem, currentApp, false);
   });
 }
 

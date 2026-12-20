@@ -15,6 +15,7 @@ export const site = {
 
 export const nav = [
   { href: '#plantillas', label: 'Plantillas' },
+  { href: '/plantillas', label: 'Dashboards' },
   { href: '#comandos', label: 'Comandos' },
   { href: '#skills', label: 'Skills' },
   { href: '#como-funciona', label: 'Cómo funciona' },

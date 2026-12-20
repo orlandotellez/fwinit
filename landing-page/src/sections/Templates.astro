@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-astro';
 import SectionHead from '../components/SectionHead.astro';
 import TemplateCard from '../components/TemplateCard.astro';
 import { countByLayer, templates } from '../data/templates';
+import { dashboards } from '../data/dashboards';
 
 const filters = [
   { id: 'all', label: 'Todas', count: countByLayer('all') },
@@ -51,13 +52,22 @@ const filters = [
       }
     </ul>
 
-    <p class="templates__foot">
-      <span class="caption">¿Necesitás otro stack?</span>
-      <a class="head-row__link" href="#faq">
-        Cómo se suma un template
-        <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
-      </a>
-    </p>
+    <div class="templates__foot">
+      <p class="templates__foot-item">
+        <span class="caption">¿Necesitás otro stack?</span>
+        <a class="head-row__link" href="#faq">
+          Cómo se suma un template
+          <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
+        </a>
+      </p>
+      <p class="templates__foot-item">
+        <span class="caption">¿Buscás un dashboard listo?</span>
+        <a class="head-row__link" href="/plantillas">
+          Ver los {dashboards.length} dashboards
+          <ArrowRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
+        </a>
+      </p>
+    </div>
   </div>
 </section>
 
@@ -94,9 +104,17 @@ const filters = [
 
   .templates__foot {
     display: flex;
-    align-items: baseline;
     flex-wrap: wrap;
-    gap: var(--space-2xs);
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-sm) var(--space-md);
     margin-top: var(--space-md);
+  }
+
+  .templates__foot-item {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs);
   }
 </style>

@@ -6,11 +6,20 @@ import { formatCount, getStars } from '../lib/github';
 
 const stars = await getStars(site.repo);
 const starsLabel = stars === null ? null : formatCount(stars);
+const normalizedPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
+const isHome = normalizedPath === '/' || normalizedPath === '/index.html';
+const resolveHref = (href: string): string =>
+  href.startsWith('#') && !isHome ? `/${href}` : href;
+const navItems = nav.map((item) => ({
+  label: item.label,
+  href: resolveHref(item.href),
+  active: !item.href.startsWith('#') && normalizedPath === item.href.replace(/\/+$/, ''),
+}));
 ---
 
 <header class="site-header" data-header>
   <div class="container site-header__inner">
-    <a class="wordmark" href="#top" aria-label="fwinit — ir al inicio">
+    <a class="wordmark" href={resolveHref('#top')} aria-label="fwinit — ir al inicio">
       <span class="wordmark__glyph" aria-hidden="true">
         <Terminal size={16} stroke-width={1.75} focusable="false" />
       </span>
@@ -20,8 +29,14 @@ const starsLabel = stars === null ? null : formatCount(stars);
 
     <nav class="site-nav" aria-label="Principal">
       {
-        nav.map((item) => (
-          <a href={item.href} class="site-nav__link" data-nav-link>
+        navItems.map((item) => (
+          <a
+            href={item.href}
+            class="site-nav__link"
+            data-nav-link
+            data-active={item.active ? '' : undefined}
+            aria-current={item.active ? 'page' : undefined}
+          >
             {item.label}
           </a>
         ))
@@ -72,7 +87,7 @@ const starsLabel = stars === null ? null : formatCount(stars);
 
       <ThemeToggle />
 
-      <a class="btn btn--primary btn--sm header-cta" href="#instalar">Instalar</a>
+      <a class="btn btn--primary btn--sm header-cta" href={resolveHref('#instalar')}>Instalar</a>
 
       <button
         type="button"
@@ -96,9 +111,16 @@ const starsLabel = stars === null ? null : formatCount(stars);
   <nav class="mobile-nav__nav" aria-label="Navegación móvil">
     <ul role="list" class="mobile-nav__list">
       {
-        nav.map((item) => (
+        navItems.map((item) => (
           <li>
-            <a class="mobile-nav__link" href={item.href} data-nav-link data-nav-mobile>
+            <a
+              class="mobile-nav__link"
+              href={item.href}
+              data-nav-link
+              data-nav-mobile
+              data-active={item.active ? '' : undefined}
+              aria-current={item.active ? 'page' : undefined}
+            >
               {item.label}
             </a>
           </li>
@@ -108,7 +130,7 @@ const starsLabel = stars === null ? null : formatCount(stars);
   </nav>
 
   <div class="mobile-nav__foot">
-    <a class="btn btn--primary" href="#instalar" data-nav-mobile>Instalar fwinit</a>
+    <a class="btn btn--primary" href={resolveHref('#instalar')} data-nav-mobile>Instalar fwinit</a>
     <a
       class="btn btn--ghost"
       href={site.repoUrl}

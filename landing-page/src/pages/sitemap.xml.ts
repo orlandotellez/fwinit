@@ -3,6 +3,7 @@ import type { APIRoute } from 'astro';
 export const GET: APIRoute = ({ site }) => {
   const base = site ?? new URL('http://localhost:4321');
   const home = new URL('/', base).href;
+  const templates = new URL('/plantillas/', base).href;
   const lastmod = new Date().toISOString().slice(0, 10);
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -12,6 +13,12 @@ export const GET: APIRoute = ({ site }) => {
     <lastmod>${lastmod}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>${templates}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>
 `;
