@@ -96,3 +96,34 @@ describe("studio design systems", () => {
     await expectGalleryError(resolve(repoRoot, "does-not-exist"), "md3", "missing");
   });
 });
+
+describe("studio design fallback", () => {
+  test("falls back to the landing public gallery when material-web is absent", async () => {
+    const { mkdtempSync, mkdirSync, rmSync, symlinkSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const fakeRepo = mkdtempSync(join(tmpdir(), "fwinit-studio-design-"));
+    try {
+      symlinkSync(resolve(repoRoot, "templates"), join(fakeRepo, "templates"));
+      mkdirSync(join(fakeRepo, "landing-page", "public", "sistemas"), {
+        recursive: true,
+      });
+      symlinkSync(
+        resolve(repoRoot, "landing-page", "public", "sistemas", "md3"),
+        join(fakeRepo, "landing-page", "public", "sistemas", "md3")
+      );
+
+      const report = await buildDesignReport(fakeRepo);
+      const md3 = report.systems.find((system) => system.id === "md3");
+      expect(md3?.galleryAvailable).toBe(true);
+      expect(md3?.galleryPath).toBe("landing-page/public/sistemas/md3/index.html");
+      expect(md3?.title).toBe("Material Design 3 · Galería de componentes");
+      expect(md3?.brief).toBe(md3?.description);
+
+      const html = await readDesignGallery(fakeRepo, "md3");
+      expect(html).toContain("Material Design 3 · Galería de componentes");
+    } finally {
+      rmSync(fakeRepo, { recursive: true, force: true });
+    }
+  });
+});

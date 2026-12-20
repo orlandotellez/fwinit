@@ -133,6 +133,38 @@ async function readGalleryJson(dir: string): Promise<GalleryDescriptor | null> {
   }
 }
 
+async function resolvePublicGallery(
+  repoRoot: string,
+  systemId: string,
+  json: GalleryDescriptor | null
+): Promise<GalleryLocation> {
+  const publicPath = join(
+    repoRoot,
+    "landing-page",
+    "public",
+    "sistemas",
+    systemId,
+    "index.html"
+  );
+  const inside = relative(repoRoot, publicPath);
+  if (inside.startsWith("..")) {
+    return { json, absolutePath: null, relativePath: null };
+  }
+  try {
+    const info = await stat(publicPath);
+    if (!info.isFile()) {
+      return { json, absolutePath: null, relativePath: null };
+    }
+  } catch {
+    return { json, absolutePath: null, relativePath: null };
+  }
+  return {
+    json,
+    absolutePath: publicPath,
+    relativePath: inside.split(sep).join("/"),
+  };
+}
+
 async function resolveGalleryLocation(
   repoRoot: string,
   systemId: string
@@ -150,26 +182,26 @@ async function resolveGalleryLocation(
         .sort();
       if (htmlFiles.length === 1) file = htmlFiles[0] ?? null;
     } catch {
-      return { json, absolutePath: null, relativePath: null };
+      return resolvePublicGallery(repoRoot, systemId, json);
     }
   }
 
   if (file === null || !isGalleryFile(file)) {
-    return { json, absolutePath: null, relativePath: null };
+    return resolvePublicGallery(repoRoot, systemId, json);
   }
 
   const absolutePath = join(dir, file);
   const inside = relative(dir, absolutePath);
   if (inside.startsWith("..") || inside.includes(sep)) {
-    return { json, absolutePath: null, relativePath: null };
+    return resolvePublicGallery(repoRoot, systemId, json);
   }
   try {
     const info = await stat(absolutePath);
     if (!info.isFile()) {
-      return { json, absolutePath: null, relativePath: null };
+      return resolvePublicGallery(repoRoot, systemId, json);
     }
   } catch {
-    return { json, absolutePath: null, relativePath: null };
+    return resolvePublicGallery(repoRoot, systemId, json);
   }
 
   return {
