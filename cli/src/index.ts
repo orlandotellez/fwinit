@@ -575,14 +575,13 @@ program
     }
   });
 
-// `fwinit studio` abre una vista local en el navegador: las skills que ya están
-// instaladas para cada agente y las specs/ del proyecto actual. Escucha en
-// 127.0.0.1; lo único que escribe es la instalación explícita de una skill del
-// bundle en los tres agentes (POST con token y mismo origen).
+// `fwinit studio` abre una vista local de solo lectura en el navegador: las
+// skills que ya están instaladas para cada agente y las specs/ del proyecto
+// actual. Escucha en 127.0.0.1 y no escribe nada.
 program
   .command("studio")
   .description(
-    "Abrir en el navegador las skills instaladas (OpenCode, Pi, Gentle Shell) y las specs/ del proyecto; permite implementar una skill del bundle en los tres agentes"
+    "Abrir en el navegador las skills instaladas (OpenCode, Pi, Gentle Shell) y las specs/ del proyecto en modo lectura"
   )
   .option(
     "--port <puerto>",

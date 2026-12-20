@@ -134,16 +134,6 @@ export const TOKENS_CSS = `
 
   --focus-ring: var(--primary);
 
-  --syn-comment: var(--on-surface-variant);
-  --syn-keyword: var(--primary);
-  --syn-string: var(--tertiary);
-  --syn-number: var(--secondary);
-  --syn-function: var(--primary);
-  --syn-type: var(--tertiary);
-  --syn-variable: var(--on-surface);
-  --syn-tag: var(--error);
-  --syn-operator: var(--on-surface-variant);
-  --syn-punctuation: var(--on-surface-variant);
 }
 
 :root[data-theme="dark"] {

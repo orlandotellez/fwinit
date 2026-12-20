@@ -89,14 +89,28 @@ describe("studio layout for real specs trees (S6)", () => {
     expect(clientSource("renderSkillDoc")).toContain("wrapTables(article)");
   });
 
-  test("status bar shrinks path and counts with ellipsis without cutting controls", () => {
+  test("status bar shrinks path and counts with ellipsis and has no shortcut hints", () => {
     expect(cssBlock(".statusbar")).toContain("overflow: hidden");
     expect(cssBlock(".statusbar")).toContain("min-width: 0");
     const item = cssBlock(".statusbar__item");
     expect(item).toContain("min-width: 0");
     expect(item).toContain("text-overflow: ellipsis");
-    expect(cssBlock(".statusbar__hint")).toContain("flex: none");
+    expect(STUDIO_CSS).not.toContain(".statusbar__hint");
+    expect(STUDIO_CSS).not.toContain(".statusbar kbd");
     expect(CLIENT_JS).toContain("counts.title = bits.join");
+  });
+
+  test("skill rows show the readable name on its own line with a compact meta below", () => {
+    const row = cssBlock(".row--skill");
+    expect(row).toContain("grid-template-columns: minmax(0, 1fr)");
+    expect(row).toContain("min-height:");
+    const name = cssBlock(".row--skill .row__name");
+    expect(name).toContain("white-space: normal");
+    expect(name).toContain("overflow-wrap: anywhere");
+    expect(name).not.toContain("text-overflow: ellipsis");
+    const meta = cssBlock(".row--skill .row__meta");
+    expect(meta).toContain("max-width: none");
+    expect(meta).toContain("text-align: left");
   });
 });
 

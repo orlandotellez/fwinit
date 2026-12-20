@@ -1,27 +1,14 @@
+/** Inline HTML document for the read-only studio: shell, brand, theme bootstrap, view rails and reader host. */
 import { CLIENT_JS } from './client.js';
 import { STUDIO_CSS } from './styles.js';
 import { TOKENS_CSS } from './tokens.js';
-import type { StudioInstallInfo } from '../types.js';
 
 export interface StudioDocumentOptions {
   version: string;
   projectRoot: string;
-  /** Home directory, so the client can shorten absolute paths to `~/…`. */
   home?: string;
-  /** What the install action can offer, resolved by the server at start. */
-  install?: StudioInstallInfo;
-  /**
-   * Token the client must echo on `POST /api/skills/install`. It travels in the
-   * document on purpose: a page from another origin can reach loopback, but it
-   * cannot read this HTML, so it cannot obtain the token.
-   */
-  installToken?: string;
 }
 
-/**
- * Theme bootstrap, identical in behaviour to the landing page: apply the stored
- * choice before first paint so the studio never flashes the wrong theme.
- */
 const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem('fwinit:theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
 
 const ICON = {
@@ -54,14 +41,11 @@ const ASCII_LOGO = [
 const FAVICON =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23A62B27'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23FFFFFF' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E";
 
-/** Full HTML document served at `/`. Copy is Spanish: it is the product's language. */
 export function renderStudioHtml(options: StudioDocumentOptions): string {
   const meta = JSON.stringify({
     version: options.version,
     projectRoot: options.projectRoot,
-    home: options.home ?? '',
-    install: options.install,
-    installToken: options.installToken
+    home: options.home ?? ''
   }).replace(/</g, '\\u003c');
 
   return `<!doctype html>
@@ -72,7 +56,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
 <meta name="color-scheme" content="dark light" />
 <meta name="robots" content="noindex, nofollow" />
 <title>fwinit studio</title>
-<meta name="description" content="Vista local de las skills instaladas para opencode, pi y Gentle Shell, y de las specs de este proyecto." />
+<meta name="description" content="Visor local de solo lectura de las skills instaladas para opencode, pi y Gentle Shell, y de las specs de este proyecto." />
 <link rel="icon" href="${FAVICON}" />
 <script>${THEME_BOOTSTRAP}</script>
 <style>${TOKENS_CSS}</style>
@@ -151,17 +135,12 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <div class="rail__body" data-list="skills">
         <p class="loading">Leyendo las skills instaladas…</p>
       </div>
-      <div class="rail__runs" data-run-history aria-label="Ejecuciones">
-        <p class="loading">Leyendo el historial…</p>
-      </div>
     </aside>
     <section class="pane" data-detail="skills">
       <p class="loading">Leyendo las skills instaladas…</p>
     </section>
   </section>
 
-  <!-- La lectura de la skill es una página del router por hash, no un modal:
-       ocupa todo el marco y sólo su contenido scrollea (S19). -->
   <section class="view view--reader" data-view-panel="reader" data-active="false" aria-label="Lectura de la skill">
     <div class="reader" data-reader>
       <p class="loading">Leyendo la skill…</p>

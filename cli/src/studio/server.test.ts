@@ -340,8 +340,63 @@ describe("studio server", () => {
     expect(assetPost.status).toBe(405);
     expect(assetPost.headers.get("allow")).toBe("GET, HEAD");
 
+    const put = await fetch(`${studio.address.url}/api/specs`, { method: "PUT" });
+    expect(put.status).toBe(405);
+    expect(put.headers.get("allow")).toBe("GET, HEAD");
+
+    const del = await fetch(`${studio.address.url}/api/skills/file`, { method: "DELETE" });
+    expect(del.status).toBe(405);
+    expect(del.headers.get("allow")).toBe("GET, HEAD");
+
     const unknown = await fetch(`${studio.address.url}/nope`);
     expect(unknown.status).toBe(404);
+    const unknownPost = await fetch(`${studio.address.url}/nope`, { method: "POST" });
+    expect(unknownPost.status).toBe(404);
+  });
+
+  test("removed write and agent routes answer 404 without touching the disk", async () => {
+    const removed: Array<[string, string]> = [
+      ["POST", "/api/skills/install"],
+      ["GET", "/api/skills/install?name=create-specs"],
+      ["POST", "/api/skills/run"],
+      ["POST", "/api/skills/run/cancel"],
+      ["GET", "/api/skills/run?id=abc"],
+      ["GET", "/api/skills/run/abc"],
+      ["GET", "/api/skills/runs"],
+      ["GET", "/api/skills/models?agent=pi"],
+    ];
+    for (const [method, path] of removed) {
+      const response = await fetch(`${studio.address.url}${path}`, {
+        method,
+        headers: { "content-type": "application/json" },
+        body: method === "POST" ? "{}" : undefined,
+      });
+      expect(response.status).toBe(404);
+      expect(response.headers.get("allow")).toBeNull();
+      await response.text();
+    }
+
+    const tree = (await (await fetch(`${studio.address.url}/api/specs`)).json()) as SpecsTree;
+    expect(tree.found).toBe(true);
+    expect(tree.totals.files).toBe(7);
+  });
+
+  test("never exposes an install token or run wiring in the document or meta", async () => {
+    const response = await fetch(`${studio.address.url}/`);
+    const html = await response.text();
+    expect(html).not.toContain("installToken");
+    expect(html).not.toContain("data-run-history");
+    expect(html).not.toContain("data-run-panel");
+    expect(html).not.toContain("run-history");
+
+    const metaResponse = await fetch(`${studio.address.url}/api/meta`);
+    const meta = (await metaResponse.json()) as Record<string, unknown>;
+    expect(meta.version).toBe("9.9.9");
+    expect(meta.projectRoot).toBe(projectRoot);
+    expect(meta.home).toBe(home);
+    expect(meta.platform).toBe(process.platform);
+    expect(meta).not.toHaveProperty("install");
+    expect(meta).not.toHaveProperty("installToken");
   });
 
   test("exposes the project root and version for the status bar", async () => {

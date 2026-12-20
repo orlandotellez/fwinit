@@ -1,18 +1,9 @@
+/** Contract of the read-only skill reader opened from the skills list: route, files, metadata and return. */
 import { describe, expect, test } from "bun:test";
 import { CLIENT_JS } from "./client.js";
 import { renderStudioHtml } from "./document.js";
 import { STUDIO_CSS } from "./styles.js";
 
-/**
- * La descripción de la skill se lee en su propia página (spec S19).
- *
- * El cliente es un string, así que lo que se puede fijar acá es el contrato:
- * qué sale del panel de trabajo, qué ruta abre el botón `Leer skill`, cómo se
- * vuelve al mismo punto y qué regiones tienen scroll propio. Lo que se prueba
- * de verdad —el scroll y el foco— se verificó a mano en el navegador.
- */
-
-/** El cuerpo de una función del cliente, para no confundir deberes. */
 function sourceOf(name: string): string {
   const start = CLIENT_JS.indexOf(`function ${name}(`);
   if (start === -1) throw new Error(`el cliente no tiene la función ${name}`);
@@ -20,7 +11,6 @@ function sourceOf(name: string): string {
   return CLIENT_JS.slice(start, end === -1 ? undefined : end);
 }
 
-/** El bloque de una regla CSS, para fijar la propiedad y no su vecindad. */
 function cssBlock(selector: string): string {
   const start = STUDIO_CSS.indexOf(`\n${selector} {\n`);
   if (start === -1) throw new Error(`el CSS no tiene la regla ${selector}`);
@@ -30,25 +20,31 @@ function cssBlock(selector: string): string {
 
 const html = renderStudioHtml({ version: "1.2.3", projectRoot: "/tmp/demo" });
 
-describe("la descripción de la skill sale del panel de trabajo (S19)", () => {
-  test("el detalle ya no dibuja el SKILL.md, sus archivos ni sus metadatos", () => {
+describe("la lista de skills abre el lector de solo lectura", () => {
+  test("cada fila es un botón que abre el lector, sin acciones de agente", () => {
+    const list = sourceOf("renderSkillList");
+    expect(list).toContain("openReader(skill)");
+    expect(list).not.toContain("Ejecutar");
+    expect(CLIENT_JS).toContain("navigate(readerHash(skill.target, skill.scope, skill.name))");
+    expect(CLIENT_JS).not.toContain("/api/skills/run");
+    expect(CLIENT_JS).not.toContain("/api/skills/install");
+  });
+
+  test("la fila muestra el nombre legible en su línea y una meta aparte", () => {
+    const list = sourceOf("renderSkillList");
+    expect(list).toContain("row--skill");
+    expect(list).toContain("row__name");
+    expect(list).toContain("row__meta");
+    expect(sourceOf("skillMetaLine")).toContain("archivo");
+    expect(sourceOf("skillMetaLine")).toContain("skill.version");
+  });
+
+  test("el panel de skills no ofrece ejecutar ni instalar: sólo invita a elegir una", () => {
     const detail = sourceOf("renderSkillDetail");
-    expect(detail).not.toContain("ensureSkillDoc");
-    expect(detail).not.toContain("metaRow(");
-    expect(detail).not.toContain("skill-doc");
-  });
-
-  test("el panel de trabajo ofrece el botón Leer skill", () => {
-    expect(CLIENT_JS).toContain("data-skill-read");
-    expect(CLIENT_JS).toContain("text: 'Leer skill'");
-    // Vive en el header del panel: es una acción del puesto de trabajo.
-    expect(sourceOf("renderRunHead")).toContain("data-skill-read");
-    expect(sourceOf("openReader")).toContain("captureOutputScroll(");
-  });
-
-  test("una skill que ya no está instalada no ofrece leer un contenido que no existe", () => {
-    // El botón se arma condicionado a que la skill esté en el reporte.
-    expect(sourceOf("renderRunHead")).toContain("skill.missing");
+    expect(detail).toContain("Elegí una skill");
+    expect(detail).not.toContain("renderRunBlock");
+    expect(detail).not.toContain("renderInstall");
+    expect(detail).not.toContain("paintRun");
   });
 });
 
@@ -57,7 +53,6 @@ describe("la lectura es una ruta propia, no un modal (S19)", () => {
     expect(CLIENT_JS).toContain("'#/leer/'");
     expect(CLIENT_JS).toContain("parts[0] === 'leer'");
     expect(sourceOf("render")).toContain("renderReader(");
-    // El router sigue siendo el mismo: atrás y adelante del navegador andan.
     expect(CLIENT_JS).toContain("window.addEventListener('hashchange', route)");
   });
 
@@ -74,33 +69,36 @@ describe("la lectura es una ruta propia, no un modal (S19)", () => {
     expect(reader).toContain("el('h1'");
     expect(reader).toContain("metaRow('Directorio'");
     expect(reader).toContain("metaRow('Archivos'");
-    // Los archivos y el contenido siguen saliendo de las mismas rutas de lectura.
     expect(CLIENT_JS).toContain("'/api/skills/files?'");
+    expect(CLIENT_JS).toContain("'/api/skills/file?'");
     expect(CLIENT_JS).toContain("article.innerHTML = sanitize(state.skillFile.html)");
+  });
+
+  test("el lector es de sólo lectura: no hay composer, salida ni historial", () => {
+    const reader = sourceOf("renderReader");
+    expect(reader).not.toContain("renderRunBlock");
+    expect(reader).not.toContain("data-run-output");
+    expect(CLIENT_JS).not.toContain("data-run-panel");
+    expect(CLIENT_JS).not.toContain("data-run-composer");
+    expect(CLIENT_JS).not.toContain("data-run-history");
+    expect(CLIENT_JS).not.toContain("/api/skills/runs");
+    expect(CLIENT_JS).not.toContain("/api/skills/models");
   });
 });
 
-describe("Regresar vuelve al punto de trabajo anterior (S19)", () => {
-  test("el botón ← Regresar es una vuelta a la ruta del panel, no un cierre de modal", () => {
+describe("Regresar vuelve a la lista de skills", () => {
+  test("el botón ← Regresar vuelve a la vista de skills y no a un panel de ejecución", () => {
     expect(CLIENT_JS).toContain("'\u2190 Regresar'");
-    expect(sourceOf("leaveReader")).toContain("skillHash(");
-    // Entrar directo a la lectura sin historial cae en el panel de esa skill.
-    expect(sourceOf("leaveReader")).toContain("'#/skills'");
+    const leave = sourceOf("leaveReader");
+    expect(leave).toContain("skillHash(");
+    expect(leave).toContain("'#/skills'");
+    expect(CLIENT_JS).not.toContain("captureOutputScroll");
+    expect(CLIENT_JS).not.toContain("pendingScrollOutput");
   });
 
-  test("al volver se recupera la posición de la salida del agente", () => {
-    expect(CLIENT_JS).toContain("function captureOutputScroll(");
-    expect(CLIENT_JS).toContain("state.outputScroll");
-    expect(sourceOf("openReader")).toContain("captureOutputScroll(");
-    // El repintado de vuelta ya no salta siempre al fondo: restaura lo guardado.
-    expect(sourceOf("paintRun")).toContain("state.pendingScrollOutput");
-    expect(sourceOf("paintRun")).toContain("state.outputScroll");
-  });
-
-  test("el foco entra a la lectura y vuelve al botón Leer skill", () => {
-    // El título recibe el foco al entrar: es la página que se acaba de abrir.
+  test("el foco entra a la lectura y vuelve a la fila que la abrió", () => {
     expect(sourceOf("renderReader")).toContain("focus(");
-    expect(sourceOf("restoreReaderFocus")).toContain("data-skill-read");
+    expect(sourceOf("restoreReaderFocus")).toContain("row--skill");
     expect(sourceOf("restoreReaderFocus")).toContain("focus()");
     expect(sourceOf("route")).toContain("restoreReaderFocus(");
   });
@@ -111,36 +109,7 @@ describe("Regresar vuelve al punto de trabajo anterior (S19)", () => {
   });
 });
 
-describe("leer la skill no interrumpe la ejecución (S19)", () => {
-  test("entrar y salir de la lectura no toca el run ni su polling", () => {
-    for (const name of ["openReader", "leaveReader", "renderReader", "route"]) {
-      const body = sourceOf(name);
-      expect(body).not.toContain("stopRunPolling");
-      expect(body).not.toContain("cancelRun");
-      expect(body).not.toContain("state.run = null");
-    }
-  });
-
-  test("la salida acumulada se repinta al volver", () => {
-    // El panel no se destruye al leer: el run sigue llegando y se repinta con
-    // las líneas que el polling ya acumuló.
-    expect(sourceOf("leaveReader")).toContain("pendingScrollOutput");
-    expect(sourceOf("renderSkillDetail")).toContain("paintRun(");
-  });
-});
-
-describe("el panel queda fijo y sólo dos regiones scrollean (S19)", () => {
-  test("el panel de trabajo ocupa el alto del marco y no scrollea como página", () => {
-    const pane = cssBlock(".pane[data-detail='skills']");
-    expect(pane).toContain("display: flex");
-    expect(pane).toContain("flex-direction: column");
-    expect(pane).toContain("overflow: hidden");
-    expect(pane).toContain("min-height: 0");
-    // El alto fijo en `clamp()` dejaba el panel a media pantalla.
-    expect(STUDIO_CSS).not.toContain("clamp(28rem, 66vh, 46rem)");
-    expect(cssBlock(".run-panel")).toContain("height: 100%");
-  });
-
+describe("el lector ocupa el marco y sólo su contenido scrollea", () => {
   test("la lectura ocupa todo el ancho y alto, y sólo su contenido scrollea", () => {
     const reader = cssBlock(".reader");
     expect(reader).toContain("height: 100%");
