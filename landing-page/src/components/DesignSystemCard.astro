@@ -1,31 +1,27 @@
 ---
-// Tarjeta de un sistema de diseño: preview, comando fwinit design, demo funcional y acceso a sus dashboards.
+// Tarjeta de un sistema de diseño: preview de la galería, comando fwinit design, demo funcional y acceso a sus dashboards.
 import { ArrowRight, ArrowUpRight, Copy, Terminal } from 'lucide-astro';
-import { dashboards, type DesignSystem } from '../data/dashboards';
+import type { DesignSystem } from '../data/dashboards';
 
 interface Props {
   system: DesignSystem;
 }
 
 const { system } = Astro.props;
-const image =
-  dashboards.find((dashboard) => dashboard.system === system.id)?.image ??
-  `/templates/${system.id}/barberia.webp`;
+const demoUrl = `/sistemas/${system.id}/`;
 const command = `fwinit design ${system.id} mi-proyecto`;
 const titleId = `ds-${system.id}`;
 ---
 
 <article class="card card--interactive ds-card" data-copy-scope aria-labelledby={titleId}>
-  <div class="ds-card__media">
-    <img
-      class="ds-card__image"
-      src={image}
-      alt={`Captura de un dashboard con el sistema ${system.name}`}
-      width="1200"
-      height="750"
+  <div class="ds-card__media" aria-hidden="true">
+    <iframe
+      class="ds-card__frame"
+      src={demoUrl}
+      title={`Vista previa de la galería ${system.name}`}
       loading="lazy"
-      decoding="async"
-    />
+      tabindex="-1"
+    ></iframe>
   </div>
 
   <div class="ds-card__body">
@@ -55,7 +51,7 @@ const titleId = `ds-${system.id}`;
 
         <a
           class="btn btn--sm btn--primary"
-          href={`/sistemas/${system.id}/`}
+          href={demoUrl}
           target="_blank"
           rel="noopener noreferrer"
         >
@@ -83,16 +79,21 @@ const titleId = `ds-${system.id}`;
   }
 
   .ds-card__media {
+    position: relative;
     aspect-ratio: 16 / 10;
     border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
     background: var(--surface-container);
     overflow: hidden;
+    pointer-events: none;
   }
 
-  .ds-card__image {
+  .ds-card__frame {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    border: 0;
+    background: var(--surface-container-lowest);
   }
 
   .ds-card__body {

@@ -1,9 +1,31 @@
 import type { APIRoute } from 'astro';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { designSystemIds } from '../../../data/dashboards';
 
-const designRoot = resolve(process.cwd(), '..', 'material-web', 'design');
+const here = dirname(fileURLToPath(import.meta.url));
+
+function findDesignRoot(): string {
+  const bases = [
+    here,
+    resolve(here, '..'),
+    resolve(here, '..', '..'),
+    resolve(here, '..', '..', '..'),
+    resolve(here, '..', '..', '..', '..'),
+    resolve(here, '..', '..', '..', '..', '..'),
+    process.cwd(),
+    resolve(process.cwd(), '..'),
+    resolve(process.cwd(), '..', '..'),
+  ];
+  const candidates = bases.map((base) => resolve(base, 'material-web', 'design'));
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  throw new Error(
+    `No se encontró material-web/design. Buscado en: ${candidates.join(', ')}`
+  );
+}
 
 export function getStaticPaths(): { params: { id: string } }[] {
   return designSystemIds.map((id) => ({ params: { id } }));
@@ -32,11 +54,16 @@ function galleryFile(dir: string): string | null {
 
 export const GET: APIRoute = ({ params }) => {
   const id = params.id;
-  if (!id) return new Response('Not found', { status: 404 });
+  if (!id || !designSystemIds.includes(id as (typeof designSystemIds)[number])) {
+    return new Response('Not found', { status: 404 });
+  }
 
+  const designRoot = findDesignRoot();
   const dir = resolve(designRoot, `${id}-gallery`);
   const file = existsSync(dir) ? galleryFile(dir) : null;
-  if (!file) return new Response('Not found', { status: 404 });
+  if (!file) {
+    throw new Error(`No se encontró la galería de ${id} en ${dir}`);
+  }
 
   const html = readFileSync(resolve(dir, file), 'utf-8');
   return new Response(html, {
