@@ -5,16 +5,37 @@ interface Props {
   label?: string;
   code: string;
   copy?: boolean;
+  copyValue?: string;
   dim?: boolean;
   class?: string;
 }
 
-const { label = 'terminal', code, copy = true, dim = false, class: className } = Astro.props;
+const {
+  label = 'terminal',
+  code,
+  copy = true,
+  copyValue,
+  dim = false,
+  class: className,
+} = Astro.props;
 
 const escapeHtml = (value: string): string =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const lines = code.replace(/\n+$/, '').split('\n');
+
+const runnable = lines
+  .map((line) => line.trimEnd())
+  .filter(
+    (line) =>
+      line.trim() !== '' &&
+      !line.trimStart().startsWith('#') &&
+      !/^\s*[?>]/.test(line) &&
+      !/^\s{2,}\S/.test(line),
+  )
+  .map((line) => line.replace(/^\$\s+/, ''));
+
+const clipboard = copyValue ?? (runnable[0] ?? code);
 
 const highlighted = lines
   .map((line) => {
@@ -38,12 +59,12 @@ const highlighted = lines
     <span class="code__label">{label}</span>
     {
       copy && (
-        <button type="button" class="code__copy" data-copy aria-label={`Copiar el comando ${label}`}>
+        <button type="button" class="code__copy" data-copy aria-label={`Copiar el comando principal de ${label}`}>
           <Copy size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
           <span data-copy-label>Copiar</span>
         </button>
       )
     }
   </figcaption>
-  <pre class="code__pre" data-code-value={code}><code set:html={highlighted} /></pre>
+  <pre class="code__pre" data-code-value={clipboard}><code set:html={highlighted} /></pre>
 </figure>
