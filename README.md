@@ -28,7 +28,7 @@ bun add -g fwinit
 ## Uso
 
 ```bash
-# Menú interactivo: elegís entre full stack, solo backend o solo frontend
+# Menú interactivo: full stack, solo backend, solo frontend, system design, skills globales o abrir studio
 fwinit
 
 # Crear un solo template (backend o frontend)
@@ -39,6 +39,9 @@ fwinit react-native mi-mobile
 # Dashboard estático: sistema + app + nombre (HTML/CSS/JS sin build)
 fwinit md3 barberia mi-panel
 fwinit hig mi-panel --app barberia
+
+# Sistema de diseño completo en la raíz del proyecto (8 apps + template.json)
+fwinit design md3 mi-proyecto
 
 # Crear un proyecto completo: backend + frontend (+ db incluida en el backend)
 fwinit fullstack mi-proyecto
@@ -149,12 +152,14 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 > Full stack (backend + frontend)
   Solo backend (API)
   Solo frontend (app)
+  System design (los 7 sistemas de diseño)
   Skills globales (instalar / eliminar)
   Abrir studio (skills instaladas y specs en el navegador)
 ```
 
 - **Full stack**: te pregunta primero el backend y después el frontend, y arma el monorepo completo.
-- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout.
+- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
+- **System design**: elegís uno de los 7 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
 - **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
 - **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
 
@@ -173,6 +178,21 @@ fwinit md3 mi-panel                     # sin app: la pregunta en modo interacti
 - Sin app y sin TTY sale con código 1 y lista las apps válidas. Un sistema o una app inválidos también salen con 1 nombrando las opciones válidas.
 - Los dashboards no aparecen como frontend en `fullstack` (que sigue usando Astro, Tauri, React Native y Flutter); `fwinit list` los muestra junto al resto.
 - No llevan `npm install` ni `build`: `postInit.install` avisa que no hay dependencias y `postInit.dev` sirve la carpeta con `python3 -m http.server 8080`.
+
+### Sistemas de diseño completos (`fwinit design`)
+
+Los 7 sistemas de diseño (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent`) también se descargan enteros en la raíz del proyecto nuevo con un solo comando:
+
+```bash
+fwinit design md3 mi-proyecto
+fwinit design console mi-panel --git
+fwinit design fluent mi-app --no-git
+```
+
+- Copia el sistema de diseño **completo** en la raíz del proyecto: las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`) más el `template.json` del sistema, sin carpeta de capa (`frontend/`).
+- `--git` / `--no-git` deciden si inicializa el repositorio git en la raíz, sin preguntar.
+- En el menú interactivo es la opción **System design**: pregunta el sistema, el nombre del proyecto y git, y le agrega el bundle de skills del proyecto.
+- `fwinit <sistema> <app> <nombre>` sigue instalando **una sola app** de dashboard (por ejemplo `fwinit md3 barberia mi-panel`), con el layout plano en la raíz.
 
 ### Proyecto full stack
 

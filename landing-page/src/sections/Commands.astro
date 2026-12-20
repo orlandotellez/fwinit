@@ -17,6 +17,10 @@ const flags = [
     text: 'Frontend del full stack, sin preguntar.',
   },
   {
+    flag: '--app <app>',
+    text: 'App del dashboard cuando se instala con dos argumentos: fwinit md3 mi-panel --app barberia.',
+  },
+  {
     flag: '--backend / --no-backend',
     text: 'Empaquetar el código en backend/ (o frontend/) con las skills y specs en la raíz, o dejarlo todo en la raíz del proyecto.',
   },
@@ -74,10 +78,13 @@ const flags = [
 > Full stack (backend + frontend)
   Solo backend (API)
   Solo frontend (app)
+  System design (los 7 sistemas de diseño)
   Skills globales (instalar / eliminar)
+  Abrir studio (skills instaladas y specs)
 
 # full stack: backend + frontend + DB + skills
-# single: una capa, con o sin carpeta de capa`}
+# single: una capa, con o sin carpeta de capa
+# design: el sistema de diseño completo en la raíz`}
       />
 
       <div class="commands__stack">
@@ -86,6 +93,12 @@ const flags = [
           code={`fwinit fastify mi-api
 fwinit react-native mi-app
 fwinit flutter mi-app -o ar.miempresa`}
+        />
+        <CodeBlock
+          label="design"
+          code={`# sistema de diseño completo en la raíz (8 apps + template.json)
+fwinit design md3 mi-proyecto
+fwinit design fluent mi-tienda --no-git`}
         />
         <CodeBlock
           label="full stack"
