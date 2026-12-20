@@ -56,8 +56,11 @@ describe("studio document", () => {
     expect(html).toContain("ui-monospace");
   });
 
-  test("el favicon usa la paleta roja", () => {
+  test("el favicon usa la paleta roja y la F en ASCII", () => {
     expect(html).toContain("%23A62B27");
+    expect(html).toContain("%23FFD8D3");
+    expect(html).toContain("tspan");
+    expect(html).toContain("%E2%96%88");
     expect(html).not.toContain("%238aa2ff");
     expect(html).not.toContain("%2316203a");
   });

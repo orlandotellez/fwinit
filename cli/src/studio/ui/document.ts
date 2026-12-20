@@ -39,7 +39,7 @@ const ASCII_LOGO = [
 ].join('\n');
 
 const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23A62B27'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='16' font-weight='700' fill='%23FFFFFF' text-anchor='middle'%3ES%3C/text%3E%3C/svg%3E";
+  "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23FFD8D3'/><rect x='0.5' y='0.5' width='31' height='31' rx='7.5' fill='none' stroke='%23A62B27'/><text x='16' y='7.1' font-family='ui-monospace,SFMono-Regular,Menlo,Consolas,monospace' font-size='4.5' font-weight='700' fill='%233D0001' text-anchor='middle'><tspan x='16' dy='0'>%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%95%97</tspan><tspan x='16' dy='4.5'>%E2%96%88%E2%96%88%E2%95%94%E2%95%90%E2%95%90%E2%95%9D</tspan><tspan x='16' dy='4.5'>%E2%96%88%E2%96%88%E2%96%88%E2%96%88%E2%95%97</tspan><tspan x='16' dy='4.5'>%E2%96%88%E2%96%88%E2%95%94%E2%95%90%E2%95%9D</tspan><tspan x='16' dy='4.5'>%E2%96%88%E2%96%88%E2%95%91</tspan><tspan x='16' dy='4.5'>%E2%95%9A%E2%95%90%E2%95%9D</tspan></text></svg>";
 
 export function renderStudioHtml(options: StudioDocumentOptions): string {
   const meta = JSON.stringify({
