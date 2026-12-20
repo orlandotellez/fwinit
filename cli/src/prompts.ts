@@ -81,7 +81,11 @@ async function promptWithBack<T>(
   };
   process.stdin.on("keypress", onKeypress);
   try {
-    const answers = await promptModule([config]);
+    const promptConfig =
+      config.type === "list" && Array.isArray(config.choices)
+        ? { ...config, pageSize: config.choices.length }
+        : config;
+    const answers = await promptModule([promptConfig]);
     return { kind: "value", value: answers[config.name] as T };
   } catch (error) {
     if (isAbortPromptError(error)) return { kind: "back" };
