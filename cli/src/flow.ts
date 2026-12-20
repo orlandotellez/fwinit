@@ -117,8 +117,11 @@ export interface PlanInput {
 export function planSteps(input: PlanInput): FlowStepId[] {
   const { scope, isFullStack, template, projectName, flags } = input;
 
-  // Skills and studio create nothing: choosing them ends the flow.
-  if (scope === "skills" || scope === "studio") return [];
+  // Skills, studio and system design delegate to their own flow: choosing
+  // them ends this plan.
+  if (scope === "skills" || scope === "studio" || scope === "design") {
+    return [];
+  }
 
   const steps: FlowStepId[] = [];
   if (scope === undefined) steps.push("scope");

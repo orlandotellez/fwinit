@@ -10,6 +10,7 @@ import {
   TEMPLATES,
   findDashboardApp,
   findTemplate,
+  getDesignSystemTemplates,
   getFullStackFrontendTemplates,
   getTemplatesByLayer,
   isDashboardTemplate,
@@ -34,6 +35,7 @@ import { contextLine, separatorRow } from "./menu.js";
 import {
   selectScope,
   selectTemplateFromLayer,
+  selectDesignSystem,
   selectDashboardApp,
   askProjectName,
   selectPackageManager,
@@ -214,6 +216,130 @@ async function installGlobalSkillsWithSpinner(
     console.log();
   } finally {
     await cleanup(tempDir);
+  }
+}
+
+async function installGlobalSkillsInteractively(): Promise<void> {
+  const all = resolveGlobalTargets();
+  if (all.length === 0) {
+    console.log(
+      chalk.yellow(
+        "  \u26a0 No se pudo resolver el HOME — skills globales omitidas\n"
+      )
+    );
+    return;
+  }
+  const selected = await selectGlobalTargets(
+    all.map((t) => ({ name: t.label, value: t.id }))
+  );
+  if (selected.length > 0) {
+    await installGlobalSkillsWithSpinner(
+      all.filter((t) => selected.includes(t.id))
+    );
+  }
+}
+
+async function createDesignProject(
+  projectName: string,
+  template: Template,
+  wantsGit: boolean
+): Promise<void> {
+  if (projectExists(projectName)) {
+    console.error(
+      chalk.red(`\n\u2716 El directorio "${projectName}" ya existe.`)
+    );
+    process.exit(1);
+  }
+
+  const projectPath = getProjectPath(projectName);
+  const spinner = ora(
+    `Descargando sistema de diseño ${template.name}...`
+  ).start();
+  const { tempDir, templatePath, repoRoot } = await downloadAndExtract(
+    template.folder
+  );
+
+  spinner.text = "Creando proyecto...";
+  await copyTemplate(templatePath, projectPath);
+  const postInit = await readTemplatePostInit(projectPath);
+  await installAgentSkills(repoRoot, projectPath);
+  await cleanup(tempDir);
+
+  spinner.succeed("Sistema de diseño descargado");
+  printSuccess(projectName, template.name, "npm", postInit);
+
+  if (wantsGit) {
+    const ok = await gitInit(projectPath);
+    if (ok) {
+      console.log(chalk.dim("  Git: repositorio inicializado\n"));
+    } else {
+      console.log(
+        chalk.yellow(
+          "  \u26a0 No se pudo inicializar git (¿está instalado?)\n"
+        )
+      );
+    }
+  }
+}
+
+interface DesignFlowInput {
+  system?: Template;
+  name?: string;
+  git?: boolean;
+}
+
+async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
+  const steps: Array<"system" | "name" | "git"> = [];
+  if (initial.system === undefined) steps.push("system");
+  if (initial.name === undefined) steps.push("name");
+  if (initial.git === undefined) steps.push("git");
+
+  let system = initial.system;
+  let name = initial.name;
+  let wantsGit = initial.git;
+  let index = 0;
+
+  while (index < steps.length) {
+    const step = steps[index];
+    let result: StepResult<unknown>;
+    if (step === "system") {
+      result = await selectDesignSystem({
+        defaultValue: system,
+        canGoBack: index > 0,
+      });
+    } else if (step === "name") {
+      result = await askProjectName({
+        defaultValue: name,
+        canGoBack: index > 0,
+      });
+    } else {
+      result = await askGitInit({
+        defaultValue: wantsGit,
+        canGoBack: index > 0,
+      });
+    }
+
+    if (result.kind === "back") {
+      if (index === 0) {
+        console.log(chalk.dim("\n  Cancelado.\n"));
+        process.exit(0);
+      }
+      index -= 1;
+      continue;
+    }
+
+    if (step === "system") system = result.value as Template;
+    else if (step === "name") name = result.value as string;
+    else wantsGit = result.value as boolean;
+    index += 1;
+  }
+
+  if (system === undefined || name === undefined) return;
+  await createDesignProject(name, system, wantsGit === true);
+
+  const globalAnswer = await askGlobalSkillsToo({ canGoBack: false });
+  if (globalAnswer.kind === "value" && globalAnswer.value === true) {
+    await installGlobalSkillsInteractively();
   }
 }
 
@@ -746,6 +872,76 @@ async function runStudioFromMenu(): Promise<void> {
 }
 
 program
+  .command("design")
+  .description(
+    "Descargar un sistema de diseño completo (8 apps + template.json) en la raíz de un proyecto nuevo"
+  )
+  .argument(
+    "[sistema]",
+    "Sistema de diseño: md3, hig, skillset, skeleton, pastel, console o fluent"
+  )
+  .argument("[nombre]", "Nombre del proyecto")
+  .option("--git", "Inicializar un repositorio git")
+  .option("--no-git", "No inicializar git")
+  .action(
+    async (
+      systemArg: string | undefined,
+      nameArg: string | undefined,
+      options: { git?: boolean }
+    ) => {
+      try {
+        const validSlugs = getDesignSystemTemplates()
+          .map((t) => t.folder.toLowerCase())
+          .join(", ");
+
+        let system: Template | undefined;
+        if (systemArg !== undefined) {
+          const found = findTemplate(systemArg);
+          if (found === undefined || !isDashboardTemplate(found)) {
+            console.error(
+              chalk.red(
+                `\n\u2716 Sistema de diseño "${systemArg}" inválido. Sistemas válidos: ${validSlugs}\n`
+              )
+            );
+            process.exit(1);
+            return;
+          }
+          system = found;
+        }
+
+        if (
+          (system === undefined || nameArg === undefined) &&
+          !hasInteractiveTTY()
+        ) {
+          console.error(
+            chalk.red(
+              `\n\u2716 Faltan argumentos. Uso: fwinit design <sistema> <nombre>\nSistemas válidos: ${validSlugs}\n`
+            )
+          );
+          process.exit(1);
+          return;
+        }
+
+        if (system !== undefined && nameArg !== undefined) {
+          await createDesignProject(nameArg, system, options.git === true);
+          return;
+        }
+
+        await runDesignFlow({
+          system,
+          name: nameArg,
+          git: options.git,
+        });
+      } catch (error) {
+        console.error(
+          chalk.red(`\n\u2716 Error: ${(error as Error).message}`)
+        );
+        process.exit(1);
+      }
+    }
+  );
+
+program
   .argument("[template]", "Template a usar (o 'fullstack' para backend + frontend)")
   .argument("[project-name]", "Nombre del proyecto")
   .argument("[app-or-name]", "App del dashboard (fwinit <sistema> <app> <nombre>)")
@@ -1111,8 +1307,6 @@ program
               return selectTemplateFromLayer("frontend", {
                 defaultValue: previous as Template | undefined,
                 canGoBack: context.canGoBack,
-                excludeDashboards:
-                  (context.answers.scope ?? forcedScope) === "fullstack",
               });
             case "dashboard-app": {
               const dashboardTemplate =
@@ -1198,6 +1392,10 @@ program
           await runStudioFromMenu();
           return;
         }
+        if (scope === "design") {
+          await runDesignFlow();
+          return;
+        }
 
         await commit(answers);
 
@@ -1205,23 +1403,7 @@ program
         // proyecto, ofrecer instalar el bundle también en los destinos
         // globales. Con flags (--git/--no-git) el paso ni siquiera existe.
         if (answers.globalSkills === true) {
-          const all = resolveGlobalTargets();
-          if (all.length === 0) {
-            console.log(
-              chalk.yellow(
-                "  \u26a0 No se pudo resolver el HOME — skills globales omitidas\n"
-              )
-            );
-          } else {
-            const selected = await selectGlobalTargets(
-              all.map((t) => ({ name: t.label, value: t.id }))
-            );
-            if (selected.length > 0) {
-              await installGlobalSkillsWithSpinner(
-                all.filter((t) => selected.includes(t.id))
-              );
-            }
-          }
+          await installGlobalSkillsInteractively();
         }
       } catch (error) {
         console.error(

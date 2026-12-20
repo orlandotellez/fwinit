@@ -1,8 +1,9 @@
 import inquirer from "inquirer";
 import chalk from "chalk";
 import {
+  getDesignSystemTemplates,
+  getFullStackFrontendTemplates,
   getTemplatesByLayer,
-  isDashboardTemplate,
   type Template,
   type TemplateLayer,
 } from "./templates.js";
@@ -26,6 +27,7 @@ export type ProjectScope =
   | "fullstack"
   | "backend"
   | "frontend"
+  | "design"
   | "skills"
   | "studio";
 
@@ -90,9 +92,9 @@ async function promptWithBack<T>(
 }
 
 // Menú principal: qué tipo de proyecto crear. En fullstack el CLI
-// combina un template de backend con uno de frontend. Las dos últimas
-// opciones no crean nada: delegan en el flujo de skills globales
-// (instalar/eliminar) y en el studio local del proyecto actual.
+// combina un template de backend con uno de frontend. Las tres últimas
+// opciones delegan en su propio flujo: sistema de diseño en la raíz,
+// skills globales (instalar/eliminar) y studio local del proyecto actual.
 //
 // La descripción de cada opción dice la consecuencia, no el nombre: el
 // label ya nombra la opción, la descripción aclara qué se crea.
@@ -120,6 +122,13 @@ export async function selectScope(
         },
         {
           ...describeChoice(
+            "System design",
+            "descargar un sistema de diseño en la raíz"
+          ),
+          value: "design",
+        },
+        {
+          ...describeChoice(
             "Skills globales",
             "instalar o eliminar el bundle global"
           ),
@@ -143,11 +152,12 @@ export async function selectScope(
 // columna (inquirer), así el menú queda alineado.
 export async function selectTemplateFromLayer(
   layer: TemplateLayer,
-  options: PromptOptions<Template> & { excludeDashboards?: boolean } = {}
+  options: PromptOptions<Template> = {}
 ): Promise<StepResult<Template>> {
-  const templates = getTemplatesByLayer(layer).filter(
-    (t) => !(options.excludeDashboards === true && isDashboardTemplate(t))
-  );
+  const templates =
+    layer === "frontend"
+      ? getFullStackFrontendTemplates()
+      : getTemplatesByLayer(layer);
   return promptWithBack<Template>({
     type: "list",
     name: "template",
@@ -158,6 +168,22 @@ export async function selectTemplateFromLayer(
     theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: templates.map((t) => ({
+      ...describeChoice(t.name, t.description),
+      value: t,
+    })),
+  });
+}
+
+export async function selectDesignSystem(
+  options: PromptOptions<Template> = {}
+): Promise<StepResult<Template>> {
+  return promptWithBack<Template>({
+    type: "list",
+    name: "designSystem",
+    message: "¿Qué sistema de diseño querés descargar?",
+    theme: withEscHint(selectionTheme, options.canGoBack),
+    default: options.defaultValue,
+    choices: getDesignSystemTemplates().map((t) => ({
       ...describeChoice(t.name, t.description),
       value: t,
     })),

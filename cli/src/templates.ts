@@ -179,6 +179,10 @@ export function getFullStackFrontendTemplates(): Template[] {
   );
 }
 
+export function getDesignSystemTemplates(): Template[] {
+  return TEMPLATES.filter((t) => isDashboardTemplate(t));
+}
+
 export function findDashboardApp(
   template: Template,
   input: string
