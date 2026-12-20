@@ -124,7 +124,8 @@ button {
 
 .topbar__inner {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "brand actions tabs";
   align-items: center;
   gap: var(--space-md);
   height: 100%;
@@ -133,6 +134,7 @@ button {
 
 .brand {
   display: inline-flex;
+  grid-area: brand;
   align-items: center;
   justify-self: start;
   gap: var(--space-2xs);
@@ -184,8 +186,9 @@ button {
 
 .tabs {
   display: inline-flex;
+  grid-area: tabs;
   align-items: center;
-  justify-self: center;
+  justify-self: end;
   gap: 2px;
   min-width: 0;
   padding: 4px;
@@ -245,6 +248,7 @@ button {
 
 .topbar__actions {
   display: flex;
+  grid-area: actions;
   align-items: center;
   justify-content: flex-end;
   justify-self: end;

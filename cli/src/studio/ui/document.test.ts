@@ -175,10 +175,11 @@ describe("studio project design defaults and centered tabs", () => {
     expect(CLIENT_JS).toContain("#/design/todos");
   });
 
-  test("los tabs del topbar quedan centrados con columnas simétricas", () => {
-    expect(STUDIO_CSS).toContain("grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr)");
-    expect(STUDIO_CSS).toContain("justify-self: start;");
-    expect(STUDIO_CSS).toContain("justify-self: end;");
+  test("los tabs del topbar van a la derecha con el icono de tema a su izquierda", () => {
+    expect(STUDIO_CSS).toContain('grid-template-areas: "brand actions tabs"');
+    expect(STUDIO_CSS).toContain("grid-template-columns: minmax(0, 1fr) auto auto");
+    expect(STUDIO_CSS).toContain("grid-area: actions;");
+    expect(STUDIO_CSS).toContain("grid-area: tabs;");
   });
 });
 

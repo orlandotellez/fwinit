@@ -76,6 +76,14 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <span class="brand__page">studio</span>
       <span class="badge badge--version">v${escapeHtml(options.version)}</span>
     </a>
+    <div class="topbar__actions">
+      <button type="button" class="btn btn--icon theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar al tema claro">
+        ${ICON.moon}${ICON.sun}
+      </button>
+      <button type="button" class="btn btn--icon nav-toggle" data-drawer-toggle aria-expanded="false" aria-label="Abrir navegación">
+        <span class="nav-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+    </div>
     <nav class="tabs" aria-label="Secciones">
       <button type="button" class="tab" role="tab" data-view="specs" aria-selected="true">
         Specs <span class="tab__count" data-count="specs">—</span>
@@ -87,14 +95,6 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
         Design <span class="tab__count" data-count="design">—</span>
       </button>
     </nav>
-    <div class="topbar__actions">
-      <button type="button" class="btn btn--icon theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar al tema claro">
-        ${ICON.moon}${ICON.sun}
-      </button>
-      <button type="button" class="btn btn--icon nav-toggle" data-drawer-toggle aria-expanded="false" aria-label="Abrir navegación">
-        <span class="nav-bars" aria-hidden="true"><span></span><span></span><span></span></span>
-      </button>
-    </div>
   </div>
 </header>
 
