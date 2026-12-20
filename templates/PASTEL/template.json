@@ -1,0 +1,12 @@
+{
+  "name": "pastel",
+  "description": "Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build",
+  "version": "1.0.0",
+  "runtime": "node",
+  "layer": "frontend",
+  "postInit": {
+    "install": "echo \"Dashboard estático (sin build): no tiene dependencias\"",
+    "dev": "python3 -m http.server 8080"
+  },
+  "tags": ["pastel", "soft-cards", "dashboard", "static", "html"]
+}
