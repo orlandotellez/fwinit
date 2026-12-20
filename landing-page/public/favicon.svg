@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="fwinit">
-  <rect width="32" height="32" rx="8" fill="#FFD5E7" />
-  <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#98316A" />
+  <rect width="32" height="32" rx="8" fill="#FFD8D3" />
+  <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="#A62B27" />
   <path
     d="M11.5 10.5 16.5 16l-5 5.5"
     fill="none"
-    stroke="#390022"
+    stroke="#3D0001"
     stroke-width="2.2"
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-  <path d="M18.5 21.5h4" stroke="#524149" stroke-width="2.2" stroke-linecap="round" />
+  <path d="M18.5 21.5h4" stroke="#55413E" stroke-width="2.2" stroke-linecap="round" />
 </svg>

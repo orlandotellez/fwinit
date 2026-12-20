@@ -1,0 +1,52 @@
+---
+// Wordmark de fwinit en arte ASCII que hereda el color del tema.
+interface Props {
+  class?: string;
+  label?: string;
+}
+
+const { class: className, label = 'fwinit' } = Astro.props;
+
+const lines = [
+  '███████╗ ██╗    ██╗ ██╗ ███╗   ██╗ ██╗ ████████╗',
+  '██╔════╝ ██║    ██║ ██║ ████╗  ██║ ██║ ╚══██╔══╝',
+  '█████╗   ██║ █╗ ██║ ██║ ██╔██╗ ██║ ██║    ██║   ',
+  '██╔══╝   ██║███╗██║ ██║ ██║╚██╗██║ ██║    ██║   ',
+  '██║      ╚███╔███╔╝ ██║ ██║ ╚████║ ██║    ██║   ',
+  '╚═╝       ╚══╝╚══╝  ╚═╝ ╚═╝  ╚═══╝ ╚═╝    ╚═╝   ',
+];
+---
+
+<span class:list={['ascii-logo', className]} role="img" aria-label={label}>
+  <pre class="ascii-logo__art" aria-hidden="true">{lines.join('\n')}</pre>
+</span>
+
+<style>
+  .ascii-logo {
+    display: inline-flex;
+    align-items: center;
+    color: var(--primary);
+  }
+
+  .ascii-logo__art {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--logo-size, 8px);
+    line-height: 1.05;
+    letter-spacing: 0;
+    white-space: pre;
+    color: inherit;
+  }
+
+  @media (max-width: 1100px) {
+    .ascii-logo__art {
+      font-size: var(--logo-size-md, 6.5px);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .ascii-logo__art {
+      font-size: var(--logo-size-sm, 5.2px);
+    }
+  }
+</style>

@@ -43,6 +43,12 @@ svg {
   flex: none;
 }
 
+.caption a svg {
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-inline-start: 2px;
+}
+
 ul[role='list'],
 ol[role='list'] {
   list-style: none;
@@ -533,13 +539,18 @@ kbd {
 }
 
 .chip[aria-pressed='true'] {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
+  background: var(--secondary-container);
+  border-color: transparent;
+  color: var(--on-secondary-container);
+}
+
+.chip[aria-pressed='true']:hover {
+  border-color: transparent;
+  color: var(--on-secondary-container);
 }
 
 .chip[aria-pressed='true']::before {
-  background: var(--on-primary);
+  background: var(--on-secondary-container);
 }
 
 .chip__count {

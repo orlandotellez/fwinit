@@ -1,13 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" role="img" aria-label="fwinit — scaffolding full stack con skills de agentes">
-  <rect width="1200" height="630" fill="#181114" />
-  <rect x="0.5" y="0.5" width="1199" height="629" fill="none" stroke="#524149" />
-  <rect x="72" y="72" width="40" height="40" rx="12" fill="#7C1252" />
-  <path d="M86 84l6 8-6 8" fill="none" stroke="#FFD5E7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
-  <text x="128" y="100" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" fill="#EADFE4">fwinit</text>
-  <text x="72" y="248" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="600" fill="#EADFE4">Scaffolding full stack</text>
+  <rect width="1200" height="630" fill="#191110" />
+  <rect x="0.5" y="0.5" width="1199" height="629" fill="none" stroke="#55413E" />
+  <rect x="72" y="72" width="40" height="40" rx="12" fill="#89020C" />
+  <path d="M86 84l6 8-6 8" fill="none" stroke="#FFD8D3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  <text x="128" y="100" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="30" fill="#ECDFDD">fwinit</text>
+  <text x="72" y="248" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="600" fill="#ECDFDD">Scaffolding full stack</text>
   <text x="72" y="336" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="72" font-weight="600" fill="#FFA8D1">con skills incluidas</text>
   <text x="72" y="424" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" font-size="30" fill="#D5C0C9">4 backends · 4 frontends · DB incluida · modo scripting</text>
-  <rect x="72" y="480" width="1056" height="86" rx="16" fill="#21191C" stroke="#524149" />
+  <rect x="72" y="480" width="1056" height="86" rx="16" fill="#21191C" stroke="#55413E" />
   <text x="100" y="534" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" fill="#FFA8D1">$</text>
-  <text x="132" y="534" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" fill="#EADFE4">pnpm add -g fwinit &amp;&amp; fwinit fullstack mi-proyecto</text>
+  <text x="132" y="534" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="28" fill="#ECDFDD">pnpm add -g fwinit &amp;&amp; fwinit fullstack mi-proyecto</text>
 </svg>

@@ -2,9 +2,10 @@
 
 Landing oficial de **fwinit**, construida con Astro 7 y el sistema de diseño **Material
 Design 3** tal como está implementado en `material-web/` (galería MD3, dashboards MD3 y
-las paletas de `material-web/index.html`). Estática, sin runtime de framework, con tema
-claro y oscuro completos, siete temas de color de marca y contenido que sólo describe lo
-que el repo ya implementa.
+la paleta roja de `material-web/index.html`). Estática, sin runtime de framework, con
+tema claro y oscuro completos, marca roja MD3 fija y contenido que sólo describe lo que el
+repo ya implementa. El logo es el wordmark `FWINIT` en arte ASCII que hereda el color del
+tema.
 
 ## Requisitos
 
@@ -38,16 +39,17 @@ npm run preview
 ```
 src/
 ├── styles/
-│   ├── tokens.css       # roles de color MD3 + 7 paletas en claro/oscuro, formas,
+│   ├── tokens.css       # roles de color MD3 (paleta rojo) en claro/oscuro, formas,
 │   │                    # elevación, movimiento y escala tipográfica
 │   ├── base.css         # reset, tipografía, layout, botones, cards, chips, tabs,
 │   │                    # code blocks, accordion
 │   └── utilities.css    # skip-link, reveal, pills, helpers
-├── layouts/Layout.astro  # head, boot anti-flash de tema y color, SEO/OG, skip-link
+├── layouts/Layout.astro  # head, boot anti-flash de tema, SEO/OG, skip-link
 ├── components/
-│   ├── Header.astro      # top app bar fija de 72px, nav centrada, selector de color,
+│   ├── Header.astro      # top app bar fija de 72px, logo ASCII, nav centrada,
 │   │                     # toggle de tema, CTA, panel móvil
-│   ├── Footer.astro      # marca + tres columnas de links + barra legal
+│   ├── AsciiLogo.astro   # wordmark FWINIT en arte ASCII con el color del tema
+│   ├── Footer.astro      # logo ASCII + tres columnas de links + barra legal
 │   ├── ThemeToggle.astro # único escritor de data-theme
 │   ├── TerminalPanel.astro # momento de producto: demo animada de la CLI + árbol
 │   ├── InstallTabs.astro # tabs ARIA de package manager (sincronizadas + persistidas)
@@ -59,8 +61,8 @@ src/
 ├── sections/             # hero · strip de stacks · value props (texto + 2 cards)
 │                         # stats (2 tarjetas con número real) · plantillas · comandos
 │                         # skills · pasos · flujo · FAQ · CTA final
-├── data/                 # datos reales: plantillas, dashboards, skills, sitio,
-│                         # paletas de marca y versión
+├── data/                 # datos reales: plantillas, dashboards, skills, sitio
+│                         # y versión
 ├── lib/github.ts         # estrellas resueltas en build (con fallback)
 ├── scripts/main.ts       # un solo entry, listeners delegados
 └── pages/
@@ -128,19 +130,15 @@ La fuente de verdad es `material-web/`: los tokens y componentes de
   `secondary*`, `tertiary*`, `error*`, `surface`, `on-surface`, `surface-variant`,
   `on-surface-variant`, `outline`, `outline-variant`, `surface-container-lowest/low/…/highest`,
   `inverse-surface`, `inverse-on-surface`, `inverse-primary`, `scrim`.
-- **Rosa por defecto** (`#98316A`), igual que los dashboards MD3. `data-color` sobre
-  `<html>` elige entre las siete paletas de marca: `rosa`, `morado`, `rojo`, `azul`,
-  `verde`, `gris` y `amarillo`; cada una tiene su variante clara y oscura y los roles de
-  `error` se comparten, como en `material-web/index.html`.
+- **Paleta roja fija** de `material-web` (claro `#A62B27`, oscuro `#FFAFA5`), sin
+  selector de color: los roles de la paleta viven directo en `:root` y no hay bloques
+  `[data-color]` ni clave `fwinit:color`.
 - El tema claro es la base de `:root`; el oscuro responde a `data-theme="dark"` y, sin
   elección guardada, a `prefers-color-scheme: dark`.
-- La paleta se aplica antes del primer paint desde el script inline de `Layout.astro`,
-  leyendo `localStorage['fwinit:color']` (default `rosa`). El selector compacto del header
-  (siete swatches con `role="group"`, `aria-label` y `aria-pressed`, repetido en el panel
-  móvil) escribe `data-color` y persiste la elección; `initColor` en `src/scripts/main.ts`
-  mantiene el estado presionado sincronizado.
-- El toggle claro/oscuro sigue igual: `fwinit:theme` en `localStorage`, `data-theme` en
-  `<html>` y el mismo script inline de arranque.
+- El toggle claro/oscuro se aplica antes del primer paint desde el script inline de
+  `Layout.astro`: `fwinit:theme` en `localStorage`, `data-theme` en `<html>`.
+- El logo (`AsciiLogo.astro`) es el wordmark `FWINIT` dibujado con bloques y line-drawing
+  Unicode; usa `color: var(--primary)`, así que cambia solo con el tema y el modo.
 
 ### Tipografía, formas, elevación y movimiento
 
@@ -170,8 +168,8 @@ La fuente de verdad es `material-web/`: los tokens y componentes de
 
 ### Contraste y accesibilidad
 
-- Las paletas son los valores medidos de `material-web`, pensados para WCAG AA sobre sus
-  superficies pares en claro y oscuro; los textos usan siempre `on-*` sobre su rol.
+- La paleta roja son los valores medidos de `material-web`, pensados para WCAG AA sobre
+  sus superficies pares en claro y oscuro; los textos usan siempre `on-*` sobre su rol.
 - Skip-link, `:focus-visible` en todo focusable, `html.js` para reveal aditivo, panel móvil
   con focus trap y `Esc`, tabs ARIA con navegación por flechas, `aria-live` para conteos y
   copias, y `prefers-reduced-motion`.
@@ -191,7 +189,7 @@ git, muestra el resumen del scaffold y termina con `cd mi-proyecto && ls -a`.
 
 ## Imagen social
 
-`public/og.svg` es un SVG de 1200×630 como default, con los colores de la paleta rosa MD3.
+`public/og.svg` es un SVG de 1200×630 como default, con los colores de la paleta roja MD3.
 Algunas plataformas no renderizan SVG en OG: si vas a difundir la landing, reemplazalo por un
 PNG de 1200×630 y actualizá los tags `og:image` / `twitter:image` en `src/layouts/Layout.astro`.
 

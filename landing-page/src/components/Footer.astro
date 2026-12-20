@@ -1,5 +1,6 @@
 ---
-import { Github, Terminal } from 'lucide-astro';
+import { Github } from 'lucide-astro';
+import AsciiLogo from '../components/AsciiLogo.astro';
 import { site } from '../data/site';
 
 const year = new Date().getFullYear();
@@ -40,10 +41,7 @@ const columns = [
     <div class="site-footer__grid">
       <div class="site-footer__brand">
         <a class="wordmark" href="#top" aria-label="fwinit — ir al inicio">
-          <span class="wordmark__glyph" aria-hidden="true">
-            <Terminal size={18} stroke-width={1.75} focusable="false" />
-          </span>
-          <span class="wordmark__name">fwinit</span>
+          <AsciiLogo class="site-footer__logo" />
         </a>
         <p class="site-footer__tagline">{site.tagline}</p>
         <a
@@ -125,21 +123,9 @@ const columns = [
     color: var(--on-surface);
   }
 
-  .wordmark__glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--shape-m);
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-  }
-
-  .wordmark__name {
-    font-family: var(--font-mono);
-    font-size: var(--text-title-large);
-    font-weight: 500;
+  .site-footer__logo {
+    --logo-size: 8.5px;
+    --logo-size-md: 8.5px;
   }
 
   .site-footer__tagline {

@@ -1,7 +1,8 @@
 ---
-import { Github, Star, Terminal } from 'lucide-astro';
+import { Github, Star } from 'lucide-astro';
+import AsciiLogo from '../components/AsciiLogo.astro';
 import ThemeToggle from '../components/ThemeToggle.astro';
-import { colorThemes, nav, site } from '../data/site';
+import { nav, site } from '../data/site';
 import { formatCount, getStars } from '../lib/github';
 
 const stars = await getStars(site.repo);
@@ -20,10 +21,7 @@ const navItems = nav.map((item) => ({
 <header class="site-header" data-header>
   <div class="container site-header__inner">
     <a class="wordmark" href={resolveHref('#top')} aria-label="fwinit — ir al inicio">
-      <span class="wordmark__glyph" aria-hidden="true">
-        <Terminal size={18} stroke-width={1.75} focusable="false" />
-      </span>
-      <span class="wordmark__name">fwinit</span>
+      <AsciiLogo />
       <span class="badge badge--version">v{site.version}</span>
     </a>
 
@@ -82,23 +80,6 @@ const navItems = nav.map((item) => ({
         <span class="npm-link__label">npm</span>
       </a>
 
-      <div class="color-picker site-header__colors" role="group" aria-label="Color de marca">
-        {
-          colorThemes.map((theme) => (
-            <button
-              type="button"
-              class="color-swatch"
-              data-color-btn={theme.id}
-              aria-pressed={theme.id === 'rosa' ? 'true' : 'false'}
-              aria-label={theme.label}
-              title={theme.label}
-            >
-              <span class="color-swatch__dot" style={`background:${theme.hex}`} />
-            </button>
-          ))
-        }
-      </div>
-
       <ThemeToggle />
 
       <a class="btn btn--primary btn--sm header-cta" href={resolveHref('#instalar')}>Instalar</a>
@@ -144,25 +125,6 @@ const navItems = nav.map((item) => ({
   </nav>
 
   <div class="mobile-nav__foot">
-    <div class="mobile-nav__colors">
-      <p class="mobile-nav__colors-label">Color de marca</p>
-      <div class="color-picker" role="group" aria-label="Color de marca">
-        {
-          colorThemes.map((theme) => (
-            <button
-              type="button"
-              class="color-swatch"
-              data-color-btn={theme.id}
-              aria-pressed={theme.id === 'rosa' ? 'true' : 'false'}
-              aria-label={theme.label}
-              title={theme.label}
-            >
-              <span class="color-swatch__dot" style={`background:${theme.hex}`} />
-            </button>
-          ))
-        }
-      </div>
-    </div>
     <a class="btn btn--primary" href={resolveHref('#instalar')} data-nav-mobile>Instalar fwinit</a>
     <a
       class="btn btn--ghost"
@@ -213,28 +175,13 @@ const navItems = nav.map((item) => ({
     color: var(--on-surface);
     text-decoration: none;
     flex: none;
+    --logo-size: 8px;
+    --logo-size-md: 6.6px;
+    --logo-size-sm: 5px;
   }
 
   .wordmark:hover {
     color: var(--on-surface);
-  }
-
-  .wordmark__glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px;
-    height: 40px;
-    border-radius: var(--shape-m);
-    background: var(--primary-container);
-    color: var(--on-primary-container);
-  }
-
-  .wordmark__name {
-    font-family: var(--font-mono);
-    font-size: var(--text-title-large);
-    font-weight: 500;
-    letter-spacing: 0;
   }
 
   .site-nav {
@@ -313,48 +260,6 @@ const navItems = nav.map((item) => ({
     gap: 4px;
     font-size: var(--text-label-medium);
     color: var(--on-surface-variant);
-  }
-
-  .color-picker {
-    display: inline-flex;
-    align-items: center;
-    gap: 0;
-    padding: 3px;
-    border: 1px solid var(--outline-variant);
-    border-radius: var(--shape-full);
-    background: var(--surface-container-low);
-  }
-
-  .color-swatch {
-    display: grid;
-    place-items: center;
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    border: 2px solid transparent;
-    border-radius: var(--shape-full);
-    background: transparent;
-    transition: border-color var(--dur-short) var(--ease-standard);
-  }
-
-  .color-swatch__dot {
-    display: block;
-    width: 15px;
-    height: 15px;
-    border-radius: var(--shape-full);
-    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
-  }
-
-  .color-swatch:hover {
-    border-color: var(--outline-variant);
-  }
-
-  .color-swatch[aria-pressed='true'] {
-    border-color: var(--primary);
-  }
-
-  .color-swatch[aria-pressed='true']:hover {
-    border-color: var(--primary);
   }
 
   .header-cta {
@@ -454,21 +359,6 @@ const navItems = nav.map((item) => ({
     display: flex;
     flex-direction: column;
     gap: var(--space-xs);
-  }
-
-  .mobile-nav__colors {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2xs);
-    margin-bottom: var(--space-2xs);
-  }
-
-  .mobile-nav__colors-label {
-    color: var(--on-surface-variant);
-    font-size: var(--text-label-medium);
-    font-weight: 500;
-    letter-spacing: var(--tracking-label-medium);
-    text-transform: uppercase;
   }
 
   .mobile-nav__foot .btn {
