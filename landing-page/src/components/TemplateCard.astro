@@ -1,5 +1,7 @@
 ---
+// Tarjeta de plantilla de stack: icono de runtime, capa, descripción, stack con iconos y comando.
 import { Copy, Terminal } from 'lucide-astro';
+import TechIcon from './TechIcon.astro';
 import { layerLabels, type Template } from '../data/templates';
 
 interface Props {
@@ -17,29 +19,36 @@ const layerLabel = layerLabels[template.layer];
   data-copy-scope
   aria-labelledby={`tpl-${template.alias}`}
 >
-  <div class="tpl__head">
-    <h3 class="tpl__name mono" id={`tpl-${template.alias}`}>{template.name}</h3>
+  <header class="tpl__head">
+    <span class="tpl__icon" aria-hidden="true">
+      <TechIcon name={template.runtimeIcon} size={22} />
+    </span>
+    <div class="tpl__heading">
+      <h3 class="tpl__name" id={`tpl-${template.alias}`}>{template.name}</h3>
+      <p class="tpl__runtime">{template.runtime}</p>
+    </div>
     <span class="badge badge--category">{layerLabel}</span>
-  </div>
+  </header>
 
   <p class="tpl__desc">{template.description}</p>
 
-  <div class="tag-list" role="list" aria-label={`Etiquetas de ${template.name}`}>
-    <span class="badge badge--version">{template.runtime}</span>
-    {template.tags.map((tag) => <span class="tag" role="listitem">{tag}</span>)}
-  </div>
-
   <p class="tpl__stack">
-    <span class="tpl__stack-label">Persistencia</span>
-    {template.stack}
+    {
+      template.stackIcons.length > 0 && (
+        <span class="tpl__stack-icons" aria-hidden="true">
+          {template.stackIcons.map((icon) => (
+            <TechIcon name={icon} size={16} />
+          ))}
+        </span>
+      )
+    }
+    <span class="tpl__stack-text">{template.stack}</span>
   </p>
-
-  {template.note && <p class="tpl__note">{template.note}</p>}
 
   <footer class="tpl__foot">
     <code class="tpl__cmd" data-code-value={template.command}>
       <Terminal size={14} stroke-width={1.75} aria-hidden="true" focusable="false" />
-      {template.command}
+      <span>{template.command}</span>
     </code>
     <button
       type="button"
@@ -51,29 +60,53 @@ const layerLabel = layerLabels[template.layer];
       <span data-copy-label>Copiar</span>
     </button>
   </footer>
-
-  <p class="tpl__meta caption">templates/{template.folder}</p>
 </article>
 
 <style>
   .tpl {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2xs);
+    gap: var(--space-sm);
     padding: var(--space-md);
   }
 
   .tpl__head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2xs);
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .tpl__icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--shape-m);
+    background: var(--primary-container);
+    color: var(--on-primary-container);
+  }
+
+  .tpl__heading {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
 
   .tpl__name {
-    font-size: var(--text-title-large);
+    font-size: var(--text-title-medium);
     font-weight: 500;
-    line-height: var(--leading-title-large);
+    line-height: var(--leading-title-medium);
+    letter-spacing: var(--tracking-title-medium);
+  }
+
+  .tpl__runtime {
+    color: var(--on-surface-variant);
+    font-size: var(--text-label-medium);
+    line-height: var(--leading-label-medium);
+    letter-spacing: var(--tracking-label-medium);
   }
 
   .tpl__desc {
@@ -89,26 +122,28 @@ const layerLabel = layerLabels[template.layer];
   }
 
   .tpl__stack {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--shape-s);
+    background: var(--surface-container);
+    color: var(--on-surface-variant);
     font-size: var(--text-body-small);
     line-height: var(--leading-body-small);
     letter-spacing: var(--tracking-body-small);
-    color: var(--on-surface-variant);
   }
 
-  .tpl__stack-label {
-    display: inline-block;
-    color: var(--on-surface-variant);
-    text-transform: uppercase;
-    letter-spacing: var(--tracking-label-medium);
-    font-size: var(--text-label-medium);
-    margin-right: 6px;
+  .tpl__stack-icons {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    color: var(--primary);
   }
 
-  .tpl__note {
-    font-size: var(--text-label-medium);
-    line-height: var(--leading-label-medium);
-    letter-spacing: var(--tracking-label-medium);
-    color: var(--on-surface-variant);
+  .tpl__stack-text {
+    min-width: 0;
   }
 
   .tpl__foot {
@@ -137,11 +172,5 @@ const layerLabel = layerLabels[template.layer];
 
   .tpl__foot :global(.btn) {
     flex: none;
-  }
-
-  .tpl__meta {
-    font-family: var(--font-mono);
-    font-size: var(--text-label-medium);
-    color: var(--on-surface-variant);
   }
 </style>

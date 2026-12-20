@@ -1,4 +1,6 @@
 
+import type { TechIconName } from './tech-icons';
+
 export type Layer = 'backend' | 'frontend';
 
 export interface Template {
@@ -6,8 +8,10 @@ export interface Template {
   alias: string;
   layer: Layer;
   runtime: string;
+  runtimeIcon: TechIconName;
   description: string;
   stack: string;
+  stackIcons: TechIconName[];
   tags: string[];
   folder: string;
   command: string;
@@ -20,8 +24,10 @@ export const templates: Template[] = [
     alias: 'aspnet',
     layer: 'backend',
     runtime: '.NET 10',
+    runtimeIcon: 'dotnet',
     description: 'API REST con ASP.NET Core, Clean Architecture y C#.',
     stack: 'EF Core 10 + PostgreSQL',
+    stackIcons: ['dotnet', 'postgres'],
     tags: ['csharp', 'clean-architecture', 'ef-core'],
     folder: 'ASPNET',
     command: 'fwinit aspnet mi-app',
@@ -32,8 +38,10 @@ export const templates: Template[] = [
     alias: 'express',
     layer: 'backend',
     runtime: 'Bun',
+    runtimeIcon: 'bun',
     description: 'API REST con Express 5, Prisma, TypeScript y Bun.',
     stack: 'Prisma 6 + PostgreSQL',
+    stackIcons: ['prisma', 'postgres'],
     tags: ['express', 'prisma', 'jwt', 'zod'],
     folder: 'EXPRESS',
     command: 'fwinit express mi-api',
@@ -44,8 +52,10 @@ export const templates: Template[] = [
     alias: 'fastify',
     layer: 'backend',
     runtime: 'Bun',
+    runtimeIcon: 'bun',
     description: 'API REST con Fastify 5, Drizzle ORM, PostgreSQL y TypeScript.',
     stack: 'Drizzle ORM + PostgreSQL',
+    stackIcons: ['drizzle', 'postgres'],
     tags: ['fastify', 'drizzle', 'postgresql', 'zod'],
     folder: 'FASTIFY',
     command: 'fwinit fastify mi-api',
@@ -56,8 +66,10 @@ export const templates: Template[] = [
     alias: 'nodejs',
     layer: 'backend',
     runtime: 'Node.js',
+    runtimeIcon: 'node',
     description: 'API con Node.js puro, Prisma, TypeScript y tsx.',
     stack: 'Prisma 6 + PostgreSQL (y Redis)',
+    stackIcons: ['prisma', 'postgres'],
     tags: ['nodejs', 'prisma', 'tsx', 'ioredis'],
     folder: 'NODEJS-VANILLA',
     command: 'fwinit nodejs mi-api',
@@ -68,8 +80,10 @@ export const templates: Template[] = [
     alias: 'astro',
     layer: 'frontend',
     runtime: 'Node.js',
+    runtimeIcon: 'node',
     description: 'Landing estática con Astro 7 y TypeScript.',
     stack: 'HTML estático, cero JS de runtime',
+    stackIcons: [],
     tags: ['astro', 'ssg', 'landing'],
     folder: 'ASTRO',
     command: 'fwinit astro mi-landing',
@@ -80,8 +94,10 @@ export const templates: Template[] = [
     alias: 'tauri',
     layer: 'frontend',
     runtime: 'Node.js',
+    runtimeIcon: 'node',
     description: 'Dashboard de escritorio con React 19, Vite y Tauri 2.',
     stack: 'App nativa de escritorio',
+    stackIcons: [],
     tags: ['tauri', 'react', 'vite', 'desktop'],
     folder: 'TAURI',
     command: 'fwinit tauri mi-dashboard',
@@ -92,8 +108,10 @@ export const templates: Template[] = [
     alias: 'react-native',
     layer: 'frontend',
     runtime: 'Node.js',
+    runtimeIcon: 'node',
     description: 'App móvil con React Native, Expo SDK 54 y TypeScript.',
     stack: 'Expo Router + tabs',
+    stackIcons: [],
     tags: ['react-native', 'expo', 'expo-router'],
     folder: 'REACT-NATIVE',
     command: 'fwinit react-native mi-app',
@@ -104,8 +122,10 @@ export const templates: Template[] = [
     alias: 'flutter',
     layer: 'frontend',
     runtime: 'Flutter',
+    runtimeIcon: 'flutter',
     description: 'App multiplataforma con Flutter, Clean Architecture y Riverpod.',
     stack: 'Design system dual claro/oscuro + l10n',
+    stackIcons: [],
     tags: ['flutter', 'dart', 'riverpod'],
     folder: 'FLUTTER',
     command: 'fwinit flutter mi-app',
