@@ -67,4 +67,21 @@ describe("--no-fullscreen option", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).not.toContain("\u001b[?1049h");
   });
+
+  test("flag-driven skills runs stay linear and emit no alt screen", () => {
+    const cwd = tempWorkspace();
+    const home = tempWorkspace();
+    const result = runCli(
+      ["skills", "--global", "agents", "--only", "create-specs"],
+      cwd,
+      { HOME: home }
+    );
+    expect(result.status, result.stderr).toBe(0);
+    const output = `${result.stdout}${result.stderr}`;
+    expect(output).not.toContain("\u001b[?1049h");
+    expect(output).not.toContain("\u001b[?1049l");
+    expect(result.stdout).toContain("Skills disponibles:");
+    expect(output).toContain("Skills globales instaladas");
+    expect(result.stdout).toContain("Agent Skills global");
+  });
 });

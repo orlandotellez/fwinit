@@ -12,6 +12,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import chalk from "chalk";
 import {
+  MENU_ACCENT,
   brandTheme,
   contextLine,
   describeChoice,
@@ -178,6 +179,36 @@ function resolves(
   const table = bindings?.includes("vim") ? VIM_BINDING : ARROW_ONLY;
   return (table[action] as readonly string[]).includes(name);
 }
+
+describe("selection highlight (S1)", () => {
+  test("strips internal colors and paints the whole text with the brand accent", () => {
+    chalk.level = 3;
+    const node = chalk.hex("#5FA04E")("⬡ Node.js");
+    const fastify = chalk.hex("#4C8DFF")("◈ Fastify");
+    const input = `${node}\n    ${fastify}`;
+    const expected = chalk.hex(MENU_ACCENT)("⬡ Node.js\n    ◈ Fastify");
+    const out = selectionTheme.style.highlight(input);
+    expect(out).toBe(expected);
+    expect(out).not.toContain(node.slice(0, node.indexOf("⬡")));
+    expect(out).not.toContain(fastify.slice(0, fastify.indexOf("◈")));
+  });
+
+  test("strips colon-delimited SGR sequences before accenting", () => {
+    chalk.level = 3;
+    const input = "\u001b[38:2::255:0:0mRojo\u001b[39m";
+    expect(selectionTheme.style.highlight(input)).toBe(
+      chalk.hex(MENU_ACCENT)("Rojo")
+    );
+  });
+
+  test("returns stripped plain text when color is off", () => {
+    chalk.level = 0;
+    const input = `${chalk.hex("#5FA04E")("⬡ Node.js")}\n    ${chalk.dim("descripción")}`;
+    const out = selectionTheme.style.highlight(input);
+    expect(out).toBe("⬡ Node.js\n    descripción");
+    expect(out).not.toMatch(ANSI);
+  });
+});
 
 describe("j/k navigation (S7)", () => {
   test("list and checkbox prompts enable the vim keybinding", () => {

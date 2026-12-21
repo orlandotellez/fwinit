@@ -28,7 +28,16 @@ export const MENU_ERROR = "#f87171";
 /** Width of the hairline separators between menu groups. */
 const SEPARATOR_MAX = 48;
 
+const ANSI_PATTERN = /\u001b\[[0-9:;]*m/g;
+
+const stripAnsi = (text: string): string => text.replace(ANSI_PATTERN, "");
+
 const accent = (text: string): string => chalk.hex(MENU_ACCENT)(text);
+
+const fullAccent = (text: string): string => {
+  const plain = stripAnsi(text);
+  return chalk.level > 0 ? accent(plain) : plain;
+};
 
 export interface BrandTheme {
   prefix: { idle: string; done: string };
@@ -71,7 +80,7 @@ const brandStyle: BrandTheme["style"] = {
   error: (text) => chalk.hex(MENU_ERROR)(text),
   defaultAnswer: (text) => chalk.dim(`(${text})`),
   help: (text) => chalk.dim(text),
-  highlight: (text) => accent(text),
+  highlight: (text) => fullAccent(text),
   key: (text) => accent(chalk.bold(`<${text}>`)),
   description: (text) => chalk.dim(text),
   disabled: (text) => chalk.dim(`- ${text}`),
@@ -187,8 +196,6 @@ export function describeChoice(
     ? { name: label }
     : { name: label, description };
 }
-
-const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
 
 export function visibleLength(text: string): number {
   return [...text.replace(ANSI_PATTERN, "")].length;

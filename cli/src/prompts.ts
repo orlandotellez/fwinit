@@ -10,6 +10,7 @@ import {
 import type { PackageManager } from "./utils.js";
 import type { GlobalTarget } from "./global-skills.js";
 import type { MenuAction, StepResult } from "./flow.js";
+import { promptMainMenu } from "./main-menu.js";
 import {
   FLUTTER_ORG_DEFAULT,
   checkOrg,
@@ -116,45 +117,21 @@ async function promptWithBack<T>(
   }
 }
 
+export interface MenuPromptOptions extends PromptOptions<MenuAction> {
+  renderFrame?: (lines: readonly string[]) => void;
+  size?: () => { columns: number; rows: number };
+  color?: boolean;
+}
+
 export async function selectMenuAction(
-  options: PromptOptions<MenuAction> = {}
+  options: MenuPromptOptions = {}
 ): Promise<StepResult<MenuAction>> {
-  return promptWithBack<MenuAction>({
-    type: "list",
-    name: "action",
-    message: "¿Qué querés hacer?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: [
-      {
-        ...twoLineChoice(
-          "Crear proyecto",
-          "full stack, solo backend o solo frontend"
-        ),
-        value: "project",
-      },
-      {
-        ...twoLineChoice(
-          "Instalar Sistema de diseño",
-          "descargar un sistema de diseño completo en un proyecto nuevo"
-        ),
-        value: "design",
-      },
-      {
-        ...twoLineChoice(
-          "Instalar Skills",
-          "instalar o eliminar el bundle global"
-        ),
-        value: "skills",
-      },
-      {
-        ...twoLineChoice(
-          "Abrir Studio",
-          "skills instaladas y specs en el navegador"
-        ),
-        value: "studio",
-      },
-    ],
+  return promptMainMenu({
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 

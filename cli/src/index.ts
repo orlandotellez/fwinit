@@ -90,6 +90,15 @@ import {
 } from "./utils.js";
 import { progressDots, renderFlowChrome } from "./chrome.js";
 import { createScreen, type ScreenController } from "./screen.js";
+import {
+  createFrameCapture,
+  fitFrameLines,
+  type FrameCapture,
+} from "./frame-output.js";
+import {
+  createFullscreenSession,
+  type FullscreenSession,
+} from "./session.js";
 import { readDesignPreview, renderDesignPreviewCard } from "./design-preview.js";
 import type { ProjectTreeSelection } from "./project-tree.js";
 import {
@@ -109,6 +118,27 @@ const DASHBOARD_VALUES = [
   ...DASHBOARD_APPS.map((app) => app.slug),
 ] as const;
 
+class CliDisplayError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CliDisplayError";
+  }
+}
+
+interface ActivitySpinner {
+  text: string;
+  succeed(message?: string): void;
+  fail(message?: string): void;
+  stop(): void;
+}
+
+interface ActivityIO {
+  log(text?: string): void;
+  error(text?: string): void;
+  spinner(text: string, mode?: "auto" | "ora"): ActivitySpinner;
+  readonly capture?: FrameCapture;
+}
+
 // --no-color tiene que ganarle a la detección automática de chalk antes de que
 // se imprima cualquier cosa: el nivel 0 apaga también los prompts y los
 // spinners. Se aplica en el hook (cubre subcomandos y el comando raíz) y de
@@ -127,12 +157,7 @@ function hasInteractiveTTY(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
 }
 
-function startSpinner(text: string): {
-  text: string;
-  succeed: (message?: string) => void;
-  fail: (message?: string) => void;
-  stop: () => void;
-} {
+function startSpinner(text: string): ActivitySpinner {
   if (!hasInteractiveTTY() || chalk.level === 0) {
     let current = text;
     return {
@@ -152,6 +177,42 @@ function startSpinner(text: string): {
     };
   }
   return ora(text).start();
+}
+
+function createLinearIO(): ActivityIO {
+  return {
+    log(text?: string) {
+      if (text === undefined) console.log();
+      else console.log(text);
+    },
+    error(text?: string) {
+      if (text === undefined) console.error();
+      else console.error(text);
+    },
+    spinner(text: string, mode?: "auto" | "ora") {
+      return mode === "ora" ? ora(text).start() : startSpinner(text);
+    },
+  };
+}
+
+function createCapturedIO(capture: FrameCapture): ActivityIO {
+  return {
+    capture,
+    log(text?: string) {
+      capture.log(text);
+    },
+    error(text?: string) {
+      capture.error(text);
+    },
+    spinner(text: string) {
+      return capture.spinner(text);
+    },
+  };
+}
+
+function printCaptured(capture: FrameCapture): void {
+  const text = capture.text();
+  if (text !== "") process.stdout.write(text);
 }
 
 // Conteo de skills globales para la línea de contexto. Es cortesía: si el
@@ -206,7 +267,8 @@ const AGENT_DIRS = [".opencode", ".pi", ".agents"] as const;
 // /create-specs y sin /design, que es peor que un bundle parcial.
 async function installAgentSkills(
   repoRoot: string,
-  projectPath: string
+  projectPath: string,
+  io: ActivityIO = createLinearIO()
 ): Promise<void> {
   const plan = await planAgentBundle(repoRoot);
 
@@ -219,19 +281,14 @@ async function installAgentSkills(
       await mkdir(join(root, dir), { recursive: true });
     }
     for (const item of plan.installs) {
-      // `recursive: undefined` hace explotaar fs.cp (ERR_INVALID_ARG_TYPE):
-      // la opción solo se pasa cuando la copia es de un directorio.
       await cp(item.from, join(root, item.to), {
         recursive: item.recursive === true,
       });
     }
   }
 
-  // Aviso explícito: mejor saber que falta una skill que creer que el bundle
-  // se instaló completo. Casi siempre es que el CLI local va más adelante que
-  // el repo remoto (o al revés) y hay que pushear o actualizar.
   if (plan.missingRequired.length > 0) {
-    console.log(
+    io.log(
       chalk.yellow(
         `  Skills: el bundle remoto no trae ${plan.missingRequired.join(", ")} — omitido\n`
       )
@@ -239,14 +296,12 @@ async function installAgentSkills(
   }
 }
 
-// Descarga el bundle del repo e instala las skills en los destinos globales
-// elegidos. Compartido por `fwinit skills` y la pregunta post-creación.
-// `bundle` permite instalar un subconjunto (--only).
 async function installGlobalSkillsWithSpinner(
   targets: GlobalTargetSpec[],
-  bundle?: Parameters<typeof installGlobalSkills>[2]
+  bundle?: Parameters<typeof installGlobalSkills>[2],
+  io: ActivityIO = createLinearIO()
 ): Promise<void> {
-  const spinner = ora("Descargando bundle de skills...").start();
+  const spinner = io.spinner("Descargando bundle de skills...", "ora");
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
   try {
     spinner.text = "Instalando skills...";
@@ -254,53 +309,60 @@ async function installGlobalSkillsWithSpinner(
     spinner.succeed("Skills globales instaladas");
     for (const r of results) {
       if (r.error) {
-        console.log(chalk.red(`  ✖ ${r.target.label}: ${r.error}`));
+        io.log(chalk.red(`  ✖ ${r.target.label}: ${r.error}`));
       } else {
-        console.log(chalk.dim(`  ✔ ${r.target.label} — ${r.copied} archivos`));
+        io.log(chalk.dim(`  ✔ ${r.target.label} — ${r.copied} archivos`));
       }
     }
-    // Asegura que la config global de opencode tenga parallel_tool_calls habilitado
     await ensureGlobalOpencodeConfig();
-    console.log();
+    io.log();
   } finally {
     await cleanup(tempDir);
   }
 }
 
-async function installGlobalSkillsInteractively(): Promise<void> {
+async function installGlobalSkillsInteractively(
+  io: ActivityIO = createLinearIO(),
+  onBeforePrompt?: () => void
+): Promise<boolean> {
   const all = resolveGlobalTargets();
   if (all.length === 0) {
-    console.log(
+    io.log(
       chalk.yellow(
         "  \u26a0 No se pudo resolver el HOME — skills globales omitidas\n"
       )
     );
-    return;
+    return false;
   }
+  onBeforePrompt?.();
   const selected = await selectGlobalTargets(
     all.map((t) => ({ name: t.label, value: t.id }))
   );
   if (selected.length > 0) {
     await installGlobalSkillsWithSpinner(
-      all.filter((t) => selected.includes(t.id))
+      all.filter((t) => selected.includes(t.id)),
+      undefined,
+      io
     );
+    return true;
   }
+  return false;
 }
 
 async function createDesignProject(
   projectName: string,
   template: Template,
-  wantsGit: boolean
+  wantsGit: boolean,
+  io: ActivityIO = createLinearIO()
 ): Promise<void> {
   if (projectExists(projectName)) {
-    console.error(
-      chalk.red(`\n\u2716 El directorio "${projectName}" ya existe.`)
+    throw new CliDisplayError(
+      `\n\u2716 El directorio "${projectName}" ya existe.`
     );
-    process.exit(1);
   }
 
   const projectPath = getProjectPath(projectName);
-  const spinner = startSpinner(
+  const spinner = io.spinner(
     `Descargando sistema de diseño ${template.name}...`
   );
   const { tempDir, templatePath, repoRoot } = await downloadAndExtract(
@@ -310,11 +372,11 @@ async function createDesignProject(
   spinner.text = "Creando proyecto...";
   await copyTemplate(templatePath, projectPath);
   const postInit = await readTemplatePostInit(projectPath);
-  await installAgentSkills(repoRoot, projectPath);
+  await installAgentSkills(repoRoot, projectPath, io);
   await cleanup(tempDir);
 
   spinner.succeed("Sistema de diseño descargado");
-  console.log(
+  io.log(
     renderSuccessCard({
       selection: {
         projectName,
@@ -333,9 +395,9 @@ async function createDesignProject(
   if (wantsGit) {
     const ok = await gitInit(projectPath);
     if (ok) {
-      console.log(chalk.dim("  Git: repositorio inicializado\n"));
+      io.log(chalk.dim("  Git: repositorio inicializado\n"));
     } else {
-      console.log(
+      io.log(
         chalk.yellow(
           "  \u26a0 No se pudo inicializar git (¿está instalado?)\n"
         )
@@ -351,7 +413,7 @@ interface DesignFlowInput {
 }
 
 interface DesignFlowUi {
-  screen: ScreenController;
+  session: FullscreenSession;
   headerLines: readonly string[];
 }
 
@@ -364,115 +426,174 @@ async function runDesignFlow(
   if (initial.name === undefined) steps.push("name");
   if (initial.git === undefined) steps.push("git");
 
+  const session = ui?.session;
   const frameScreen =
-    ui !== undefined && ui.screen.fullscreenEnabled() ? ui.screen : undefined;
-  if (frameScreen !== undefined && !frameScreen.active) frameScreen.enter();
+    session !== undefined && session.screen.fullscreenEnabled()
+      ? session.screen
+      : undefined;
+  if (frameScreen !== undefined) session!.begin();
   const headerLines = ui?.headerLines ?? [];
 
-  let system = initial.system;
-  let name = initial.name;
-  let wantsGit = initial.git;
-  let index = 0;
-  let previewShownFor: string | undefined;
+  let activeChromeLines: string[] = [];
+  let previewLines: string[] | undefined;
 
-  while (index < steps.length) {
-    const step = steps[index];
-    const interactive = hasInteractiveTTY();
-    let chromeLines: string[] = [];
-    if (interactive) {
-      chromeLines = [
-        `  ${progressDots(steps.length, index, chalk.level > 0)}`,
-      ];
+  const renderDesignFrame = (body: readonly string[] = []): void => {
+    if (session === undefined || frameScreen === undefined) return;
+    const lines: string[] = [...headerLines];
+    if (
+      headerLines.length > 0 &&
+      (activeChromeLines.length > 0 ||
+        previewLines !== undefined ||
+        body.length > 0)
+    ) {
+      lines.push("");
+    }
+    if (activeChromeLines.length > 0) lines.push(...activeChromeLines);
+    if (previewLines !== undefined) {
+      if (lines.length > 0) lines.push("");
+      lines.push(...previewLines);
+    }
+    if (body.length > 0) {
+      if (lines.length > 0) lines.push("");
+      lines.push(...body);
+    }
+    session.frame(
+      fitFrameLines(lines, frameScreen.size(), { reserveLastRow: true })
+    );
+  };
+
+  try {
+    let system = initial.system;
+    let name = initial.name;
+    let wantsGit = initial.git;
+    let index = 0;
+    let previewShownFor: string | undefined;
+
+    while (index < steps.length) {
+      const step = steps[index];
+      const interactive = hasInteractiveTTY();
+      let chromeLines: string[] = [];
+      if (interactive) {
+        chromeLines = [
+          `  ${progressDots(steps.length, index, chalk.level > 0)}`,
+        ];
+        if (frameScreen !== undefined) {
+          const selected: string[] = [];
+          if (system !== undefined) selected.push(`sistema: ${system.name}`);
+          if (name !== undefined) selected.push(`nombre: ${name}`);
+          if (wantsGit !== undefined) {
+            selected.push(wantsGit ? "git" : "sin git");
+          }
+          if (selected.length > 0) {
+            chromeLines.push(`  ${selected.join(" · ")}`);
+          }
+        }
+      }
+      activeChromeLines = chromeLines;
+      previewLines = undefined;
+      if (
+        step === "name" &&
+        system !== undefined &&
+        previewShownFor !== system.folder
+      ) {
+        const preview = await readDesignPreview(localRepoRoot(), system);
+        const columns =
+          frameScreen !== undefined
+            ? frameScreen.size().columns
+            : process.stdout.columns ?? 80;
+        previewLines = renderDesignPreviewCard(preview, {
+          columns,
+          color: chalk.level > 0,
+        }).split("\n");
+        previewShownFor = system.folder;
+      }
       if (frameScreen !== undefined) {
-        const selected: string[] = [];
-        if (system !== undefined) selected.push(`sistema: ${system.name}`);
-        if (name !== undefined) selected.push(`nombre: ${name}`);
-        if (wantsGit !== undefined) {
-          selected.push(wantsGit ? "git" : "sin git");
-        }
-        if (selected.length > 0) {
-          chromeLines.push(`  ${selected.join(" · ")}`);
+        renderDesignFrame();
+      } else {
+        if (interactive) console.log(`\n${chromeLines[0]}`);
+        if (previewLines !== undefined) {
+          console.log();
+          console.log(previewLines.join("\n"));
+          console.log();
         }
       }
+      let result: StepResult<unknown>;
+      if (step === "system") {
+        result = await selectDesignSystem({
+          defaultValue: system,
+          canGoBack: index > 0,
+          repoRoot: localRepoRoot(),
+        });
+      } else if (step === "name") {
+        result = await askProjectName({
+          defaultValue: name,
+          canGoBack: index > 0,
+        });
+      } else {
+        result = await askGitInit({
+          defaultValue: wantsGit,
+          canGoBack: index > 0,
+        });
+      }
+
+      if (result.kind === "back") {
+        if (index === 0) {
+          session?.end();
+          console.log(chalk.dim("\n  Cancelado.\n"));
+          process.exit(0);
+        }
+        index -= 1;
+        continue;
+      }
+
+      if (step === "system") system = result.value as Template;
+      else if (step === "name") name = result.value as string;
+      else wantsGit = result.value as boolean;
+      index += 1;
     }
-    let previewLines: string[] | undefined;
-    if (step === "name" && system !== undefined && previewShownFor !== system.folder) {
-      const preview = await readDesignPreview(localRepoRoot(), system);
-      const columns =
-        frameScreen !== undefined
-          ? frameScreen.size().columns
-          : process.stdout.columns ?? 80;
-      previewLines = renderDesignPreviewCard(preview, {
-        columns,
-        color: chalk.level > 0,
-      }).split("\n");
-      previewShownFor = system.folder;
+
+    if (system === undefined || name === undefined) {
+      session?.end();
+      return;
     }
+
+    let designCapture: FrameCapture | undefined;
     if (frameScreen !== undefined) {
-      const lines: string[] = [...headerLines];
-      if (headerLines.length > 0) lines.push("");
-      lines.push(...chromeLines);
-      if (previewLines !== undefined) {
-        if (chromeLines.length > 0) lines.push("");
-        lines.push(...previewLines);
-      }
-      const rows = frameScreen.size().rows;
-      const capped = lines.slice(0, Math.max(0, rows - 1));
-      capped.push("");
-      frameScreen.render(capped);
+      designCapture = createFrameCapture({
+        color: chalk.level > 0,
+        onChange: (current) => renderDesignFrame(current.lines()),
+      });
+    }
+    const io =
+      designCapture !== undefined
+        ? createCapturedIO(designCapture)
+        : createLinearIO();
+
+    await createDesignProject(name, system, wantsGit === true, io);
+
+    if (designCapture !== undefined) {
+      renderDesignFrame(designCapture.lines());
+    }
+
+    const globalAnswer = await askGlobalSkillsToo({ canGoBack: false });
+    if (globalAnswer.kind === "value" && globalAnswer.value === true) {
+      await installGlobalSkillsInteractively(
+        io,
+        designCapture !== undefined
+          ? () => renderDesignFrame(designCapture!.lines())
+          : undefined
+      );
+    }
+
+    if (designCapture !== undefined && session !== undefined) {
+      renderDesignFrame(designCapture.lines());
+      session.end();
+      printCaptured(designCapture);
     } else {
-      if (interactive) console.log(`\n${chromeLines[0]}`);
-      if (previewLines !== undefined) {
-        console.log();
-        console.log(previewLines.join("\n"));
-        console.log();
-      }
+      session?.end();
     }
-    let result: StepResult<unknown>;
-    if (step === "system") {
-      result = await selectDesignSystem({
-        defaultValue: system,
-        canGoBack: index > 0,
-        repoRoot: localRepoRoot(),
-      });
-    } else if (step === "name") {
-      result = await askProjectName({
-        defaultValue: name,
-        canGoBack: index > 0,
-      });
-    } else {
-      result = await askGitInit({
-        defaultValue: wantsGit,
-        canGoBack: index > 0,
-      });
-    }
-
-    if (result.kind === "back") {
-      if (index === 0) {
-        frameScreen?.leave();
-        console.log(chalk.dim("\n  Cancelado.\n"));
-        process.exit(0);
-      }
-      index -= 1;
-      continue;
-    }
-
-    if (step === "system") system = result.value as Template;
-    else if (step === "name") name = result.value as string;
-    else wantsGit = result.value as boolean;
-    index += 1;
-  }
-
-  if (system === undefined || name === undefined) {
-    frameScreen?.leave();
-    return;
-  }
-  frameScreen?.leave();
-  await createDesignProject(name, system, wantsGit === true);
-
-  const globalAnswer = await askGlobalSkillsToo({ canGoBack: false });
-  if (globalAnswer.kind === "value" && globalAnswer.value === true) {
-    await installGlobalSkillsInteractively();
+  } finally {
+    session?.end();
   }
 }
 
@@ -609,7 +730,8 @@ async function createFullStackProject(
   org: string | undefined,
   designSystem: string | undefined,
   designDashboard: string | undefined,
-  wantsGit: boolean
+  wantsGit: boolean,
+  io: ActivityIO = createLinearIO()
 ): Promise<void> {
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
   const projectName = basename(projectPath);
@@ -631,7 +753,7 @@ async function createFullStackProject(
   await substituteTemplate(frontendPath, projectName, frontendTpl.folder, {
     org,
   });
-  await installAgentSkills(repoRoot, projectPath);
+  await installAgentSkills(repoRoot, projectPath, io);
   if (designSystem !== undefined) {
     await copyDesignSystemGallery(repoRoot, designSystem, projectPath);
     if (designDashboard !== undefined) {
@@ -669,7 +791,7 @@ async function createFullStackProject(
 
   await cleanup(tempDir);
 
-  console.log(
+  io.log(
     renderSuccessCard({
       selection: {
         projectName,
@@ -717,16 +839,17 @@ interface Creation {
 // el flujo la invoca desde el paso de skills globales: la creación es el punto
 // de no retorno y tiene que pasar antes de esa pregunta (y de su "volver", que
 // ya no puede deshacerla).
-async function createFromSelection(sel: Creation): Promise<void> {
+async function createFromSelection(
+  sel: Creation,
+  io: ActivityIO = createLinearIO()
+): Promise<void> {
   const projectName = sel.projectName;
   const layer = sel.template?.layer;
 
-  // Verificar si el directorio ya existe
   if (projectExists(projectName)) {
-    console.error(
-      chalk.red(`\n\u2716 El directorio "${projectName}" ya existe.`)
+    throw new CliDisplayError(
+      `\n\u2716 El directorio "${projectName}" ya existe.`
     );
-    process.exit(1);
   }
 
   const projectPath = getProjectPath(projectName);
@@ -734,7 +857,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
   const isDashboard =
     template !== undefined && isDashboardTemplate(template);
 
-  const spinner = startSpinner(
+  const spinner = io.spinner(
     sel.fullStack
       ? "Descargando templates..."
       : `Descargando template ${template!.name}...`
@@ -750,7 +873,8 @@ async function createFromSelection(sel: Creation): Promise<void> {
       sel.org,
       sel.designSystem,
       sel.designDashboard,
-      sel.wantsGit
+      sel.wantsGit,
+      io
     );
     spinner.succeed("Template descargado");
   } else {
@@ -758,8 +882,6 @@ async function createFromSelection(sel: Creation): Promise<void> {
       template!.folder
     );
 
-    // Con layout de capa, el código del template vive en backend/
-    // (o frontend/) y .opencode/ + specs/ quedan en la raíz.
     const codePath = sel.useLayerLayout
       ? join(projectPath, layer!)
       : projectPath;
@@ -776,7 +898,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
     const postInit = isDashboard
       ? await readTemplatePostInit(templatePath)
       : await readTemplatePostInit(codePath);
-    await installAgentSkills(repoRoot, projectPath);
+    await installAgentSkills(repoRoot, projectPath, io);
     if (sel.designSystem !== undefined) {
       await copyDesignSystemGallery(repoRoot, sel.designSystem, projectPath);
       if (sel.designDashboard !== undefined) {
@@ -789,16 +911,10 @@ async function createFromSelection(sel: Creation): Promise<void> {
       }
     }
 
-    // Con layout de capa, .opencode/, .pi/, .agents/ y specs/ viven fuera de
-    // la carpeta del template → .gitignore raíz que solo ignora el estado
-    // local de AI (.atl/, odd). Los bundles de skills se versionan con el
-    // proyecto.
     if (sel.useLayerLayout) {
       await writeRootGitignore(projectPath);
     }
 
-    // Template nativo de bun + npm/pnpm → portar a runtime node
-    // (scripts con tsx, tests con vitest, sin bun-types)
     if (template!.runtime === "bun" && sel.pm && sel.pm !== "bun") {
       await adaptToNodeRuntime(codePath);
     }
@@ -807,7 +923,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
 
     spinner.succeed("Template descargado");
 
-    console.log(
+    io.log(
       renderSuccessCard({
         selection: {
           projectName,
@@ -831,7 +947,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
     const designSystemTemplate = findTemplate(sel.designSystem);
     const label =
       designSystemTemplate?.name ?? sel.designSystem.toUpperCase();
-    console.log(
+    io.log(
       chalk.dim(
         `  Sistema de diseño: ${label} → design-system/${sel.designSystem}/index.html`
       )
@@ -842,7 +958,7 @@ async function createFromSelection(sel: Creation): Promise<void> {
           ? findDashboardApp(designSystemTemplate, sel.designDashboard)?.label ??
             sel.designDashboard
           : sel.designDashboard;
-      console.log(
+      io.log(
         chalk.dim(
           `  Dashboard de ejemplo: ${appLabel} → design-system/${sel.designSystem}/dashboard/${sel.designDashboard}/`
         )
@@ -850,14 +966,12 @@ async function createFromSelection(sel: Creation): Promise<void> {
     }
   }
 
-  // Inicializar el repositorio git en la raíz del proyecto
-  // (cubre backend/ + .opencode/ + specs/ según el layout)
   if (sel.wantsGit) {
     const ok = await gitInit(projectPath);
     if (ok) {
-      console.log(chalk.dim("  Git: repositorio inicializado\n"));
+      io.log(chalk.dim("  Git: repositorio inicializado\n"));
     } else {
-      console.log(
+      io.log(
         chalk.yellow(
           "  \u26a0 No se pudo inicializar git (¿está instalado?)\n"
         )
@@ -892,93 +1006,169 @@ program
     }
   });
 
-// Flujo completo de skills globales, con o sin flags. Usado por el comando
-// `fwinit skills` y por la opción "Skills globales" del menú principal.
-// Devuelve true si ejecutó una acción; false si el usuario canceló.
+interface SkillsFlowUi {
+  session: FullscreenSession;
+  headerLines: readonly string[];
+}
+
 async function runSkillsFlow(
-  opts: { global?: string; only?: string; remove?: boolean } = {}
+  opts: { global?: string; only?: string; remove?: boolean } = {},
+  ui?: SkillsFlowUi
 ): Promise<boolean> {
-  const all = resolveGlobalTargets();
-  if (all.length === 0) {
-    console.error(chalk.red("\n✖ No se pudo resolver el HOME del usuario\n"));
-    process.exit(1);
-  }
-
-  console.log(chalk.bold("\nSkills disponibles:\n"));
-  console.log(chalk.dim("  create-specs — specs para proyecto nuevo (/create-specs)"));
-  console.log(chalk.dim("  create-specs-from-code — specs desde código existente (/create-specs-from-code)"));
-  console.log(chalk.dim("  create-prompt — detalla una idea en specs/prompt.md (/create-prompt)"));
-  console.log(chalk.dim("  create-design-system — galería del sistema de diseño real (/create-design-system)"));
-  console.log(chalk.dim("  design/ — dark-luxury, glassmorphism, minimal-dashboard, minimal-light, neo-brutalist, docs-starship + catálogo ui-ux-pro-max (/design-<estilo>; el catálogo requiere Python 3)\n"));
-
-  // --only: subconjunto del bundle. Nombres desconocidos se avisan y
-  // se ignoran (no abortan): el resto viaja igual.
-  let bundle: Parameters<typeof installGlobalSkills>[2] | undefined;
-  if (opts.only) {
-    const names = opts.only.split(",").map((s) => s.trim()).filter(Boolean);
-    const { bundle: filtered, unknown } = filterBundleByNames(names);
-    if (unknown.length > 0) {
-      console.log(chalk.yellow(`  ⚠ Skills desconocidas (ignoradas): ${unknown.join(", ")}\n`));
-    }
-    if (filtered.length === 0) {
-      console.log(chalk.dim("\n  Ninguna skill válida en --only — no se hizo nada.\n"));
-      return false;
-    }
-    bundle = filtered;
-  }
-
-  const remove = opts.remove === true;
   const interactive = !opts.global;
+  const interactivePrompt =
+    hasInteractiveTTY() && !opts.global && !opts.remove && !opts.only;
 
-  // Interactivo: preguntar instalar/eliminar (salvo que --remove lo diga).
-  let action: "install" | "remove" = remove ? "remove" : "install";
-  if (interactive && !remove) {
-    action = await selectSkillsAction();
+  let session: FullscreenSession | undefined;
+  let useFullscreen = false;
+  let headerLines: readonly string[] = [];
+  if (ui !== undefined) {
+    session = ui.session;
+    headerLines = ui.headerLines;
+    useFullscreen = session.screen.fullscreenEnabled();
+  } else if (interactivePrompt) {
+    const ownScreen = createScreen(process.stdout);
+    if (ownScreen.fullscreenEnabled()) {
+      session = createFullscreenSession(ownScreen);
+      useFullscreen = true;
+    }
   }
 
-  // Elegir destinos: por flag, o checkboxes según la acción.
-  let targets: GlobalTargetSpec[];
-  if (opts.global) {
-    const ids = opts.global.split(",").map((s) => s.trim().toLowerCase());
-    if (ids.includes("all")) {
-      targets = all;
+  const listingLines = [
+    "",
+    chalk.bold("Skills disponibles:"),
+    "",
+    chalk.dim("  create-specs — specs para proyecto nuevo (/create-specs)"),
+    chalk.dim("  create-specs-from-code — specs desde código existente (/create-specs-from-code)"),
+    chalk.dim("  create-prompt — detalla una idea en specs/prompt.md (/create-prompt)"),
+    chalk.dim("  create-design-system — galería del sistema de diseño real (/create-design-system)"),
+    chalk.dim("  design/ — dark-luxury, glassmorphism, minimal-dashboard, minimal-light, neo-brutalist, docs-starship + catálogo ui-ux-pro-max (/design-<estilo>; el catálogo requiere Python 3)\n"),
+    "",
+  ];
+
+  let capture: FrameCapture | undefined;
+  const renderSkillsFrame = (body: readonly string[] = []): void => {
+    if (!useFullscreen || session === undefined) return;
+    const lines: string[] = [];
+    if (headerLines.length > 0) {
+      lines.push(...headerLines);
+      lines.push("");
+    }
+    lines.push(...listingLines);
+    if (body.length > 0) {
+      lines.push(...body);
+    }
+    session.frame(
+      fitFrameLines(lines, session.screen.size(), { reserveLastRow: true })
+    );
+  };
+  const ensureCapture = (): FrameCapture => {
+    if (capture === undefined) {
+      capture = createFrameCapture({
+        color: chalk.level > 0,
+        onChange: (current) => renderSkillsFrame(current.lines()),
+      });
+    }
+    return capture;
+  };
+
+  try {
+    const all = resolveGlobalTargets();
+    if (all.length === 0) {
+      throw new CliDisplayError("\n✖ No se pudo resolver el HOME del usuario\n");
+    }
+
+    if (useFullscreen) {
+      renderSkillsFrame();
     } else {
-      const valid = new Map(all.map((t) => [t.id, t] as const));
-      targets = [];
-      for (const id of ids) {
-        const t = valid.get(id as never);
-        if (!t) {
-          console.error(
-            chalk.red(`\n✖ Destino "${id}" inválido. Usá: ${all.map((x) => x.id).join(", ")} o all\n`)
-          );
-          process.exit(1);
-        }
-        targets.push(t);
+      for (const line of listingLines) console.log(line);
+    }
+
+    let bundle: Parameters<typeof installGlobalSkills>[2] | undefined;
+    if (opts.only) {
+      const names = opts.only.split(",").map((s) => s.trim()).filter(Boolean);
+      const { bundle: filtered, unknown } = filterBundleByNames(names);
+      if (unknown.length > 0) {
+        console.log(chalk.yellow(`  ⚠ Skills desconocidas (ignoradas): ${unknown.join(", ")}\n`));
       }
+      if (filtered.length === 0) {
+        console.log(chalk.dim("\n  Ninguna skill válida en --only — no se hizo nada.\n"));
+        return false;
+      }
+      bundle = filtered;
     }
-  } else {
-    const pick = action === "remove" ? selectGlobalTargetsToRemove : selectGlobalTargets;
-    const selected = await pick(all.map((t) => ({ name: t.label, value: t.id })));
-    if (selected.length === 0) {
-      console.log(
-        chalk.dim(`\n  Nada seleccionado — no se ${action === "remove" ? "eliminó" : "instaló"} nada.\n`)
+
+    const remove = opts.remove === true;
+
+    let action: "install" | "remove" = remove ? "remove" : "install";
+    if (interactive && !remove) {
+      if (useFullscreen) renderSkillsFrame();
+      action = await selectSkillsAction();
+    }
+
+    let targets: GlobalTargetSpec[];
+    if (opts.global) {
+      const ids = opts.global.split(",").map((s) => s.trim().toLowerCase());
+      if (ids.includes("all")) {
+        targets = all;
+      } else {
+        const valid = new Map(all.map((t) => [t.id, t] as const));
+        targets = [];
+        for (const id of ids) {
+          const t = valid.get(id as never);
+          if (!t) {
+            throw new CliDisplayError(
+              `\n✖ Destino "${id}" inválido. Usá: ${all.map((x) => x.id).join(", ")} o all\n`
+            );
+          }
+          targets.push(t);
+        }
+      }
+    } else {
+      if (useFullscreen) renderSkillsFrame();
+      const pick =
+        action === "remove" ? selectGlobalTargetsToRemove : selectGlobalTargets;
+      const selected = await pick(
+        all.map((t) => ({ name: t.label, value: t.id }))
       );
-      return false;
+      if (selected.length === 0) {
+        const message = chalk.dim(
+          `\n  Nada seleccionado — no se ${action === "remove" ? "eliminó" : "instaló"} nada.\n`
+        );
+        if (useFullscreen) session?.end();
+        console.log(message);
+        return false;
+      }
+      targets = all.filter((t) => selected.includes(t.id));
     }
-    targets = all.filter((t) => selected.includes(t.id));
-  }
 
-  if (action === "remove") {
-    const results = await uninstallGlobalSkills(targets, bundle);
-    for (const r of results) {
-      console.log(chalk.dim(`  ✔ ${r.target.label} — ${r.removed.length} eliminados`));
+    const captured = useFullscreen ? ensureCapture() : undefined;
+    const io = captured !== undefined ? createCapturedIO(captured) : createLinearIO();
+
+    if (action === "remove") {
+      const results = await uninstallGlobalSkills(targets, bundle);
+      for (const r of results) {
+        io.log(chalk.dim(`  ✔ ${r.target.label} — ${r.removed.length} eliminados`));
+      }
+      io.log();
+      if (useFullscreen && captured !== undefined) {
+        renderSkillsFrame(captured.lines());
+        session?.end();
+        printCaptured(captured);
+      }
+      return true;
     }
-    console.log();
+
+    await installGlobalSkillsWithSpinner(targets, bundle, io);
+    if (useFullscreen && captured !== undefined) {
+      renderSkillsFrame(captured.lines());
+      session?.end();
+      printCaptured(captured);
+    }
     return true;
+  } finally {
+    session?.end();
   }
-
-  await installGlobalSkillsWithSpinner(targets, bundle);
-  return true;
 }
 
 program
@@ -1002,6 +1192,13 @@ program
     try {
       await runSkillsFlow(opts);
     } catch (error) {
+      if (isExitPromptError(error)) {
+        process.exit(130);
+      }
+      if (error instanceof CliDisplayError) {
+        console.error(chalk.red(error.message));
+        process.exit(1);
+      }
       console.error(chalk.red(`\n✖ Error: ${(error as Error).message}\n`));
       process.exit(1);
     }
@@ -1239,6 +1436,10 @@ program
           git: options.git,
         });
       } catch (error) {
+        if (error instanceof CliDisplayError) {
+          console.error(chalk.red(error.message));
+          process.exit(1);
+        }
         console.error(
           chalk.red(`\n\u2716 Error: ${(error as Error).message}`)
         );
@@ -1284,13 +1485,15 @@ program
       thirdArg?: string
     ) => {
       let screenRef: ScreenController | undefined;
+      let sessionRef: FullscreenSession | undefined;
       try {
         applyColorFlag();
         const screen = createScreen(process.stdout, {
           fullscreen: program.opts<{ fullscreen?: boolean }>().fullscreen !== false,
         });
         screenRef = screen;
-        let fullscreenForFlow = screen.fullscreenEnabled();
+        const session = createFullscreenSession(screen);
+        sessionRef = session;
         const headerLines: string[] = [];
 
         // Sin TTY y sin argumentos no hay menú que se pueda responder:
@@ -1594,32 +1797,22 @@ program
             : undefined;
 
           if (fullStack && backendTemplate && !backendTpl) {
-            console.error(
-              chalk.red(
-                `\n\u2716 Backend "${backendTemplate}" no encontrado.\n`
-              )
+            throw new CliDisplayError(
+              `\n\u2716 Backend "${backendTemplate}" no encontrado.\n`
             );
-            process.exit(1);
           }
           if (fullStack && frontendTemplate && !frontendTpl) {
-            console.error(
-              chalk.red(
-                `\n\u2716 Frontend "${frontendTemplate}" no encontrado.\n`
-              )
+            throw new CliDisplayError(
+              `\n\u2716 Frontend "${frontendTemplate}" no encontrado.\n`
             );
-            process.exit(1);
           }
           if (fullStack && frontendTpl && isDashboardTemplate(frontendTpl)) {
-            console.error(
-              chalk.red(
-                `\n\u2716 Frontend "${frontendTpl.folder.toLowerCase()}" no está disponible para fullstack.\n`
-              )
+            const frontends = getFullStackFrontendTemplates()
+              .map((t) => `  - ${t.folder.toLowerCase()}`)
+              .join("\n");
+            throw new CliDisplayError(
+              `\n\u2716 Frontend "${frontendTpl.folder.toLowerCase()}" no está disponible para fullstack.\nFrontends disponibles para fullstack:\n${frontends}`
             );
-            console.error("Frontends disponibles para fullstack:");
-            for (const t of getFullStackFrontendTemplates()) {
-              console.error(`  - ${t.folder.toLowerCase()}`);
-            }
-            process.exit(1);
           }
 
           // Runtimes seleccionados: definen si aparece Flutter (y su org) y si
@@ -1637,8 +1830,7 @@ program
             if (orgArg) {
               const check = checkOrg(orgArg);
               if (check !== true) {
-                console.error(chalk.red(`\n\u2716 ${check}\n`));
-                process.exit(1);
+                throw new CliDisplayError(`\n\u2716 ${check}\n`);
               }
               org = normalizeOrg(orgArg);
             } else {
@@ -1690,16 +1882,49 @@ program
           };
         };
 
-        // La creación corre una sola vez: puede dispararse desde el paso de
-        // skills globales (que va después del resumen de creación) y vuelve a
-        // pedirse al terminar el flujo.
+        let activeChromeLines: string[] = [];
+        const renderWithChrome = (body: readonly string[] = []): void => {
+          const lines: string[] = [...headerLines];
+          if (
+            lines.length > 0 &&
+            (activeChromeLines.length > 0 || body.length > 0)
+          ) {
+            lines.push("");
+          }
+          if (activeChromeLines.length > 0) lines.push(...activeChromeLines);
+          if (body.length > 0) {
+            if (lines.length > 0) lines.push("");
+            lines.push(...body);
+          }
+          session.frame(
+            fitFrameLines(lines, screen.size(), { reserveLastRow: true })
+          );
+        };
+
+        let creationCapture: FrameCapture | undefined;
+        const ensureCreationCapture = (): FrameCapture => {
+          if (creationCapture === undefined) {
+            creationCapture = createFrameCapture({
+              color: chalk.level > 0,
+              onChange: (current) => renderWithChrome(current.lines()),
+            });
+          }
+          return creationCapture;
+        };
+        const creationIO = (): ActivityIO => {
+          if (screen.fullscreenEnabled() && session.active) {
+            return createCapturedIO(ensureCreationCapture());
+          }
+          return createLinearIO();
+        };
+
         let committed = false;
         const commit = async (
           answers: Readonly<FlowAnswers>
         ): Promise<void> => {
           if (committed) return;
           committed = true;
-          await createFromSelection(selection(answers));
+          await createFromSelection(selection(answers), creationIO());
         };
 
         // Cada paso del plan es un prompt; el índice y el "volver con Esc" los
@@ -1709,10 +1934,6 @@ program
           previous: unknown,
           context: FlowStepContext
         ): Promise<StepResult<unknown>> => {
-          if (step === "global-skills" && screen.active) {
-            screen.leave();
-            fullscreenForFlow = false;
-          }
           const interactive = hasInteractiveTTY() && context.plan !== undefined;
           const chromeText = interactive
             ? renderFlowChrome({
@@ -1722,40 +1943,49 @@ program
               })
             : "";
           const chrome = chromeText === "" ? undefined : chromeText;
-          const renderFrameFor = (extraLines: readonly string[] = []): void => {
-            if (!screen.active) return;
-            const lines: string[] = [...headerLines];
-            if (headerLines.length > 0) lines.push("");
-            if (chrome !== undefined) lines.push(...chrome.split("\n"));
-            if (extraLines.length > 0) {
-              if (chrome !== undefined) lines.push("");
-              lines.push(...extraLines);
-            }
-            const rows = screen.size().rows;
-            const capped = lines.slice(0, Math.max(0, rows - 1));
-            capped.push("");
-            screen.render(capped);
-          };
+          activeChromeLines =
+            chrome === undefined ? [] : chrome.split("\n");
           const logChrome = (): void => {
             if (!interactive) return;
             console.log();
             console.log(chrome!);
             console.log();
           };
-          if (step !== "summary") {
-            if (fullscreenForFlow && screen.fullscreenEnabled()) {
-              if (!screen.active) screen.enter();
-              renderFrameFor();
+          if (step !== "summary" && step !== "menu") {
+            if (screen.fullscreenEnabled()) {
+              renderWithChrome();
             } else {
               logChrome();
             }
           }
           switch (step) {
-            case "menu":
+            case "menu": {
+              const fullscreen = screen.fullscreenEnabled();
               return selectMenuAction({
                 defaultValue: previous as MenuAction | undefined,
                 canGoBack: context.canGoBack,
+                color: chalk.level > 0,
+                renderFrame: fullscreen
+                  ? (lines: readonly string[]) => {
+                      activeChromeLines = [];
+                      renderWithChrome(lines);
+                    }
+                  : undefined,
+                size: fullscreen
+                  ? () => {
+                      const current = screen.size();
+                      const headerRows =
+                        headerLines.length > 0
+                          ? headerLines.length + 1
+                          : 0;
+                      return {
+                        columns: current.columns,
+                        rows: Math.max(1, current.rows - headerRows - 1),
+                      };
+                    }
+                  : undefined,
               });
+            }
             case "scope":
               return selectScope({
                 defaultValue: previous as ProjectScope | undefined,
@@ -1874,14 +2104,12 @@ program
                 repoRoot: localRepoRoot(),
                 preview,
                 color: chalk.level > 0,
-                columns:
-                  fullscreenForFlow && screen.fullscreenEnabled()
-                    ? screen.size().columns
-                    : process.stdout.columns ?? 80,
+                columns: screen.fullscreenEnabled()
+                  ? screen.size().columns
+                  : process.stdout.columns ?? 80,
               });
-              if (fullscreenForFlow && screen.fullscreenEnabled()) {
-                if (!screen.active) screen.enter();
-                renderFrameFor(summaryCard.split("\n"));
+              if (screen.fullscreenEnabled()) {
+                renderWithChrome(summaryCard.split("\n"));
               } else {
                 logChrome();
                 console.log();
@@ -1897,14 +2125,35 @@ program
                 ? { kind: "value", value: true }
                 : { kind: "back" };
             }
-            case "global-skills":
-              // La creación es el punto de no retorno: se hace acá para que la
-              // pregunta post-creación siga saliendo después del resumen.
+            case "global-skills": {
               await commit(context.answers);
-              return askGlobalSkillsToo({
+              const streamedCapture =
+                screen.fullscreenEnabled() &&
+                session.active &&
+                creationCapture !== undefined
+                  ? creationCapture
+                  : undefined;
+              if (streamedCapture !== undefined) {
+                renderWithChrome(streamedCapture.lines());
+              }
+              const globalIO =
+                streamedCapture !== undefined
+                  ? createCapturedIO(streamedCapture)
+                  : createLinearIO();
+              const globalResult = await askGlobalSkillsToo({
                 defaultValue: previous as boolean | undefined,
                 canGoBack: context.canGoBack,
               });
+              if (globalResult.kind === "value" && globalResult.value === true) {
+                await installGlobalSkillsInteractively(
+                  globalIO,
+                  streamedCapture !== undefined
+                    ? () => renderWithChrome(streamedCapture.lines())
+                    : undefined
+                );
+              }
+              return globalResult;
+            }
           }
         };
 
@@ -1914,10 +2163,8 @@ program
           answers: { action: forcedAction, scope: forcedScope },
         });
 
-        // Volver en el primer paso no tiene nada que deshacer: se sale en 0.
         if (outcome.kind === "cancelled") {
-          screen.leave();
-          fullscreenForFlow = false;
+          session.end();
           console.log(chalk.dim("\n  Cancelado.\n"));
           process.exit(0);
           return;
@@ -1927,36 +2174,33 @@ program
         const action = answers.action ?? forcedAction ?? "project";
 
         if (action === "skills") {
-          screen.leave();
-          fullscreenForFlow = false;
-          await runSkillsFlow();
+          await runSkillsFlow({}, { session, headerLines });
           return;
         }
         if (action === "studio") {
-          screen.leave();
-          fullscreenForFlow = false;
+          session.end();
           await runStudioFromMenu();
           return;
         }
         if (action === "design") {
-          await runDesignFlow({}, { screen, headerLines });
+          await runDesignFlow({}, { session, headerLines });
           return;
         }
 
-        screen.leave();
-        fullscreenForFlow = false;
         await commit(answers);
-
-        // Skills globales (solo modo interactivo): después de crear el
-        // proyecto, ofrecer instalar el bundle también en los destinos
-        // globales. Con flags (--git/--no-git) el paso ni siquiera existe.
-        if (answers.globalSkills === true) {
-          await installGlobalSkillsInteractively();
+        session.end();
+        if (creationCapture !== undefined) {
+          printCaptured(creationCapture);
         }
       } catch (error) {
+        sessionRef?.end();
         screenRef?.leave();
         if (isExitPromptError(error)) {
           process.exit(130);
+        }
+        if (error instanceof CliDisplayError) {
+          console.error(chalk.red(error.message));
+          process.exit(1);
         }
         console.error(
           chalk.red(

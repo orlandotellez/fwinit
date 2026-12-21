@@ -7,6 +7,12 @@ import {
   renderFrame,
   terminalSize,
 } from "./screen.js";
+import {
+  composeCaptureFrame,
+  createFrameCapture,
+  fitFrameLines,
+} from "./frame-output.js";
+import { createFullscreenSession } from "./session.js";
 
 interface FakeStream {
   chunks: string[];
@@ -304,5 +310,161 @@ describe("safety hooks", () => {
     expect(stream.chunks[2]).toBe(
       "\u001b[2J\u001b[H" + "abcd" + "\u001b[0J"
     );
+  });
+});
+
+
+describe("frame capture", () => {
+  test("collects logs and spinner updates without writing to a stream", () => {
+    const snapshots: string[][] = [];
+    const capture = createFrameCapture({
+      color: false,
+      onChange: (current) => snapshots.push([...current.lines()]),
+    });
+
+    capture.log("primera");
+    capture.log("linea 1\nlinea 2");
+    capture.log();
+    const spinner = capture.spinner("Creando proyecto...");
+    expect(capture.lines()).toEqual([
+      "primera",
+      "linea 1",
+      "linea 2",
+      "",
+      "Creando proyecto...",
+    ]);
+    expect(snapshots[snapshots.length - 1]).toContain("Creando proyecto...");
+
+    spinner.text = "Copiando archivos...";
+    expect(capture.lines()[capture.lines().length - 1]).toBe(
+      "Copiando archivos..."
+    );
+
+    spinner.succeed("Template descargado");
+    expect(capture.lines()).toContain("✔ Template descargado");
+    expect(capture.lines()).not.toContain("Copiando archivos...");
+    expect(capture.history()).not.toContain("Copiando archivos...");
+    expect(capture.text().endsWith("\n")).toBe(true);
+    expect(snapshots.length).toBeGreaterThan(3);
+  });
+
+  test("spinner stop and fail clear the live line and record results", () => {
+    const capture = createFrameCapture({ color: false });
+    const stopped = capture.spinner("Descargando...");
+    stopped.text = "Descargando repo...";
+    stopped.stop();
+    expect(capture.lines()).not.toContain("Descargando repo...");
+
+    const failed = capture.spinner("Instalando...");
+    failed.fail("No se pudo instalar");
+    expect(capture.lines()).toEqual(["✖ No se pudo instalar"]);
+    capture.clear();
+    expect(capture.lines()).toEqual([]);
+    expect(capture.text()).toBe("");
+  });
+
+  test("composes captured output with header and leading lines clipped to rows", () => {
+    const capture = createFrameCapture({ color: false });
+    capture.log("uno");
+    capture.log("dos");
+    capture.log("tres");
+    capture.spinner("Creando proyecto...");
+
+    const frame = composeCaptureFrame(
+      capture,
+      { columns: 40, rows: 6 },
+      { header: ["header"], leading: ["dots"], reserveLastRow: true }
+    );
+    expect(frame).toEqual([
+      "header",
+      "",
+      "dots",
+      "",
+      "uno",
+      "",
+    ]);
+    expect(frame.length).toBe(6);
+  });
+
+  test("fitFrameLines never exceeds the row budget", () => {
+    expect(fitFrameLines(["1", "2", "3"], { columns: 10, rows: 2 })).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(
+      fitFrameLines(["1", "2", "3"], { columns: 10, rows: 3 }, { reserveLastRow: true })
+    ).toEqual(["1", "2", ""]);
+    expect(fitFrameLines(["1"], { columns: 10, rows: 0 })).toEqual([]);
+  });
+});
+
+describe("fullscreen session lifecycle", () => {
+  test("enters once, keeps frames in the session and leaves only at the end", () => {
+    const stream = fakeStream({ isTTY: true, columns: 40, rows: 12 });
+    const screen = createScreen(stream, {
+      stdin: { isTTY: true },
+      env: {},
+      hooks: false,
+    });
+    const session = createFullscreenSession(screen);
+
+    expect(session.active).toBe(false);
+    expect(session.ended).toBe(false);
+
+    const capture = createFrameCapture({
+      color: false,
+      onChange: (current) => session.frame(current.lines()),
+    });
+    session.begin();
+    capture.log("creando");
+    capture.spinner("Creando proyecto...").succeed("Listo");
+    session.frame(["pregunta global"]);
+    screen.redraw();
+
+    expect(session.active).toBe(true);
+    expect(stream.chunks.filter((chunk) => chunk === ENTER_SEQUENCE)).toHaveLength(1);
+    expect(stream.chunks.filter((chunk) => chunk === LEAVE_SEQUENCE)).toHaveLength(0);
+    const beforeLeave = stream.chunks.join("");
+    expect(beforeLeave).toContain("Creando proyecto...");
+    expect(beforeLeave).not.toContain(LEAVE_SEQUENCE);
+
+    session.end();
+    session.end();
+    session.frame(["despues"]);
+    expect(session.ended).toBe(true);
+    expect(session.active).toBe(false);
+    expect(stream.chunks.filter((chunk) => chunk === LEAVE_SEQUENCE)).toHaveLength(1);
+    expect(stream.chunks[stream.chunks.length - 1]).toBe(LEAVE_SEQUENCE);
+  });
+
+  test("reuses an existing screen without re-entering", () => {
+    const stream = fakeStream({ isTTY: true, columns: 40, rows: 12 });
+    const screen = createScreen(stream, {
+      stdin: { isTTY: true },
+      env: {},
+      hooks: false,
+    });
+    screen.enter();
+    const session = createFullscreenSession(screen);
+    session.begin();
+    session.frame(["skills"]);
+    expect(stream.chunks.filter((chunk) => chunk === ENTER_SEQUENCE)).toHaveLength(1);
+    session.end();
+    expect(stream.chunks.filter((chunk) => chunk === LEAVE_SEQUENCE)).toHaveLength(1);
+  });
+
+  test("disabled fullscreen writes nothing through the session", () => {
+    const stream = fakeStream({ isTTY: false });
+    const screen = createScreen(stream, {
+      stdin: { isTTY: false },
+      env: {},
+      hooks: false,
+    });
+    const session = createFullscreenSession(screen);
+    session.begin();
+    session.frame(["frame"]);
+    session.end();
+    expect(session.ended).toBe(true);
+    expect(stream.chunks).toEqual([]);
   });
 });

@@ -86,16 +86,26 @@ arriba y abajo, igual que con las flechas. Si no hay TTY y no se pasó ningún
 template, imprime la ayuda y sale en vez de esperar una entrada que nunca va a
 llegar.
 
-La TUI interactiva corre en pantalla completa (buffer alternativo): no deja
-ver los comandos previos y cada paso se redibuja en el lugar, con la cabecera
-(banner y contexto), el stepper y las respuestas ya dadas fijos arriba y el
-prompt activo con su ayuda de teclas abajo. Al confirmar la creación (o
-cancelar con `Esc` en el primer paso) se sale del buffer alternativo antes de
-imprimir el resultado final, así la tarjeta de éxito con el árbol y los
-próximos pasos queda en el scrollback normal de la terminal. `Instalar Skills`
-y `Abrir Studio` también salen del buffer al elegirlas y corren en la pantalla
-normal; los subcomandos (`list`, `skills`, `studio`, `design`) y las corridas
-scripteadas o sin TTY mantienen la salida lineal.
+La TUI interactiva corre en pantalla completa (buffer alternativo) durante
+toda la sesión: no deja ver los comandos previos y cada fase se redibuja en el
+lugar, con la cabecera (banner y contexto), el stepper y las respuestas ya
+dadas fijos arriba y el prompt activo con su ayuda de teclas abajo. Al
+confirmar la creación la sesión sigue en el buffer alternativo: el spinner y
+los logs de creación, la tarjeta de éxito, la pregunta
+`¿Instalar las skills también globalmente ...?`, la selección de destinos y la
+instalación se muestran como frames recortados a la pantalla. Recién al
+terminar todo se sale una sola vez del buffer alternativo y se imprime en el
+scrollback normal la tarjeta final completa (árbol, próximos pasos, sistema de
+diseño/dashboard/git y, si aplica, el resultado de las skills globales).
+`Instalar Sistema de diseño` sigue la misma continuidad (sistema, ficha,
+nombre, git, creación y skills globales dentro del buffer) e `Instalar Skills`
+muestra el listado, la acción, los destinos, la ejecución y el resultado en
+frames, dejando el resumen final en el scrollback normal. Cancelar con `Esc` o
+un error salen del buffer antes de imprimir el mensaje; `Abrir Studio` sigue
+corriendo fuera del buffer al elegirlo. Los subcomandos `list`, `studio` y
+`design` mantienen la salida lineal, igual que `fwinit skills` con `--global`,
+`--only`, `--remove`, y cualquier corrida scripteada, sin TTY, con
+`--no-fullscreen` o `FWINIT_NO_FULLSCREEN=1`.
 
 Tres flags controlan la presentación: `--no-fullscreen` desactiva la pantalla
 completa (equivale a `FWINIT_NO_FULLSCREEN=1`), `--no-banner` no imprime el
@@ -164,19 +174,29 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 
 ### Modo interactivo
 
-`fwinit` sin argumentos abre el menú principal:
+`fwinit` sin argumentos abre el menú principal en dos columnas: a la
+izquierda el título y SOLO los nombres de las cuatro opciones (sin subtítulos
+debajo de cada una), y a la derecha un cuadro con el detalle de la opción
+resaltada que se actualiza en vivo al mover el cursor con `↑↓` o `j`/`k`:
 
 ```
-? ¿Qué querés hacer?
-> Crear proyecto
-    full stack, solo backend o solo frontend
-  Instalar Sistema de diseño
-    descargar un sistema de diseño completo en un proyecto nuevo
-  Instalar Skills
-    instalar o eliminar el bundle global
-  Abrir Studio
-    skills instaladas y specs en el navegador
+? ¿Qué querés hacer?         ┌─ Detalle ─────────────────────────────┐
+❯ Crear proyecto             │ Crear proyecto                        │
+  Instalar Sistema de diseño │ Crea un proyecto nuevo con el stack   │
+  Instalar Skills            │ que elijas.                           │
+  Abrir Studio               │                                       │
+                             │ • Alcance: full stack, solo backend o │
+                             │   solo frontend.                      │
+                             └───────────────────────────────────────┘
 ```
+
+La fila activa (cursor + nombre) se pinta entera con el acento rojizo de la
+marca. En terminales angostas (menos de ~78 columnas) el cuadro de detalle se
+apila debajo de la lista. En pantalla completa el frame redibuja lista y
+detalle juntos bajo la cabecera; con `--no-fullscreen` o
+`FWINIT_NO_FULLSCREEN=1` el bloque del menú se redibuja en el lugar sin llenar
+el scrollback, y sin color (`NO_COLOR`/`--no-color`) la salida queda en texto
+plano determinista.
 
 - **Crear proyecto** abre el submenú de alcance:
   ```
@@ -194,12 +214,12 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 - **Sistema de diseño del proyecto**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). Cada opción muestra el badge de la tecnología, una descripción en dos líneas y los puntos de su paleta real. Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
 - **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`), cada una con su badge y una línea de propósito. Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
 - **Instalar Sistema de diseño**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills. Después de elegir el sistema muestra la ficha visual (paleta real, tipografía, brief y las 8 apps) antes de pedir el nombre.
-- **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales.
+- **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales; corre en pantalla completa (listado, acción, destinos, ejecución y resultado) y al terminar deja el resumen en el scrollback normal.
 - **Abrir Studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a reabrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
 
 Cada prompt interactivo muestra arriba un stepper con el avance del plan real (`● ─ ● ─ ○ ○ ─ ○`) y el breadcrumb de lo elegido, más una línea viva con la selección (`proyecto: mi-app · backend: Fastify · diseño: MD3 · dashboard: Punto de venta`). En una terminal sin color se imprime en texto plano y sin TTY no se muestra.
 
-Las listas de templates, sistemas de diseño y apps usan iconos Unicode con fallback ASCII (sin Nerd Font ni emoji), color truecolor que chalk degrada a 256/16 o a texto plano con `--no-color`/`NO_COLOR`, y opciones en dos líneas con nombre y descripción. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties, tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
+Las listas de templates, sistemas de diseño y apps usan iconos Unicode con fallback ASCII (sin Nerd Font ni emoji), color truecolor que chalk degrada a 256/16 o a texto plano con `--no-color`/`NO_COLOR`, y opciones en dos líneas con nombre y descripción. En todas las listas la fila seleccionada se pinta entera con el acento rojizo de la marca (glifo, nombre y descripción), no solo el subtítulo; las no seleccionadas conservan el color de su tecnología. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties, tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
 
 Antes de crear el proyecto en modo interactivo aparece el paso **Resumen**: nombre, stack con badges, sistema de diseño o **ninguno**, dashboard de ejemplo o **ninguno**, layout, git, destino `./<nombre>`, el árbol proyectado de carpetas y la confirmación `¿Crear el proyecto?` (default sí). `Esc` o rechazar la confirmación vuelven al paso anterior sin crear nada. Con `--git` o `--no-git` el flujo es scripteado, así que el resumen y la pregunta de skills globales no se muestran.
 
