@@ -76,6 +76,14 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <span class="brand__page">studio</span>
       <span class="badge badge--version">v${escapeHtml(options.version)}</span>
     </a>
+    <div class="view-select-wrap">
+      <label class="visually-hidden" for="view-select">Sección</label>
+      <select class="view-select" id="view-select" data-view-select aria-label="Sección">
+        <option value="specs">Specs</option>
+        <option value="skills">Skills</option>
+        <option value="design">Design</option>
+      </select>
+    </div>
     <div class="topbar__actions">
       <button type="button" class="btn btn--icon theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar al tema claro">
         ${ICON.moon}${ICON.sun}

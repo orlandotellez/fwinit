@@ -246,6 +246,38 @@ button {
   color: var(--on-primary);
 }
 
+.view-select-wrap {
+  display: none;
+  grid-area: select;
+  min-width: 0;
+}
+
+.view-select {
+  width: 100%;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--outline-variant);
+  border-radius: var(--shape-full);
+  background-color: var(--surface-container-high);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23a8a29e' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  color: var(--on-surface);
+  font-family: var(--font-sans);
+  font-size: var(--text-label-large);
+  font-weight: 500;
+  letter-spacing: var(--tracking-label-large);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.view-select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .topbar__actions {
   display: flex;
   grid-area: actions;
@@ -1782,9 +1814,19 @@ button {
     padding-inline: var(--space-sm);
   }
 
-  .brand__div,
-  .brand__page {
+  .topbar__inner {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "select actions";
+    gap: var(--space-2xs);
+  }
+
+  .brand,
+  .tabs {
     display: none;
+  }
+
+  .view-select-wrap {
+    display: block;
   }
 
   .nav-toggle {

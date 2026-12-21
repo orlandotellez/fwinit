@@ -202,3 +202,21 @@ describe("studio design empty project state", () => {
     expect(STUDIO_CSS).toContain(".rail__empty");
   });
 });
+
+describe("studio mobile navigation select", () => {
+  const html = renderStudioHtml({ version: "1.2.3", projectRoot: "/tmp/demo" });
+
+  test("en mobile la navegación es un select a la izquierda y el menú hamburguesa a la derecha", () => {
+    expect(html).toContain("data-view-select");
+    expect(html).toContain('class="view-select"');
+    expect(html).toContain('<option value="specs">Specs</option>');
+    expect(html).toContain('<option value="skills">Skills</option>');
+    expect(html).toContain('<option value="design">Design</option>');
+    expect(CLIENT_JS).toContain("data-view-select");
+    expect(CLIENT_JS).toContain("navigate('#/' + viewSelect.value)");
+    expect(CLIENT_JS).toContain("viewSelect.value !== state.view");
+    expect(STUDIO_CSS).toContain("grid-template-areas: \"select actions\"");
+    expect(STUDIO_CSS).toContain(".view-select-wrap");
+    expect(STUDIO_CSS).toContain(".view-select:focus-visible");
+  });
+});

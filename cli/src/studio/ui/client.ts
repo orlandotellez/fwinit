@@ -299,6 +299,10 @@ export const CLIENT_JS = `
     qa('[data-view]').forEach(function (tab) {
       tab.setAttribute('aria-selected', tab.dataset.view === state.view ? 'true' : 'false');
     });
+    var viewSelect = q('[data-view-select]');
+    if (viewSelect && viewSelect.value !== state.view) {
+      viewSelect.value = state.view;
+    }
     qa('[data-view-panel]').forEach(function (panel) {
       panel.dataset.active = panel.dataset.viewPanel === state.view ? 'true' : 'false';
     });
@@ -1765,6 +1769,12 @@ export const CLIENT_JS = `
     qa('[data-view]').forEach(function (tab) {
       tab.addEventListener('click', function () { navigate('#/' + tab.dataset.view); });
     });
+    var viewSelect = q('[data-view-select]');
+    if (viewSelect) {
+      viewSelect.addEventListener('change', function () {
+        if (viewSelect.value) navigate('#/' + viewSelect.value);
+      });
+    }
 
     qa('[data-scope]').forEach(function (button) {
       button.addEventListener('click', function () { setScope(button.dataset.scope); });
