@@ -442,6 +442,40 @@ export function renderDesignPreviewCard(
   return lines.join("\n");
 }
 
+export function designPreviewDetailLines(
+  preview: DesignPreview,
+  options: { color?: boolean } = {}
+): string[] {
+  const color = options.color ?? chalk.level > 0;
+  const paint = (text: string, style: (value: string) => string): string =>
+    color && chalk.level > 0 ? style(text) : text;
+  const lines: string[] = [];
+  lines.push(paint(preview.title, (value) => chalk.bold(value)));
+  const brief = preview.brief.trim();
+  if (brief !== "" && brief !== preview.title.trim()) {
+    lines.push(brief);
+  }
+  lines.push("");
+  if (preview.palette.length === 0) {
+    lines.push(paint("Paleta: sin tokens legibles", (value) => chalk.dim(value)));
+  } else {
+    lines.push("Paleta:");
+    for (const entry of preview.palette) {
+      const swatch = color && chalk.level > 0 ? chalk.hex(entry.hex)("███") : "███";
+      lines.push(`${swatch} ${entry.hex} ${entry.token}`);
+    }
+  }
+  if (preview.fontFamily === null || preview.fontFamily.trim() === "") {
+    lines.push(paint("Tipografía: sin tipografía legible", (value) => chalk.dim(value)));
+  } else {
+    const family = firstFontFamily(preview.fontFamily);
+    lines.push(`Tipografía: ${family} — Aa Bb Cc 0123`);
+  }
+  const appsText = preview.apps.map((app) => app.label).join(" · ");
+  lines.push(`Apps: ${appsText === "" ? "sin apps" : appsText}`);
+  return lines;
+}
+
 export function formatDesignChoiceDescription(
   preview: DesignPreview,
   fallback: string,

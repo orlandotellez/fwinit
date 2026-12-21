@@ -198,28 +198,45 @@ detalle juntos bajo la cabecera; con `--no-fullscreen` o
 el scrollback, y sin color (`NO_COLOR`/`--no-color`) la salida queda en texto
 plano determinista.
 
-- **Crear proyecto** abre el submenú de alcance:
+Todos los selectores del CLI usan el mismo panel de dos columnas: a la
+izquierda el título y SOLO los nombres (badge/glifo + nombre, sin subtítulos ni
+descripciones debajo de cada opción) y a la derecha el cuadro `Detalle` con la
+información de la opción resaltada, que se actualiza en vivo al mover el cursor
+con `↑↓` o `j`/`k`. La fila activa se pinta entera con el acento rojizo de la
+marca (se quitan los colores internos del badge antes de acentuar); las filas
+no seleccionadas conservan el color de su tecnología. En terminales angostas
+el cuadro se apila debajo de la lista. Los checkboxes (destinos globales de
+skills) marcan y desmarcan con `Espacio` y confirman con `Enter`, con marcadores
+`◉`/`○` junto al cursor; los prompts de confirmación e input (git, nombre,
+layout, org de Flutter, resumen y skills globales sí/no) siguen con el tema de
+inquirer porque no tienen subtítulos.
+
+- **Crear proyecto** abre el submenú de alcance, con el nombre de cada opción a
+  la izquierda y su detalle a la derecha:
   ```
-  ? ¿Qué tipo de proyecto querés crear?
-  > Full stack
-      backend + frontend
-    Solo backend
-      solo la API
-    Solo frontend
-      solo la app
+  ? ¿Qué tipo de proyecto querés crear?      ┌─ Detalle ───────────────────────┐
+  ❯ Full stack                               │ Crea un monorepo con backend/ + │
+    Solo backend                             │ frontend/ en el mismo proyecto.  │
+    Solo frontend                            │ Te pregunta primero el backend  │
+                                             │ y después el frontend.          │
+                                             └─────────────────────────────────┘
   ```
-  Con argumentos o flags que ya fijan el proyecto (`fwinit astro mi-app`, `fwinit fullstack mi-app`) la acción es `Crear proyecto` y ni el menú ni el alcance se preguntan.
-- **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño del proyecto, y arma el monorepo completo.
+  El detalle explica qué crea cada alcance: monorepo backend + frontend, solo
+  API o solo app (que además pregunta el sistema de diseño del proyecto y el
+  dashboard de ejemplo opcional). Con argumentos o flags que ya fijan el
+  proyecto (`fwinit astro mi-app`, `fwinit fullstack mi-app`) la acción es
+  `Crear proyecto` y ni el menú ni el alcance se preguntan.
+- **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño del proyecto, y arma el monorepo completo. En la lista de templates cada opción muestra su badge y nombre, y el cuadro `Detalle` trae la descripción real del template, su runtime y su capa, más la nota de qué se pregunta después (en frontend, el sistema de diseño y el dashboard de ejemplo; en backend, que crea la API).
 - **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño del proyecto después de elegir el template. Los dashboards no se listan como frontend: se instalan con **Instalar Sistema de diseño**, con `fwinit <sistema> <app> <nombre>` o con `fwinit design <sistema> <nombre>`.
-- **Sistema de diseño del proyecto**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). Cada opción muestra el badge de la tecnología, una descripción en dos líneas y los puntos de su paleta real. Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
-- **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`), cada una con su badge y una línea de propósito. Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
-- **Instalar Sistema de diseño**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills. Después de elegir el sistema muestra la ficha visual (paleta real, tipografía, brief y las 8 apps) antes de pedir el nombre.
-- **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales; corre en pantalla completa (listado, acción, destinos, ejecución y resultado) y al terminar deja el resumen en el scrollback normal.
+- **Sistema de diseño del proyecto**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). La lista muestra solo el badge y el nombre; el cuadro `Detalle` trae la ficha real de la galería (título, brief, paleta con swatch, hex y token, muestra tipográfica y apps) y para **Ninguno** explica que no copia nada. Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
+- **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`). Cada app muestra su badge y nombre en la lista y, en el cuadro `Detalle`, su propósito real y el destino `design-system/<id>/dashboard/<app>/`; **Ninguno** explica que no copia nada extra. Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`). En `fwinit <sistema>` sin app, la lista de apps usa el mismo panel y el detalle indica el propósito y el destino en la raíz del proyecto nuevo.
+- **Instalar Sistema de diseño**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills. La lista de sistemas usa el mismo panel con la ficha real en el cuadro `Detalle`, y después de elegir el sistema se mantiene la ficha visual (paleta real, tipografía, brief y las 8 apps) antes de pedir el nombre.
+- **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales; corre en pantalla completa (listado, acción, destinos, ejecución y resultado) y al terminar deja el resumen en el scrollback normal. La acción (`Instalar / actualizar` o `Eliminar`) y los destinos usan el mismo panel: a la izquierda el nombre corto (OpenCode, Pi, Gentle Shell, Agent Skills) y a la derecha la ruta completa más qué se copia o se borra (`skills/<name>/` y el directorio de commands correspondiente). Los destinos son multi-select: `Espacio` marca o desmarca, `Enter` confirma (vacío permitido) y se muestran los marcadores `◉`/`○` junto al cursor.
 - **Abrir Studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a reabrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
 
 Cada prompt interactivo muestra arriba un stepper con el avance del plan real (`● ─ ● ─ ○ ○ ─ ○`) y el breadcrumb de lo elegido, más una línea viva con la selección (`proyecto: mi-app · backend: Fastify · diseño: MD3 · dashboard: Punto de venta`). En una terminal sin color se imprime en texto plano y sin TTY no se muestra.
 
-Las listas de templates, sistemas de diseño y apps usan iconos Unicode con fallback ASCII (sin Nerd Font ni emoji), color truecolor que chalk degrada a 256/16 o a texto plano con `--no-color`/`NO_COLOR`, y opciones en dos líneas con nombre y descripción. En todas las listas la fila seleccionada se pinta entera con el acento rojizo de la marca (glifo, nombre y descripción), no solo el subtítulo; las no seleccionadas conservan el color de su tecnología. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties, tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
+Todos los selectores (alcance, templates backend/frontend, sistemas de diseño de proyecto y de `fwinit design`, dashboards de ejemplo y apps, package manager, acción de skills, destinos globales y acción del studio) usan el mismo layout: a la izquierda SOLO los nombres con iconos Unicode y fallback ASCII (sin Nerd Font ni emoji), sin subtítulos ni descripciones debajo de cada opción, y a la derecha el cuadro `Detalle` con la información real de la opción resaltada. El color truecolor lo degrada chalk a 256/16 o a texto plano con `--no-color`/`NO_COLOR`; la fila seleccionada se pinta entera con el acento rojizo de la marca (glifo, marcador y nombre, quitando antes el color interno del badge), y las no seleccionadas conservan el color de su tecnología. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties (swatch + hex + token), tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
 
 Antes de crear el proyecto en modo interactivo aparece el paso **Resumen**: nombre, stack con badges, sistema de diseño o **ninguno**, dashboard de ejemplo o **ninguno**, layout, git, destino `./<nombre>`, el árbol proyectado de carpetas y la confirmación `¿Crear el proyecto?` (default sí). `Esc` o rechazar la confirmación vuelven al paso anterior sin crear nada. Con `--git` o `--no-git` el flujo es scripteado, así que el resumen y la pregunta de skills globales no se muestran.
 

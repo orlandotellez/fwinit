@@ -1,5 +1,8 @@
+/**
+ * Interactive prompts for the CLI: choice panel data builders, panel-backed
+ * selection prompts and the inquirer confirm/input prompts kept as they were.
+ */
 import inquirer from "inquirer";
-import chalk from "chalk";
 import {
   getDesignSystemTemplates,
   getFullStackFrontendTemplates,
@@ -16,21 +19,21 @@ import {
   checkOrg,
   normalizeOrg,
 } from "./flutter-naming.js";
-import {
-  brandTheme,
-  describeChoice,
-  selectionTheme,
-  shortenHomePath,
-  twoLineChoice,
-  withEscHint,
-} from "./menu.js";
+import { brandTheme } from "./menu.js";
 import { appBadge, formatBadge, templateBadge } from "./badges.js";
 import {
   dashboardAppPurpose,
-  formatDesignChoiceDescription,
+  designPreviewDetailLines,
   readDesignPreview,
+  type DesignPreview,
 } from "./design-preview.js";
 import { localRepoRoot } from "./downloader.js";
+import {
+  promptChoice,
+  promptChoiceValue,
+  promptMultiChoice,
+  type ChoiceItem,
+} from "./choice-menu.js";
 
 export type ProjectScope =
   | "fullstack"
@@ -40,32 +43,18 @@ export type ProjectScope =
   | "skills"
   | "studio";
 
-// ---------------------------------------------------------------------------
-// Volver con Esc (S9)
-//
-// Cada paso del flujo interactivo es reversible: Esc no es una respuesta para
-// inquirer, así que la tecla es nuestra. Escuchamos `keypress` en stdin y
-// abortamos el AbortSignal que `createPromptModule` acepta (opción documentada
-// de inquirer 12, no un interno): el prompt se rechaza con AbortPromptError y
-// corre la misma limpieza que una respuesta normal (cursor restaurado, raw
-// mode apagado), sin stack trace. No se importa `@inquirer/core` en src/: es un
-// transitivo que ninguna dependencia declarada garantiza, así que el error se
-// reconoce por nombre (igual que ExitPromptError en index.ts).
-// ---------------------------------------------------------------------------
+export interface PanelPromptOptions {
+  color?: boolean;
+  size?: () => { columns: number; rows: number };
+  renderFrame?: (lines: readonly string[]) => void;
+}
 
-/** Opciones que comparten los prompts del flujo de creación. */
-export interface PromptOptions<T> {
-  /**
-   * Respuesta dada antes: vuelve seleccionada (list) o como default
-   * (input/confirm) cuando el runner re-entra al paso.
-   */
+export interface PromptOptions<T> extends PanelPromptOptions {
   defaultValue?: T;
-  /** False en el primer paso, donde Esc cancela en vez de volver. */
   canGoBack?: boolean;
   repoRoot?: string;
 }
 
-/** inquirer 12 rechaza un prompt abortado con este error (se mira el nombre). */
 function isAbortPromptError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortPromptError";
 }
@@ -74,11 +63,6 @@ type RawPromptModule = (
   questions: unknown
 ) => Promise<Record<string, unknown>>;
 
-/**
- * Corre un prompt y traduce Esc a `{ kind: "back" }`. Funciona igual para
- * list, confirm e input: los tres comparten el `createPrompt` de inquirer, así
- * que ninguno necesita un fallback de último choice.
- */
 async function promptWithBack<T>(
   config: Record<string, unknown> & { name: string }
 ): Promise<StepResult<T>> {
@@ -91,23 +75,7 @@ async function promptWithBack<T>(
   };
   process.stdin.on("keypress", onKeypress);
   try {
-    const promptConfig =
-      config.type === "list" && Array.isArray(config.choices)
-        ? {
-            ...config,
-            pageSize: config.choices.reduce((sum: number, choice: unknown) => {
-              const name =
-                typeof choice === "object" && choice !== null && "name" in choice
-                  ? (choice as { name?: unknown }).name
-                  : undefined;
-              return (
-                sum +
-                (typeof name === "string" ? name.split("\n").length : 1)
-              );
-            }, 0),
-          }
-        : config;
-    const answers = await promptModule([promptConfig]);
+    const answers = await promptModule([config]);
     return { kind: "value", value: answers[config.name] as T };
   } catch (error) {
     if (isAbortPromptError(error)) return { kind: "back" };
@@ -117,11 +85,7 @@ async function promptWithBack<T>(
   }
 }
 
-export interface MenuPromptOptions extends PromptOptions<MenuAction> {
-  renderFrame?: (lines: readonly string[]) => void;
-  size?: () => { columns: number; rows: number };
-  color?: boolean;
-}
+export interface MenuPromptOptions extends PromptOptions<MenuAction> {}
 
 export async function selectMenuAction(
   options: MenuPromptOptions = {}
@@ -135,94 +99,155 @@ export async function selectMenuAction(
   });
 }
 
+export function buildScopeChoices(): ChoiceItem<ProjectScope>[] {
+  return [
+    {
+      value: "fullstack",
+      label: "Full stack",
+      detail: [
+        "Crea un monorepo con backend/ + frontend/ en el mismo proyecto.",
+        "",
+        "Te pregunta primero el backend y después el frontend.",
+        "Después: sistema de diseño del proyecto y dashboard de ejemplo opcionales.",
+      ],
+    },
+    {
+      value: "backend",
+      label: "Solo backend",
+      detail: [
+        "Crea solo la API en backend/ (o en la raíz según el layout).",
+        "",
+        "Te pregunta el template backend, el nombre, el package manager y el layout.",
+      ],
+    },
+    {
+      value: "frontend",
+      label: "Solo frontend",
+      detail: [
+        "Crea solo la app en frontend/ (o en la raíz según el layout).",
+        "",
+        "Te pregunta el template frontend y el nombre.",
+        "Después: sistema de diseño del proyecto y dashboard de ejemplo opcionales.",
+      ],
+    },
+  ];
+}
+
 export async function selectScope(
   options: PromptOptions<ProjectScope> = {}
 ): Promise<StepResult<ProjectScope>> {
-  return promptWithBack<ProjectScope>({
-    type: "list",
-    name: "scope",
-    message: "¿Qué tipo de proyecto querés crear?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: [
-      {
-        ...twoLineChoice("Full stack", "backend + frontend", {
-          short: "Full stack",
-        }),
-        value: "fullstack",
-      },
-      {
-        ...twoLineChoice("Solo backend", "solo la API", {
-          short: "Solo backend",
-        }),
-        value: "backend",
-      },
-      {
-        ...twoLineChoice("Solo frontend", "solo la app", {
-          short: "Solo frontend",
-        }),
-        value: "frontend",
-      },
-    ],
+  return promptChoice<ProjectScope>({
+    title: "¿Qué tipo de proyecto querés crear?",
+    items: buildScopeChoices(),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 
-// Lista los templates de una capa (backend/frontend). La capa es
-// metadata (Template.layer), no estructura de carpetas: sumar un
-// template nuevo = un folder + "layer" y aparece solo en su menú.
-// El nombre va como label y la descripción del template va en su propia
-// columna (inquirer), así el menú queda alineado.
-export async function selectTemplateFromLayer(
-  layer: TemplateLayer,
-  options: PromptOptions<Template> = {}
-): Promise<StepResult<Template>> {
+export function buildTemplateChoices(
+  layer: TemplateLayer
+): ChoiceItem<Template>[] {
   const templates =
     layer === "frontend"
       ? getFullStackFrontendTemplates()
       : getTemplatesByLayer(layer);
-  return promptWithBack<Template>({
-    type: "list",
-    name: "template",
-    message:
+  return templates.map((template) => ({
+    value: template,
+    label: formatBadge(templateBadge(template)),
+    detail: [
+      template.description,
+      "",
+      `Runtime: ${template.runtime} · Capa: ${template.layer}`,
+      "",
+      layer === "backend"
+        ? "Crea la API del proyecto."
+        : "Después se pregunta el sistema de diseño del proyecto y un dashboard de ejemplo opcional.",
+    ],
+  }));
+}
+
+export async function selectTemplateFromLayer(
+  layer: TemplateLayer,
+  options: PromptOptions<Template> = {}
+): Promise<StepResult<Template>> {
+  return promptChoice<Template>({
+    title:
       layer === "backend"
         ? "¿Qué backend querés usar?"
         : "¿Qué frontend querés usar?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: templates.map((t) => ({
-      ...twoLineChoice(formatBadge(templateBadge(t)), t.description, {
-        short: t.name,
-      }),
-      value: t,
-    })),
+    items: buildTemplateChoices(layer),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
+}
+
+export interface DesignSystemChoiceEntry {
+  template: Template;
+  preview: DesignPreview;
+}
+
+export function buildDesignSystemChoices(
+  entries: readonly DesignSystemChoiceEntry[]
+): ChoiceItem<Template>[] {
+  return entries.map(({ template, preview }) => ({
+    value: template,
+    label: formatBadge(templateBadge(template)),
+    detail: designPreviewDetailLines(preview),
+  }));
+}
+
+export function buildProjectDesignSystemChoices(
+  entries: readonly DesignSystemChoiceEntry[]
+): ChoiceItem<string>[] {
+  return [
+    {
+      value: "none",
+      label: "Ninguno",
+      detail: [
+        "No copia ningún sistema de diseño al proyecto.",
+        "El proyecto queda sin galería en design-system/.",
+      ],
+    },
+    ...entries.map(({ template, preview }) => ({
+      value: template.folder.toLowerCase(),
+      label: formatBadge(templateBadge(template)),
+      detail: designPreviewDetailLines(preview),
+    })),
+  ];
+}
+
+async function designSystemEntries(
+  repoRoot: string | undefined
+): Promise<DesignSystemChoiceEntry[]> {
+  const templates = getDesignSystemTemplates();
+  const previews = await Promise.all(
+    templates.map((template) => readDesignPreview(repoRoot, template))
+  );
+  return templates.map((template, index) => ({
+    template,
+    preview: previews[index],
+  }));
 }
 
 export async function selectDesignSystem(
   options: PromptOptions<Template> = {}
 ): Promise<StepResult<Template>> {
   const repoRoot = options.repoRoot ?? localRepoRoot();
-  const templates = getDesignSystemTemplates();
-  const previews = await Promise.all(
-    templates.map((template) => readDesignPreview(repoRoot, template))
-  );
-  return promptWithBack<Template>({
-    type: "list",
-    name: "designSystem",
-    message: "¿Qué sistema de diseño querés descargar?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: templates.map((template, index) => ({
-      ...twoLineChoice(
-        formatBadge(templateBadge(template)),
-        formatDesignChoiceDescription(
-          previews[index],
-          template.description
-        ),
-        { short: template.name }
-      ),
-      value: template,
-    })),
+  const entries = await designSystemEntries(repoRoot);
+  return promptChoice<Template>({
+    title: "¿Qué sistema de diseño querés descargar?",
+    items: buildDesignSystemChoices(entries),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 
@@ -230,60 +255,69 @@ export async function selectProjectDesignSystem(
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
   const repoRoot = options.repoRoot ?? localRepoRoot();
-  const templates = getDesignSystemTemplates();
-  const previews = await Promise.all(
-    templates.map((template) => readDesignPreview(repoRoot, template))
-  );
-  return promptWithBack<string>({
-    type: "list",
-    name: "designSystem",
-    message: "¿Qué sistema de diseño querés usar?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: [
-      {
-        ...twoLineChoice("Ninguno", "sin sistema de diseño"),
-        value: "none",
-      },
-      ...templates.map((template, index) => ({
-        ...twoLineChoice(
-          formatBadge(templateBadge(template)),
-          formatDesignChoiceDescription(
-            previews[index],
-            template.description
-          ),
-          { short: template.name }
-        ),
-        value: template.folder.toLowerCase(),
-      })),
-    ],
+  const entries = await designSystemEntries(repoRoot);
+  return promptChoice<string>({
+    title: "¿Qué sistema de diseño querés usar?",
+    items: buildProjectDesignSystemChoices(entries),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
+}
+
+export function buildDesignDashboardChoices(
+  template: Template
+): ChoiceItem<string>[] {
+  const id = template.folder.toLowerCase();
+  return [
+    {
+      value: "none",
+      label: "Ninguno",
+      detail: [
+        "No copia ningún dashboard de ejemplo.",
+        "Solo se instala la galería del sistema de diseño.",
+      ],
+    },
+    ...(template.apps ?? []).map((app) => ({
+      value: app.slug,
+      label: formatBadge(appBadge(app.slug)),
+      detail: [
+        dashboardAppPurpose(app.slug),
+        "",
+        `Destino: design-system/${id}/dashboard/${app.slug}/`,
+      ],
+    })),
+  ];
+}
+
+export function buildDashboardAppChoices(
+  template: Template
+): ChoiceItem<string>[] {
+  return (template.apps ?? []).map((app) => ({
+    value: app.slug,
+    label: formatBadge(appBadge(app.slug)),
+    detail: [
+      dashboardAppPurpose(app.slug),
+      "",
+      "Destino: raíz del proyecto nuevo (HTML, CSS y JS, sin build).",
+    ],
+  }));
 }
 
 export async function selectDesignDashboard(
   template: Template,
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
-  return promptWithBack<string>({
-    type: "list",
-    name: "dashboard",
-    message: `¿Querés descargar un dashboard de ejemplo de ${template.name}?`,
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: [
-      {
-        ...describeChoice("Ninguno", "sin dashboard de ejemplo"),
-        value: "none",
-      },
-      ...(template.apps ?? []).map((app) => ({
-        ...twoLineChoice(
-          formatBadge(appBadge(app.slug)),
-          dashboardAppPurpose(app.slug),
-          { short: app.label }
-        ),
-        value: app.slug,
-      })),
-    ],
+  return promptChoice<string>({
+    title: `¿Querés descargar un dashboard de ejemplo de ${template.name}?`,
+    items: buildDesignDashboardChoices(template),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 
@@ -291,25 +325,17 @@ export async function selectDashboardApp(
   template: Template,
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
-  return promptWithBack<string>({
-    type: "list",
-    name: "app",
-    message: `¿Qué app de ${template.name} querés crear?`,
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    default: options.defaultValue,
-    choices: (template.apps ?? []).map((app) => ({
-      ...twoLineChoice(
-        formatBadge(appBadge(app.slug)),
-        dashboardAppPurpose(app.slug),
-        { short: app.label }
-      ),
-      value: app.slug,
-    })),
+  return promptChoice<string>({
+    title: `¿Qué app de ${template.name} querés crear?`,
+    items: buildDashboardAppChoices(template),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 
-// Al crear el proyecto, ¿inicializar un repositorio git? El git init
-// corre en la raíz del proyecto (cubre backend/ + .opencode/ + .agents/ + specs/).
 export async function askGitInit(
   options: PromptOptions<boolean> = {}
 ): Promise<StepResult<boolean>> {
@@ -322,29 +348,37 @@ export async function askGitInit(
   });
 }
 
+export function buildPackageManagerChoices(): ChoiceItem<PackageManager>[] {
+  return [
+    {
+      value: "pnpm",
+      label: "pnpm",
+      detail: ["más rápido, lockfile determinista"],
+    },
+    {
+      value: "npm",
+      label: "npm",
+      detail: ["el que viene con Node"],
+    },
+    {
+      value: "bun",
+      label: "bun",
+      detail: ["instalación veloz y runner integrado"],
+    },
+  ];
+}
+
 export async function selectPackageManager(
   options: PromptOptions<PackageManager> = {}
 ): Promise<StepResult<PackageManager>> {
-  return promptWithBack<PackageManager>({
-    type: "list",
-    name: "pm",
-    message: "¿Qué package manager querés usar?",
-    theme: withEscHint(selectionTheme, options.canGoBack),
-    choices: [
-        {
-          ...describeChoice("pnpm", "más rápido, lockfile determinista"),
-          value: "pnpm",
-        },
-        {
-          ...describeChoice("npm", "el que viene con Node"),
-          value: "npm",
-        },
-        {
-          ...describeChoice("bun", "instalación veloz y runner integrado"),
-          value: "bun",
-        },
-      ],
-    default: options.defaultValue ?? "pnpm",
+  return promptChoice<PackageManager>({
+    title: "¿Qué package manager querés usar?",
+    items: buildPackageManagerChoices(),
+    defaultValue: options.defaultValue ?? "pnpm",
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
   });
 }
 
@@ -370,9 +404,6 @@ export async function askProjectName(
     : { kind: "value", value: result.value.trim() };
 }
 
-// Estructura de monorepo liviano: el código del template va dentro de
-// backend/ (o frontend/), y .opencode/, .agents/ (skills) + specs/ (creadas por
-// create-specs) quedan al mismo nivel, en la raíz del proyecto.
 export async function askLayerLayout(
   layer: TemplateLayer,
   options: PromptOptions<boolean> = {}
@@ -389,123 +420,141 @@ export async function askLayerLayout(
   });
 }
 
-// Los destinos llegan como label ya armado por global-skills.ts
-// ("OpenCode global (/home/x/.config/opencode)"): el menú muestra el nombre
-// como label y la ruta corta (~/…) como descripción. Sin paréntesis, el
-// label se muestra tal cual.
-function destinationChoice(choice: { name: string; value: GlobalTarget }): {
-  name: string;
-  description?: string;
-  value: GlobalTarget;
-} {
-  const match = /^(.*?)\s*\((.+)\)\s*$/.exec(choice.name);
-  const base = match
-    ? describeChoice(match[1], shortenHomePath(match[2]))
-    : describeChoice(choice.name);
-  return { ...base, value: choice.value };
+const TARGET_COMMANDS_DIR: Record<GlobalTarget, string | null> = {
+  opencode: "command",
+  pi: "prompts",
+  "gentle-shell": "prompts",
+  agents: null,
+};
+
+function targetShortLabel(choice: { name: string }): string {
+  const explicit = /^(.+?)\s+global\s*\(/.exec(choice.name);
+  if (explicit !== null) return explicit[1].trim();
+  const withoutPath = /^(.+?)\s*\([^)]*\)\s*$/.exec(choice.name);
+  if (withoutPath !== null) return withoutPath[1].trim();
+  return choice.name.trim();
 }
 
-// Checkboxes de destinos globales para fwinit skills. Devuelve vacío si el
-// usuario no marca ninguno (el comando solo informa, no falla).
+function targetPath(choice: { name: string }): string {
+  const match = /\((.+)\)\s*$/.exec(choice.name);
+  return match !== null ? match[1] : choice.name;
+}
+
+export function buildGlobalTargetChoices(
+  choices: ReadonlyArray<{ name: string; value: GlobalTarget }>,
+  action: "install" | "remove"
+): ChoiceItem<GlobalTarget>[] {
+  return choices.map((choice) => {
+    const path = targetPath(choice);
+    const commandsDir = TARGET_COMMANDS_DIR[choice.value] ?? null;
+    const verb = action === "install" ? "Instala" : "Elimina";
+    return {
+      value: choice.value,
+      label: targetShortLabel(choice),
+      detail: [
+        `Ruta: ${path}`,
+        "",
+        `${verb} las skills del bundle:`,
+        "  skills/<name>/",
+        commandsDir !== null
+          ? `  ${commandsDir}/<name>.md`
+          : "  sin commands (solo skills/)",
+      ],
+    };
+  });
+}
+
 export async function selectGlobalTargets(
-  choices: Array<{ name: string; value: GlobalTarget }>
+  choices: Array<{ name: string; value: GlobalTarget }>,
+  options: PanelPromptOptions = {}
 ): Promise<GlobalTarget[]> {
-  const { targets } = await inquirer.prompt([
-    {
-      type: "checkbox",
-      name: "targets",
-      message: "¿Dónde querés instalar las skills?",
-      theme: selectionTheme,
-      choices: choices.map(destinationChoice),
-    },
-  ]);
-  return targets;
+  return promptMultiChoice<GlobalTarget>({
+    title: "¿Dónde querés instalar las skills?",
+    items: buildGlobalTargetChoices(choices, "install"),
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
+  });
 }
 
-// Checkboxes de destinos para eliminar (misma lista, otro mensaje).
 export async function selectGlobalTargetsToRemove(
-  choices: Array<{ name: string; value: GlobalTarget }>
+  choices: Array<{ name: string; value: GlobalTarget }>,
+  options: PanelPromptOptions = {}
 ): Promise<GlobalTarget[]> {
-  const { targets } = await inquirer.prompt([
-    {
-      type: "checkbox",
-      name: "targets",
-      message: "¿De dónde querés eliminar las skills?",
-      theme: selectionTheme,
-      choices: choices.map(destinationChoice),
-    },
-  ]);
-  return targets;
+  return promptMultiChoice<GlobalTarget>({
+    title: "¿De dónde querés eliminar las skills?",
+    items: buildGlobalTargetChoices(choices, "remove"),
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
+  });
 }
 
-// Acción de fwinit skills en modo interactivo: instalar o eliminar.
 export type SkillsAction = "install" | "remove";
-export async function selectSkillsAction(): Promise<SkillsAction> {
-  const { action } = await inquirer.prompt([
+
+export function buildSkillsActionChoices(): ChoiceItem<SkillsAction>[] {
+  return [
     {
-      type: "list",
-      name: "action",
-      message: "¿Qué querés hacer con las skills globales?",
-      theme: selectionTheme,
-      choices: [
-        {
-          ...describeChoice(
-            "Instalar / actualizar",
-            "copia el bundle del repo en los destinos elegidos"
-          ),
-          value: "install",
-        },
-        {
-          ...describeChoice(
-            "Eliminar",
-            "borra las skills globales instaladas"
-          ),
-          value: "remove",
-        },
+      value: "install",
+      label: "Instalar / actualizar",
+      detail: [
+        "Copia el bundle del repo en los destinos globales elegidos.",
+        "Incluye skills, commands y la biblioteca de diseño.",
       ],
     },
-  ]);
-  return action;
+    {
+      value: "remove",
+      label: "Eliminar",
+      detail: [
+        "Borra las skills globales instaladas en los destinos elegidos.",
+        "No descarga el repo: usa el registro del bundle.",
+      ],
+    },
+  ];
 }
 
-// Control del studio abierto desde el menú: el servidor ya está escuchando y
-// la URL va en el mensaje, así el prompt no repite el contexto. Cerrar es una
-// acción explícita (no un Ctrl+C a ciegas) porque de eso depende liberar el
-// puerto.
+export async function selectSkillsAction(
+  options: PanelPromptOptions = {}
+): Promise<SkillsAction> {
+  return promptChoiceValue<SkillsAction>({
+    title: "¿Qué querés hacer con las skills globales?",
+    items: buildSkillsActionChoices(),
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
+  });
+}
+
 export type StudioMenuAction = "reopen" | "close";
-export async function selectStudioAction(
-  url: string
-): Promise<StudioMenuAction> {
-  const { action } = await inquirer.prompt([
+
+export function buildStudioActionChoices(): ChoiceItem<StudioMenuAction>[] {
+  return [
     {
-      type: "list",
-      name: "action",
-      message: `Studio en ${chalk.dim(url)}`,
-      theme: selectionTheme,
-      choices: [
-        {
-          ...describeChoice(
-            "Abrir de nuevo en el navegador",
-            "vuelve a lanzar el navegador"
-          ),
-          value: "reopen",
-        },
-        {
-          ...describeChoice("Cerrar el studio", "libera el puerto y sale"),
-          value: "close",
-        },
-      ],
+      value: "reopen",
+      label: "Abrir de nuevo en el navegador",
+      detail: ["Vuelve a lanzar el navegador con la misma URL."],
     },
-  ]);
-  return action;
+    {
+      value: "close",
+      label: "Cerrar el studio",
+      detail: ["Libera el puerto del studio y sale."],
+    },
+  ];
 }
 
-// Organización reverse-domain para el bundle id. Es el ÚNICO template que
-// pregunta esto: Flutter/Dart deriva el bundle id y el package path de una
-// identidad reverse-domain real (ej. ar.miempresa), mientras que el resto de
-// los templates siguen convenciones de npm/dotnet que no llevan identidad de
-// dominio propia. Normaliza antes de devolver: el caller siempre recibe un
-// valor en minúsculas y sin espacios.
+export async function selectStudioAction(
+  url: string,
+  options: PanelPromptOptions = {}
+): Promise<StudioMenuAction> {
+  return promptChoiceValue<StudioMenuAction>({
+    title: `Studio en ${url}`,
+    items: buildStudioActionChoices(),
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
+  });
+}
+
 export async function askFlutterOrg(
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
@@ -535,9 +584,6 @@ export async function askSummaryConfirm(
   });
 }
 
-// Post-creación: instalar el bundle también en los destinos globales.
-// Default en "no": el bundle de proyecto ya viaja versionado con el repo,
-// así que instalar en global es una decisión consciente, no el default.
 export async function askGlobalSkillsToo(
   options: PromptOptions<boolean> = {}
 ): Promise<StepResult<boolean>> {

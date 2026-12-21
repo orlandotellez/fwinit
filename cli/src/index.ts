@@ -53,6 +53,7 @@ import {
   askFlutterOrg,
   askSummaryConfirm,
   selectStudioAction,
+  type PanelPromptOptions,
   type ProjectScope,
   type StudioMenuAction,
 } from "./prompts.js";
@@ -117,6 +118,17 @@ const DASHBOARD_VALUES = [
   "none",
   ...DASHBOARD_APPS.map((app) => app.slug),
 ] as const;
+
+const PANEL_STEPS: ReadonlySet<FlowStepId> = new Set([
+  "menu",
+  "scope",
+  "backend-template",
+  "frontend-template",
+  "design-system",
+  "design-dashboard",
+  "dashboard-app",
+  "package-manager",
+]);
 
 class CliDisplayError extends Error {
   constructor(message: string) {
@@ -323,7 +335,8 @@ async function installGlobalSkillsWithSpinner(
 
 async function installGlobalSkillsInteractively(
   io: ActivityIO = createLinearIO(),
-  onBeforePrompt?: () => void
+  onBeforePrompt?: () => void,
+  panel?: PanelPromptOptions
 ): Promise<boolean> {
   const all = resolveGlobalTargets();
   if (all.length === 0) {
@@ -336,7 +349,8 @@ async function installGlobalSkillsInteractively(
   }
   onBeforePrompt?.();
   const selected = await selectGlobalTargets(
-    all.map((t) => ({ name: t.label, value: t.id }))
+    all.map((t) => ({ name: t.label, value: t.id })),
+    panel
   );
   if (selected.length > 0) {
     await installGlobalSkillsWithSpinner(
@@ -462,6 +476,30 @@ async function runDesignFlow(
     );
   };
 
+  const designPanelOptions = (): PanelPromptOptions => {
+    if (frameScreen === undefined) return { color: chalk.level > 0 };
+    return {
+      color: chalk.level > 0,
+      renderFrame: (lines: readonly string[]) => renderDesignFrame(lines),
+      size: () => {
+        const current = frameScreen.size();
+        const headerRows =
+          headerLines.length > 0 ? headerLines.length + 1 : 0;
+        const chromeRows =
+          activeChromeLines.length > 0 ? activeChromeLines.length + 1 : 0;
+        const previewRows =
+          previewLines !== undefined ? previewLines.length + 1 : 0;
+        return {
+          columns: current.columns,
+          rows: Math.max(
+            1,
+            current.rows - headerRows - chromeRows - previewRows - 1
+          ),
+        };
+      },
+    };
+  };
+
   try {
     let system = initial.system;
     let name = initial.name;
@@ -508,7 +546,7 @@ async function runDesignFlow(
         previewShownFor = system.folder;
       }
       if (frameScreen !== undefined) {
-        renderDesignFrame();
+        if (step !== "system") renderDesignFrame();
       } else {
         if (interactive) console.log(`\n${chromeLines[0]}`);
         if (previewLines !== undefined) {
@@ -523,6 +561,7 @@ async function runDesignFlow(
           defaultValue: system,
           canGoBack: index > 0,
           repoRoot: localRepoRoot(),
+          ...designPanelOptions(),
         });
       } else if (step === "name") {
         result = await askProjectName({
@@ -577,11 +616,44 @@ async function runDesignFlow(
 
     const globalAnswer = await askGlobalSkillsToo({ canGoBack: false });
     if (globalAnswer.kind === "value" && globalAnswer.value === true) {
+      const designGlobalPanel: PanelPromptOptions =
+        designCapture !== undefined && frameScreen !== undefined
+          ? {
+              color: chalk.level > 0,
+              renderFrame: (lines: readonly string[]) =>
+                renderDesignFrame([...designCapture.lines(), "", ...lines]),
+              size: () => {
+                const current = frameScreen.size();
+                const headerRows =
+                  headerLines.length > 0 ? headerLines.length + 1 : 0;
+                const chromeRows =
+                  activeChromeLines.length > 0
+                    ? activeChromeLines.length + 1
+                    : 0;
+                const previewRows =
+                  previewLines !== undefined ? previewLines.length + 1 : 0;
+                const captureRows = designCapture.lines().length + 1;
+                return {
+                  columns: current.columns,
+                  rows: Math.max(
+                    1,
+                    current.rows -
+                      headerRows -
+                      chromeRows -
+                      previewRows -
+                      captureRows -
+                      1
+                  ),
+                };
+              },
+            }
+          : { color: chalk.level > 0 };
       await installGlobalSkillsInteractively(
         io,
         designCapture !== undefined
           ? () => renderDesignFrame(designCapture!.lines())
-          : undefined
+          : undefined,
+        designGlobalPanel
       );
     }
 
@@ -1071,6 +1143,27 @@ async function runSkillsFlow(
     }
     return capture;
   };
+  const skillsPanelOptions = (): PanelPromptOptions => {
+    if (!useFullscreen || session === undefined) {
+      return { color: chalk.level > 0 };
+    }
+    return {
+      color: chalk.level > 0,
+      renderFrame: (lines: readonly string[]) => renderSkillsFrame(lines),
+      size: () => {
+        const current = session!.screen.size();
+        const headerRows =
+          headerLines.length > 0 ? headerLines.length + 1 : 0;
+        return {
+          columns: current.columns,
+          rows: Math.max(
+            1,
+            current.rows - headerRows - listingLines.length - 1
+          ),
+        };
+      },
+    };
+  };
 
   try {
     const all = resolveGlobalTargets();
@@ -1102,8 +1195,7 @@ async function runSkillsFlow(
 
     let action: "install" | "remove" = remove ? "remove" : "install";
     if (interactive && !remove) {
-      if (useFullscreen) renderSkillsFrame();
-      action = await selectSkillsAction();
+      action = await selectSkillsAction(skillsPanelOptions());
     }
 
     let targets: GlobalTargetSpec[];
@@ -1125,12 +1217,14 @@ async function runSkillsFlow(
         }
       }
     } else {
-      if (useFullscreen) renderSkillsFrame();
-      const pick =
-        action === "remove" ? selectGlobalTargetsToRemove : selectGlobalTargets;
-      const selected = await pick(
-        all.map((t) => ({ name: t.label, value: t.id }))
-      );
+      const targetChoices = all.map((t) => ({ name: t.label, value: t.id }));
+      const selected =
+        action === "remove"
+          ? await selectGlobalTargetsToRemove(
+              targetChoices,
+              skillsPanelOptions()
+            )
+          : await selectGlobalTargets(targetChoices, skillsPanelOptions());
       if (selected.length === 0) {
         const message = chalk.dim(
           `\n  Nada seleccionado — no se ${action === "remove" ? "eliminó" : "instaló"} nada.\n`
@@ -1355,7 +1449,7 @@ async function runStudioFromMenu(): Promise<void> {
   let action: StudioMenuAction = "close";
   for (;;) {
     try {
-      action = await selectStudioAction(url);
+      action = await selectStudioAction(url, { color: chalk.level > 0 });
     } catch (error) {
       if (!isExitPromptError(error)) throw error;
       // Ctrl+C en el prompt: inquirer ya soltó el readline, así que se apaga
@@ -1901,6 +1995,30 @@ program
           );
         };
 
+        const panelOptions = (): PanelPromptOptions => {
+          if (!screen.fullscreenEnabled()) return { color: chalk.level > 0 };
+          return {
+            color: chalk.level > 0,
+            renderFrame: (lines: readonly string[]) => renderWithChrome(lines),
+            size: () => {
+              const current = screen.size();
+              const headerRows =
+                headerLines.length > 0 ? headerLines.length + 1 : 0;
+              const chromeRows =
+                activeChromeLines.length > 0
+                  ? activeChromeLines.length + 1
+                  : 0;
+              return {
+                columns: current.columns,
+                rows: Math.max(
+                  1,
+                  current.rows - headerRows - chromeRows - 1
+                ),
+              };
+            },
+          };
+        };
+
         let creationCapture: FrameCapture | undefined;
         const ensureCreationCapture = (): FrameCapture => {
           if (creationCapture === undefined) {
@@ -1951,7 +2069,11 @@ program
             console.log(chrome!);
             console.log();
           };
-          if (step !== "summary" && step !== "menu") {
+          if (
+            step !== "summary" &&
+            step !== "menu" &&
+            !(PANEL_STEPS.has(step) && screen.fullscreenEnabled())
+          ) {
             if (screen.fullscreenEnabled()) {
               renderWithChrome();
             } else {
@@ -1990,16 +2112,19 @@ program
               return selectScope({
                 defaultValue: previous as ProjectScope | undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             case "backend-template":
               return selectTemplateFromLayer("backend", {
                 defaultValue: previous as Template | undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             case "frontend-template":
               return selectTemplateFromLayer("frontend", {
                 defaultValue: previous as Template | undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             case "design-system":
               return selectProjectDesignSystem({
@@ -2007,6 +2132,7 @@ program
                   typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
                 repoRoot: localRepoRoot(),
+                ...panelOptions(),
               });
             case "design-dashboard": {
               const designSystemChoice =
@@ -2029,6 +2155,7 @@ program
                 defaultValue:
                   typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             }
             case "dashboard-app": {
@@ -2041,6 +2168,7 @@ program
                 defaultValue:
                   typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             }
             case "project-name":
@@ -2053,6 +2181,7 @@ program
               return selectPackageManager({
                 defaultValue: previous as PackageManager | undefined,
                 canGoBack: context.canGoBack,
+                ...panelOptions(),
               });
             case "layer-layout":
               return askLayerLayout(
@@ -2145,11 +2274,48 @@ program
                 canGoBack: context.canGoBack,
               });
               if (globalResult.kind === "value" && globalResult.value === true) {
+                const globalPanel: PanelPromptOptions =
+                  streamedCapture !== undefined
+                    ? {
+                        color: chalk.level > 0,
+                        renderFrame: (lines: readonly string[]) =>
+                          renderWithChrome([
+                            ...streamedCapture.lines(),
+                            "",
+                            ...lines,
+                          ]),
+                        size: () => {
+                          const current = screen.size();
+                          const headerRows =
+                            headerLines.length > 0
+                              ? headerLines.length + 1
+                              : 0;
+                          const chromeRows =
+                            activeChromeLines.length > 0
+                              ? activeChromeLines.length + 1
+                              : 0;
+                          const captureRows =
+                            streamedCapture.lines().length + 1;
+                          return {
+                            columns: current.columns,
+                            rows: Math.max(
+                              1,
+                              current.rows -
+                                headerRows -
+                                chromeRows -
+                                captureRows -
+                                1
+                            ),
+                          };
+                        },
+                      }
+                    : { color: chalk.level > 0 };
                 await installGlobalSkillsInteractively(
                   globalIO,
                   streamedCapture !== undefined
                     ? () => renderWithChrome(streamedCapture.lines())
-                    : undefined
+                    : undefined,
+                  globalPanel
                 );
               }
               return globalResult;
