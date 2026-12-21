@@ -86,8 +86,21 @@ arriba y abajo, igual que con las flechas. Si no hay TTY y no se pasó ningún
 template, imprime la ayuda y sale en vez de esperar una entrada que nunca va a
 llegar.
 
-Dos flags controlan la presentación: `--no-banner` no imprime el wordmark, y
-`--no-color` apaga el color de toda la salida (equivale a `NO_COLOR=1`).
+La TUI interactiva corre en pantalla completa (buffer alternativo): no deja
+ver los comandos previos y cada paso se redibuja en el lugar, con la cabecera
+(banner y contexto), el stepper y las respuestas ya dadas fijos arriba y el
+prompt activo con su ayuda de teclas abajo. Al confirmar la creación (o
+cancelar con `Esc` en el primer paso) se sale del buffer alternativo antes de
+imprimir el resultado final, así la tarjeta de éxito con el árbol y los
+próximos pasos queda en el scrollback normal de la terminal. `Instalar Skills`
+y `Abrir Studio` también salen del buffer al elegirlas y corren en la pantalla
+normal; los subcomandos (`list`, `skills`, `studio`, `design`) y las corridas
+scripteadas o sin TTY mantienen la salida lineal.
+
+Tres flags controlan la presentación: `--no-fullscreen` desactiva la pantalla
+completa (equivale a `FWINIT_NO_FULLSCREEN=1`), `--no-banner` no imprime el
+wordmark, y `--no-color` apaga el color de toda la salida (equivale a
+`NO_COLOR=1`).
 
 Cada paso del flujo de creación es reversible: `Esc` vuelve al paso anterior y
 conserva las respuestas ya dadas (vuelven seleccionadas en las listas y como
@@ -96,8 +109,10 @@ el camino con flags los pasos ya respondidos no se preguntan, así que no hay a
 qué volver.
 
 ```bash
-fwinit --no-banner   # menú sin wordmark
-fwinit --no-color    # menú sin color (también vale NO_COLOR=1)
+fwinit --no-banner        # menú sin wordmark
+fwinit --no-fullscreen    # menú en salida lineal, sin pantalla completa
+fwinit --no-color         # menú sin color (también vale NO_COLOR=1)
+FWINIT_NO_FULLSCREEN=1 fwinit  # misma salida lineal sin pantalla completa
 ```
 
 ### Studio local (`fwinit studio`)

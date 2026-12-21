@@ -32,7 +32,7 @@ import { printStudioSummary } from "./studio/summary.js";
 import type { StudioServer } from "./studio/types.js";
 import { buildSpecsTree } from "./studio/specs.js";
 import { discoverSkills } from "./studio/skills.js";
-import { printBanner } from "./banner.js";
+import { printBanner, renderBanner, resolveBannerMode } from "./banner.js";
 import { contextLine, separatorRow } from "./menu.js";
 import {
   selectMenuAction,
@@ -89,6 +89,7 @@ import {
   type PackageManager,
 } from "./utils.js";
 import { renderFlowChrome } from "./chrome.js";
+import { createScreen, type ScreenController } from "./screen.js";
 import { readDesignPreview, renderDesignPreviewCard } from "./design-preview.js";
 import type { ProjectTreeSelection } from "./project-tree.js";
 import {
@@ -349,11 +350,24 @@ interface DesignFlowInput {
   git?: boolean;
 }
 
-async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
+interface DesignFlowUi {
+  screen: ScreenController;
+  headerLines: readonly string[];
+}
+
+async function runDesignFlow(
+  initial: DesignFlowInput = {},
+  ui?: DesignFlowUi
+): Promise<void> {
   const steps: Array<"system" | "name" | "git"> = [];
   if (initial.system === undefined) steps.push("system");
   if (initial.name === undefined) steps.push("name");
   if (initial.git === undefined) steps.push("git");
+
+  const frameScreen =
+    ui !== undefined && ui.screen.fullscreenEnabled() ? ui.screen : undefined;
+  if (frameScreen !== undefined && !frameScreen.active) frameScreen.enter();
+  const headerLines = ui?.headerLines ?? [];
 
   let system = initial.system;
   let name = initial.name;
@@ -363,7 +377,9 @@ async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
 
   while (index < steps.length) {
     const step = steps[index];
-    if (hasInteractiveTTY()) {
+    const interactive = hasInteractiveTTY();
+    let chromeLines: string[] = [];
+    if (interactive) {
       const labels = steps.map((entry) =>
         entry === "system" ? "Sistema" : entry === "name" ? "Nombre" : "Git"
       );
@@ -376,19 +392,51 @@ async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
         .slice(0, index + 1)
         .concat()
         .join(" › ");
-      console.log(`\n  ${dots}  (${index + 1}/${steps.length}) · ${trail}`);
+      chromeLines = [`  ${dots}  (${index + 1}/${steps.length}) · ${trail}`];
+      if (frameScreen !== undefined) {
+        const selected: string[] = [];
+        if (system !== undefined) selected.push(`sistema: ${system.name}`);
+        if (name !== undefined) selected.push(`nombre: ${name}`);
+        if (wantsGit !== undefined) {
+          selected.push(wantsGit ? "git" : "sin git");
+        }
+        if (selected.length > 0) {
+          chromeLines.push(`  ${selected.join(" · ")}`);
+        }
+      }
     }
+    let previewLines: string[] | undefined;
     if (step === "name" && system !== undefined && previewShownFor !== system.folder) {
       const preview = await readDesignPreview(localRepoRoot(), system);
-      console.log();
-      console.log(
-        renderDesignPreviewCard(preview, {
-          columns: process.stdout.columns ?? 80,
-          color: chalk.level > 0,
-        })
-      );
-      console.log();
+      const columns =
+        frameScreen !== undefined
+          ? frameScreen.size().columns
+          : process.stdout.columns ?? 80;
+      previewLines = renderDesignPreviewCard(preview, {
+        columns,
+        color: chalk.level > 0,
+      }).split("\n");
       previewShownFor = system.folder;
+    }
+    if (frameScreen !== undefined) {
+      const lines: string[] = [...headerLines];
+      if (headerLines.length > 0) lines.push("");
+      lines.push(...chromeLines);
+      if (previewLines !== undefined) {
+        if (chromeLines.length > 0) lines.push("");
+        lines.push(...previewLines);
+      }
+      const rows = frameScreen.size().rows;
+      const capped = lines.slice(0, Math.max(0, rows - 1));
+      capped.push("");
+      frameScreen.render(capped);
+    } else {
+      if (interactive) console.log(`\n${chromeLines[0]}`);
+      if (previewLines !== undefined) {
+        console.log();
+        console.log(previewLines.join("\n"));
+        console.log();
+      }
     }
     let result: StepResult<unknown>;
     if (step === "system") {
@@ -411,6 +459,7 @@ async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
 
     if (result.kind === "back") {
       if (index === 0) {
+        frameScreen?.leave();
         console.log(chalk.dim("\n  Cancelado.\n"));
         process.exit(0);
       }
@@ -424,7 +473,11 @@ async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
     index += 1;
   }
 
-  if (system === undefined || name === undefined) return;
+  if (system === undefined || name === undefined) {
+    frameScreen?.leave();
+    return;
+  }
+  frameScreen?.leave();
   await createDesignProject(name, system, wantsGit === true);
 
   const globalAnswer = await askGlobalSkillsToo({ canGoBack: false });
@@ -1209,6 +1262,7 @@ program
   .argument("[project-name]", "Nombre del proyecto")
   .argument("[app-or-name]", "App del dashboard (fwinit <sistema> <app> <nombre>)")
   .option("--no-banner", "No mostrar el banner ASCII en el menú interactivo")
+  .option("--no-fullscreen", "No usar pantalla completa en el menú interactivo")
   .option(
     "--no-color",
     "Desactivar el color de toda la salida (equivale a NO_COLOR)"
@@ -1239,8 +1293,15 @@ program
       projectNameArg?: string,
       thirdArg?: string
     ) => {
+      let screenRef: ScreenController | undefined;
       try {
         applyColorFlag();
+        const screen = createScreen(process.stdout, {
+          fullscreen: program.opts<{ fullscreen?: boolean }>().fullscreen !== false,
+        });
+        screenRef = screen;
+        let fullscreenForFlow = screen.fullscreenEnabled();
+        const headerLines: string[] = [];
 
         // Sin TTY y sin argumentos no hay menú que se pueda responder:
         // imprimir la ayuda y salir en vez de esperar para siempre una tecla
@@ -1258,17 +1319,32 @@ program
           program.opts().banner !== false
         ) {
           const version = getCliVersion();
-          printBanner({ version });
-          console.log(
-            contextLine({
-              version,
-              cwd: process.cwd(),
-              templates: TEMPLATES.length,
-              globalSkills: await globalSkillsCount(),
-            })
-          );
-          console.log(separatorRow());
-          console.log();
+          const context = contextLine({
+            version,
+            cwd: process.cwd(),
+            templates: TEMPLATES.length,
+            globalSkills: await globalSkillsCount(),
+          });
+          if (screen.fullscreenEnabled()) {
+            const size = screen.size();
+            const color = chalk.level > 0;
+            const mode = resolveBannerMode({
+              columns: size.columns > 0 ? size.columns : 80,
+              isTTY: process.stdout.isTTY === true,
+              color,
+            });
+            headerLines.push(
+              ...renderBanner({ version, mode, color }).split("\n"),
+              "",
+              context,
+              separatorRow()
+            );
+          } else {
+            printBanner({ version });
+            console.log(context);
+            console.log(separatorRow());
+            console.log();
+          }
         }
 
         const {
@@ -1643,17 +1719,46 @@ program
           previous: unknown,
           context: FlowStepContext
         ): Promise<StepResult<unknown>> => {
-          if (hasInteractiveTTY() && context.plan !== undefined) {
-            console.log();
-            console.log(
-              renderFlowChrome({
+          if (step === "global-skills" && screen.active) {
+            screen.leave();
+            fullscreenForFlow = false;
+          }
+          const interactive = hasInteractiveTTY() && context.plan !== undefined;
+          const chrome = interactive
+            ? renderFlowChrome({
                 step,
-                plan: context.plan,
+                plan: context.plan!,
                 answers: context.answers,
                 color: chalk.level > 0,
               })
-            );
+            : undefined;
+          const renderFrameFor = (extraLines: readonly string[] = []): void => {
+            if (!screen.active) return;
+            const lines: string[] = [...headerLines];
+            if (headerLines.length > 0) lines.push("");
+            if (chrome !== undefined) lines.push(...chrome.split("\n"));
+            if (extraLines.length > 0) {
+              if (chrome !== undefined) lines.push("");
+              lines.push(...extraLines);
+            }
+            const rows = screen.size().rows;
+            const capped = lines.slice(0, Math.max(0, rows - 1));
+            capped.push("");
+            screen.render(capped);
+          };
+          const logChrome = (): void => {
+            if (!interactive) return;
             console.log();
+            console.log(chrome!);
+            console.log();
+          };
+          if (step !== "summary") {
+            if (fullscreenForFlow && screen.fullscreenEnabled()) {
+              if (!screen.active) screen.enter();
+              renderFrameFor();
+            } else {
+              logChrome();
+            }
           }
           switch (step) {
             case "menu":
@@ -1774,17 +1879,25 @@ program
                 useLayerLayout: creation.useLayerLayout,
                 wantsGit: creation.wantsGit,
               };
-              console.log();
-              console.log(
-                renderProjectSummaryCard({
-                  selection: treeSelection,
-                  repoRoot: localRepoRoot(),
-                  preview,
-                  color: chalk.level > 0,
-                  columns: process.stdout.columns ?? 80,
-                })
-              );
-              console.log();
+              const summaryCard = renderProjectSummaryCard({
+                selection: treeSelection,
+                repoRoot: localRepoRoot(),
+                preview,
+                color: chalk.level > 0,
+                columns:
+                  fullscreenForFlow && screen.fullscreenEnabled()
+                    ? screen.size().columns
+                    : process.stdout.columns ?? 80,
+              });
+              if (fullscreenForFlow && screen.fullscreenEnabled()) {
+                if (!screen.active) screen.enter();
+                renderFrameFor(summaryCard.split("\n"));
+              } else {
+                logChrome();
+                console.log();
+                console.log(summaryCard);
+                console.log();
+              }
               const result = await askSummaryConfirm({
                 defaultValue:
                   typeof previous === "boolean" ? previous : true,
@@ -1813,6 +1926,8 @@ program
 
         // Volver en el primer paso no tiene nada que deshacer: se sale en 0.
         if (outcome.kind === "cancelled") {
+          screen.leave();
+          fullscreenForFlow = false;
           console.log(chalk.dim("\n  Cancelado.\n"));
           process.exit(0);
           return;
@@ -1822,18 +1937,24 @@ program
         const action = answers.action ?? forcedAction ?? "project";
 
         if (action === "skills") {
+          screen.leave();
+          fullscreenForFlow = false;
           await runSkillsFlow();
           return;
         }
         if (action === "studio") {
+          screen.leave();
+          fullscreenForFlow = false;
           await runStudioFromMenu();
           return;
         }
         if (action === "design") {
-          await runDesignFlow();
+          await runDesignFlow({}, { screen, headerLines });
           return;
         }
 
+        screen.leave();
+        fullscreenForFlow = false;
         await commit(answers);
 
         // Skills globales (solo modo interactivo): después de crear el
@@ -1843,6 +1964,10 @@ program
           await installGlobalSkillsInteractively();
         }
       } catch (error) {
+        screenRef?.leave();
+        if (isExitPromptError(error)) {
+          process.exit(130);
+        }
         console.error(
           chalk.red(
             `\n\u2716 Error: ${(error as Error).message}`
