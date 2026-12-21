@@ -1,6 +1,6 @@
 {
   "name": "fwinit",
-  "version": "1.8.10",
+  "version": "1.8.11",
   "description": "CLI para crear proyectos desde templates",
   "type": "module",
   "bin": {
