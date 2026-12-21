@@ -25,9 +25,10 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 - **`slug` matches `[a-z0-9-]+`.** Use the argument when given (normalized if needed), otherwise the project name normalized to kebab-case.
 - **`index.html` is one self-contained page:**
   - Inline `<style>` and `<script>`. Zero external network requests: no CDN CSS/JS, no web fonts, no remote images. Use system font stacks.
-  - Sticky topbar with brand and a light/dark toggle that honors `prefers-color-scheme` and persists the choice (for example in `localStorage`).
-  - Sticky "En esta página" table of contents.
-  - Responsive layout.
+  - **Topbar (every width)**: sticky; brand block on the left (rounded mark + title, subtitle optional) with `min-width: 0` and ellipsis/clamp on the title, and a compact theme control on the right (segmented pill or sun/moon buttons, touch target ≥ 40px). The title must never collide with or slide under the theme control. Honors `prefers-color-scheme` and persists the choice (for example in `localStorage`).
+  - **Navigation (responsive)**: desktop (≥ 861px) = sticky left "En esta página" TOC. Mobile (≤ 860px) = that TOC becomes a **single horizontal scrollable pill bar right under the topbar** (sticky, `display: flex; gap: 8px; overflow-x: auto; white-space: nowrap;`, each pill `flex: 0 0 auto`, `-webkit-overflow-scrolling: touch`), with the active pill highlighted; never a wrapped multi-line cloud of links and never pushing content off screen.
+  - **Mobile adaptation (mandatory)**: fully usable at 360–430px wide with zero horizontal page overflow. Single-column grids (or `auto-fit`/`minmax`), wide tables/token sheets/code scroll inside their own `overflow-x: auto` wrapper, component demos stack, headings use `clamp()` and wrap, buttons/chips/controls have ≥ 40–44px touch height, images/SVGs `max-width: 100%`, `<meta name="viewport" content="width=device-width, initial-scale=1">` present, and no fixed width wider than the viewport.
+  - Component/variant grids and demos adapt with `grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr))` (or one column) instead of fixed desktop columns.
   - Live component examples built from the project's real tokens, not hardcoded mock colors.
   - Each section references the source files it documents.
   - Sections (include only the ones the project actually has or enables):
@@ -68,6 +69,7 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 - **Only write under `design-system/<slug>/`.** Never modify application source code, configs, specs or tests.
 - **Write artifacts in the project's language.** English repo → English; Spanish repo → neutral Spanish.
 - **Review before reporting:** `index.html` parses as HTML, contains no external URLs, `design.json.artboards[0].file` is `index.html`, and `design-system/<slug>/dashboard/` (if it existed) is untouched.
+- **Mobile self-check before finishing:** confirm the generated CSS really covers ≤ 860px: header on one line with title truncating instead of overlapping the theme control, TOC as a horizontal scrollable pill row under the header, stacked/single-column sections, internal scroll for wide tables, and no horizontal body overflow at 360px.
 
 ## Decision Gates
 
@@ -84,8 +86,8 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 1. **Inspect the stack.** Identify Astro, Tauri, React Native or Flutter from project markers (`package.json`, `tauri.conf.json`, `app.json`, `pubspec.yaml`, `lib/`). Locate `specs/frontend/02-design.md` or equivalent when present.
 2. **Extract tokens from real files.** Read the theme, token, config, style and component sources for the detected stack. Record every value with its source path. Omit missing categories instead of filling defaults.
 3. **Plan sections.** Keep only the 01–12 sections the project has or enables, and map each one to the source files it documents.
-4. **Write `index.html` and `design.json`.** Build the self-contained gallery using the extracted values and real component examples. Create `design-system/<slug>/` if needed.
-5. **Verify.** Confirm the HTML parses, has no external URLs, `design.json.artboards[0].file` equals `index.html`, and any existing `dashboard/` directory is unchanged.
+4. **Write `index.html` and `design.json`.** Build the self-contained gallery using the extracted values and real component examples, with the responsive header/nav/mobile contract (desktop sticky TOC + mobile horizontal pill bar, auto-fit/single-column grids, `clamp()` type, internal scroll for tables). Create `design-system/<slug>/` if needed.
+5. **Verify.** Confirm the HTML parses, has no external URLs, `design.json.artboards[0].file` equals `index.html`, any existing `dashboard/` directory is unchanged, and the mobile rules (≤ 860px) and viewport meta are present with no fixed-width overflow at 360px.
 6. **Report.** List created or updated paths, sections covered, source files read, and how to view the result.
 
 ## Output Contract
