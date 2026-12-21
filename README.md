@@ -53,6 +53,9 @@ fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
 fwinit astro mi-app --design-system md3
 fwinit astro mi-app --design-system none
 
+# Skills del proyecto solo en los destinos elegidos (all por defecto; none no instala)
+fwinit astro mi-app --project-skills opencode,pi
+
 # Ver templates disponibles (agrupados por capa)
 fwinit list
 
@@ -206,7 +209,8 @@ con `↑↓` o `j`/`k`. La fila activa se pinta entera con el acento rojizo de l
 marca (se quitan los colores internos del badge antes de acentuar); las filas
 no seleccionadas conservan el color de su tecnología. En terminales angostas
 el cuadro se apila debajo de la lista. Los checkboxes (destinos globales de
-skills) marcan y desmarcan con `Espacio` y confirman con `Enter`, con marcadores
+skills) marcan y desmarcan con `Espacio`, `a` alterna todas/ninguna y
+confirman con `Enter`, con marcadores
 `◉`/`○` junto al cursor; los prompts de confirmación e input (git, nombre,
 layout, org de Flutter, resumen y skills globales sí/no) siguen con el tema de
 inquirer porque no tienen subtítulos.
@@ -238,7 +242,9 @@ Cada prompt interactivo muestra arriba un stepper con el avance del plan real (`
 
 Todos los selectores (alcance, templates backend/frontend, sistemas de diseño de proyecto y de `fwinit design`, dashboards de ejemplo y apps, package manager, acción de skills, destinos globales y acción del studio) usan el mismo layout: a la izquierda SOLO los nombres con iconos Unicode y fallback ASCII (sin Nerd Font ni emoji), sin subtítulos ni descripciones debajo de cada opción, y a la derecha el cuadro `Detalle` con la información real de la opción resaltada. El color truecolor lo degrada chalk a 256/16 o a texto plano con `--no-color`/`NO_COLOR`; la fila seleccionada se pinta entera con el acento rojizo de la marca (glifo, marcador y nombre, quitando antes el color interno del badge), y las no seleccionadas conservan el color de su tecnología. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties (swatch + hex + token), tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
 
-Antes de crear el proyecto en modo interactivo aparece el paso **Resumen**: en terminales anchas (≥ ~78 columnas) se muestra en dos columnas, a la izquierda la ficha del proyecto (nombre, stack con badges, sistema de diseño o **ninguno**, dashboard de ejemplo o **ninguno**, layout, git, destino `./<nombre>` y la ficha real del sistema de diseño cuando aplica) y a la derecha un cuadro con título `Árbol de directorios que se va a generar` con el árbol proyectado de carpetas y archivos, recortado a las filas disponibles con aviso de continuación. En terminales angostas (< ~78 columnas) la ficha se apila arriba y el cuadro del árbol queda debajo con su título. Luego sigue la confirmación `¿Crear el proyecto?` (default sí). `Esc` o rechazar la confirmación vuelven al paso anterior sin crear nada. Con `--git` o `--no-git` el flujo es scripteado, así que el resumen y la pregunta de skills globales no se muestran.
+Antes del **Resumen**, después de git, el flujo pregunta `¿Querés que el proyecto incluya las Skills?` (default sí). Si respondés que sí, un selector múltiple pregunta `¿Para qué agentes querés incluir las Skills en el proyecto?` con **OpenCode** (`.opencode/`: `skills/<name>/` y `command/<name>.md`), **Pi** (`.pi/`: `skills/<name>/` y `commands/<name>.md`) y **Gentle Shell** (`.agents/`: `skills/<name>/` y `commands/<name>.md`, ubicación estándar Agent Skills que lee Gentle Shell y agentes compatibles). `Espacio` marca o desmarca la fila activa, `a` alterna todas/ninguna y `Enter` confirma; el panel de detalle muestra las rutas de cada destino. Si respondés que no (o no queda ningún destino marcado), no se instala el bundle y no se crean `.opencode/`, `.pi/` ni `.agents/`. El flag `--project-skills <all|none|lista>` (`opencode`, `pi`, `gentle-shell`; también `gs`/`gentle` como alias) saltea ambas preguntas y aplica la selección; en modo scripting/CI sin flag el default es `all`. Con `--git`/`--no-git` o sin TTY no hay prompts. Lo mismo aplica a `fwinit design` cuando se pasa el flag.
+
+Antes de crear el proyecto en modo interactivo aparece el paso **Resumen**: en terminales anchas (≥ ~78 columnas) se muestra en dos columnas, a la izquierda la ficha del proyecto (nombre, stack con badges, sistema de diseño o **ninguno**, dashboard de ejemplo o **ninguno**, layout, git, skills elegidas o **ninguna**, destino `./<nombre>` y la ficha real del sistema de diseño cuando aplica) y a la derecha un cuadro con título `Árbol de directorios que se va a generar` con el árbol proyectado de carpetas y archivos (solo los directorios de skills elegidos), recortado a las filas disponibles con aviso de continuación. En terminales angostas (< ~78 columnas) la ficha se apila arriba y el cuadro del árbol queda debajo con su título. Luego sigue la confirmación `¿Crear el proyecto?` (default sí). `Esc` o rechazar la confirmación vuelven al paso anterior sin crear nada. Con `--git` o `--no-git` el flujo es scripteado, así que el resumen y la pregunta de skills globales no se muestran.
 
 Al terminar, la salida final es una tarjeta prolija con el título con badge, `Proyecto creado en ./<nombre>`, el árbol compacto, los próximos pasos (`cd`, install y dev según el template y el package manager) y el atajo `fwinit studio → tab Design`.
 
@@ -307,7 +313,7 @@ fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
 fwinit fullstack mi-proyecto -b fastify -f astro --design-system hig --pm pnpm
 ```
 
-Flags del flujo de creación: `-p, --pm <npm|pnpm|bun>`, `--backend` / `--no-backend`, `-b, --backend-template <tpl>`, `-f, --frontend-template <tpl>`, `--design-system <sistema|none>`, `--dashboard <app|none>`, `--app <slug>`, `-o, --org <domain>` y `--git` / `--no-git`.
+Flags del flujo de creación: `-p, --pm <npm|pnpm|bun>`, `--backend` / `--no-backend`, `-b, --backend-template <tpl>`, `-f, --frontend-template <tpl>`, `--design-system <sistema|none>`, `--dashboard <app|none>`, `--app <slug>`, `-o, --org <domain>`, `--project-skills <all|none|opencode,pi,gentle-shell>` y `--git` / `--no-git`.
 
 ### Layout de capa (monorepo liviano)
 

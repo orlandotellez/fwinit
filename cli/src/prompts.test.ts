@@ -12,6 +12,7 @@ import {
   buildGlobalTargetChoices,
   buildPackageManagerChoices,
   buildProjectDesignSystemChoices,
+  buildProjectSkillTargetChoices,
   buildScopeChoices,
   buildSkillsActionChoices,
   buildStudioActionChoices,
@@ -235,6 +236,33 @@ describe("global target choices", () => {
     expect(detail).toContain("/home/ana/.config/opencode");
     expect(detail).toContain("skills/<name>/");
     expect(detail).toContain("command/<name>.md");
+  });
+});
+
+describe("project skill target choices", () => {
+  test("lists OpenCode, Pi and Gentle Shell with their real project layouts", () => {
+    const choices = buildProjectSkillTargetChoices();
+    expect(choices.map((choice) => choice.value)).toEqual([
+      "opencode",
+      "pi",
+      "gentle-shell",
+    ]);
+    expect(choices.map((choice) => choice.label)).toEqual([
+      "OpenCode",
+      "Pi",
+      "Gentle Shell",
+    ]);
+    const opencode = plain(choices[0].detail);
+    expect(opencode).toContain(".opencode/skills/<name>/");
+    expect(opencode).toContain("SKILL.md");
+    expect(opencode).toContain(".opencode/command/<name>.md");
+    const pi = plain(choices[1].detail);
+    expect(pi).toContain(".pi/skills/<name>/");
+    expect(pi).toContain(".pi/commands/<name>.md");
+    const gentle = plain(choices[2].detail);
+    expect(gentle).toContain(".agents/skills/<name>/");
+    expect(gentle).toContain(".agents/commands/<name>.md");
+    expect(gentle).toContain("Agent Skills");
   });
 });
 

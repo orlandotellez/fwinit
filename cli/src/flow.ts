@@ -36,6 +36,8 @@ export type FlowStepId =
   | "layer-layout"
   | "flutter-org"
   | "git"
+  | "project-skills"
+  | "project-skill-targets"
   | "summary"
   | "global-skills";
 
@@ -58,6 +60,8 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
   "layer-layout",
   "flutter-org",
   "git",
+  "project-skills",
+  "project-skill-targets",
   "summary",
   "global-skills",
 ];
@@ -93,6 +97,7 @@ export interface FlowFlags {
   pm?: PackageManager;
   /** `--git` / `--no-git`: skips the git question and the post-creation skills one. */
   git?: boolean;
+  projectSkillTargets?: readonly ProjectSkillTarget[];
   /** `--backend` / `--no-backend`: skips the layer layout question. */
   layerLayout?: boolean;
   /** `-b, --backend-template` (fullstack). */
@@ -117,6 +122,7 @@ export interface PlanInput {
   template?: Template;
   /** The already known project name (from the argument). */
   projectName?: string;
+  projectSkills?: boolean;
   flags: FlowFlags;
 }
 /**
@@ -221,6 +227,10 @@ export function planSteps(input: PlanInput): FlowStepId[] {
   // is answered by the flag and the global-skills question is not asked at all.
   if (flags.git === undefined) {
     steps.push("git");
+    if (flags.projectSkillTargets === undefined) {
+      steps.push("project-skills");
+      if (input.projectSkills === true) steps.push("project-skill-targets");
+    }
     steps.push("summary");
     steps.push("global-skills");
   }
@@ -230,6 +240,69 @@ export function planSteps(input: PlanInput): FlowStepId[] {
 
 /** A prompt's answer: either a value or "the user wants the previous step". */
 export type StepResult<T> = { kind: "value"; value: T } | { kind: "back" };
+
+export type ProjectSkillTarget = "opencode" | "pi" | "gentle-shell";
+
+export const PROJECT_SKILL_TARGETS: readonly ProjectSkillTarget[] = [
+  "opencode",
+  "pi",
+  "gentle-shell",
+];
+
+export const PROJECT_SKILL_TARGET_DIRS: Record<ProjectSkillTarget, string> = {
+  opencode: ".opencode",
+  pi: ".pi",
+  "gentle-shell": ".agents",
+};
+
+export const PROJECT_SKILL_TARGET_LABELS: Record<ProjectSkillTarget, string> = {
+  opencode: "OpenCode",
+  pi: "Pi",
+  "gentle-shell": "Gentle Shell",
+};
+
+const PROJECT_SKILL_ALIASES: Record<string, ProjectSkillTarget> = {
+  opencode: "opencode",
+  pi: "pi",
+  "gentle-shell": "gentle-shell",
+  gentle: "gentle-shell",
+  gs: "gentle-shell",
+};
+
+export interface ParsedProjectSkillTargets {
+  targets?: ProjectSkillTarget[];
+  invalid?: string;
+}
+
+export function parseProjectSkillTargets(
+  raw: string
+): ParsedProjectSkillTargets {
+  const normalized = raw.trim().toLowerCase();
+  if (normalized === "all") return { targets: [...PROJECT_SKILL_TARGETS] };
+  if (normalized === "none") return { targets: [] };
+  const parts = normalized.split(",").map((part) => part.trim());
+  if (parts.length === 0 || parts.some((part) => part === "")) {
+    return { invalid: raw };
+  }
+  const selected = new Set<ProjectSkillTarget>();
+  for (const part of parts) {
+    const target = PROJECT_SKILL_ALIASES[part];
+    if (target === undefined) return { invalid: part };
+    selected.add(target);
+  }
+  return {
+    targets: PROJECT_SKILL_TARGETS.filter((target) => selected.has(target)),
+  };
+}
+
+export function formatProjectSkillTargets(
+  targets: readonly ProjectSkillTarget[]
+): string {
+  if (targets.length === 0) return "ninguna";
+  return PROJECT_SKILL_TARGETS.filter((target) => targets.includes(target))
+    .map((target) => PROJECT_SKILL_TARGET_LABELS[target])
+    .join(" · ");
+}
 
 /** Everything the flow collected. Flags are not stored here (they never get asked). */
 export interface FlowAnswers {
@@ -246,6 +319,8 @@ export interface FlowAnswers {
   layerLayout?: boolean;
   org?: string;
   git?: boolean;
+  projectSkills?: boolean;
+  projectSkillTargets?: ProjectSkillTarget[];
   globalSkills?: boolean;
 }
 
@@ -313,6 +388,8 @@ export function applyAnswer(
       delete next.packageManager;
       delete next.layerLayout;
       delete next.org;
+      delete next.projectSkills;
+      delete next.projectSkillTargets;
       break;
     }
     case "scope": {
@@ -384,6 +461,15 @@ export function applyAnswer(
     case "git":
       next.git = value as boolean;
       break;
+    case "project-skills": {
+      const include = value as boolean;
+      next.projectSkills = include;
+      if (!include) delete next.projectSkillTargets;
+      break;
+    }
+    case "project-skill-targets":
+      next.projectSkillTargets = [...(value as ProjectSkillTarget[])];
+      break;
     case "summary":
       break;
     case "global-skills":
@@ -427,6 +513,10 @@ export function answerFor(step: FlowStepId, answers: FlowAnswers): unknown {
       return answers.org;
     case "git":
       return answers.git;
+    case "project-skills":
+      return answers.projectSkills;
+    case "project-skill-targets":
+      return answers.projectSkillTargets;
     case "global-skills":
       return answers.globalSkills;
   }

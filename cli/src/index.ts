@@ -53,6 +53,8 @@ import {
   askFlutterOrg,
   askSummaryConfirm,
   selectStudioAction,
+  askProjectSkills,
+  selectProjectSkillTargets,
   type PanelPromptOptions,
   type ProjectScope,
   type StudioMenuAction,
@@ -65,11 +67,15 @@ import {
 import {
   planSteps,
   runFlow,
+  parseProjectSkillTargets,
+  PROJECT_SKILL_TARGETS,
+  PROJECT_SKILL_TARGET_DIRS,
   type FlowAnswers,
   type FlowFlags,
   type FlowStepContext,
   type FlowStepId,
   type MenuAction,
+  type ProjectSkillTarget,
   type StepResult,
 } from "./flow.js";
 import {
@@ -128,6 +134,7 @@ const PANEL_STEPS: ReadonlySet<FlowStepId> = new Set([
   "design-dashboard",
   "dashboard-app",
   "package-manager",
+  "project-skill-targets",
 ]);
 
 class CliDisplayError extends Error {
@@ -167,6 +174,19 @@ function applyColorFlag(): void {
 
 function hasInteractiveTTY(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
+}
+
+function parseProjectSkillsFlag(raw: string): ProjectSkillTarget[] {
+  const parsed = parseProjectSkillTargets(raw);
+  if (parsed.targets === undefined) {
+    console.error(
+      chalk.red(
+        `\n\u2716 Valor "${parsed.invalid ?? raw}" inválido para --project-skills. Usá: all, none, ${PROJECT_SKILL_TARGETS.join(", ")}\n`
+      )
+    );
+    process.exit(1);
+  }
+  return parsed.targets;
 }
 
 function startSpinner(text: string): ActivitySpinner {
@@ -266,7 +286,6 @@ function getCliVersion(): string {
 // <name>.md → /<name>. En Pi los commands son prompt templates y también
 // existe /skill:<name> como alternativa. .agents/ es la ubicación estándar
 // de Agent Skills: la lee Freebuff y cualquier agente compatible.
-const AGENT_DIRS = [".opencode", ".pi", ".agents"] as const;
 
 // Instala el bundle de skills del repo (skills/) en cada agente soportado
 // (.opencode/, .pi/ y .agents/), con el mismo layout en todos: skills/<name>/ con
@@ -280,11 +299,14 @@ const AGENT_DIRS = [".opencode", ".pi", ".agents"] as const;
 async function installAgentSkills(
   repoRoot: string,
   projectPath: string,
-  io: ActivityIO = createLinearIO()
+  io: ActivityIO = createLinearIO(),
+  targets: readonly ProjectSkillTarget[] = PROJECT_SKILL_TARGETS
 ): Promise<void> {
+  if (targets.length === 0) return;
   const plan = await planAgentBundle(repoRoot);
 
-  for (const agentDir of AGENT_DIRS) {
+  for (const target of targets) {
+    const agentDir = PROJECT_SKILL_TARGET_DIRS[target];
     const root = join(projectPath, agentDir);
     for (const dir of plan.skillDirs) {
       await mkdir(join(root, dir), { recursive: true });
@@ -367,7 +389,8 @@ async function createDesignProject(
   projectName: string,
   template: Template,
   wantsGit: boolean,
-  io: ActivityIO = createLinearIO()
+  io: ActivityIO = createLinearIO(),
+  projectSkillTargets: readonly ProjectSkillTarget[] = PROJECT_SKILL_TARGETS
 ): Promise<void> {
   if (projectExists(projectName)) {
     throw new CliDisplayError(
@@ -386,7 +409,7 @@ async function createDesignProject(
   spinner.text = "Creando proyecto...";
   await copyTemplate(templatePath, projectPath);
   const postInit = await readTemplatePostInit(projectPath);
-  await installAgentSkills(repoRoot, projectPath, io);
+  await installAgentSkills(repoRoot, projectPath, io, projectSkillTargets);
   await cleanup(tempDir);
 
   spinner.succeed("Sistema de diseño descargado");
@@ -397,6 +420,7 @@ async function createDesignProject(
         mode: "design",
         template,
         wantsGit,
+        projectSkillTargets,
       },
       repoRoot: localRepoRoot(),
       pm: "npm",
@@ -424,6 +448,7 @@ interface DesignFlowInput {
   system?: Template;
   name?: string;
   git?: boolean;
+  projectSkillTargets?: readonly ProjectSkillTarget[];
 }
 
 interface DesignFlowUi {
@@ -608,7 +633,13 @@ async function runDesignFlow(
         ? createCapturedIO(designCapture)
         : createLinearIO();
 
-    await createDesignProject(name, system, wantsGit === true, io);
+    await createDesignProject(
+      name,
+      system,
+      wantsGit === true,
+      io,
+      initial.projectSkillTargets
+    );
 
     if (designCapture !== undefined) {
       renderDesignFrame(designCapture.lines());
@@ -803,6 +834,7 @@ async function createFullStackProject(
   designSystem: string | undefined,
   designDashboard: string | undefined,
   wantsGit: boolean,
+  projectSkillTargets: readonly ProjectSkillTarget[],
   io: ActivityIO = createLinearIO()
 ): Promise<void> {
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
@@ -825,7 +857,7 @@ async function createFullStackProject(
   await substituteTemplate(frontendPath, projectName, frontendTpl.folder, {
     org,
   });
-  await installAgentSkills(repoRoot, projectPath, io);
+  await installAgentSkills(repoRoot, projectPath, io, projectSkillTargets);
   if (designSystem !== undefined) {
     await copyDesignSystemGallery(repoRoot, designSystem, projectPath);
     if (designDashboard !== undefined) {
@@ -874,6 +906,7 @@ async function createFullStackProject(
         designDashboard,
         useLayerLayout: false,
         wantsGit,
+        projectSkillTargets,
       },
       repoRoot: localRepoRoot(),
       pm,
@@ -905,6 +938,7 @@ interface Creation {
   org?: string;
   useLayerLayout: boolean;
   wantsGit: boolean;
+  projectSkillTargets: readonly ProjectSkillTarget[];
 }
 
 // Crea el proyecto con la selección ya resuelta. Vive fuera de la acción porque
@@ -946,6 +980,7 @@ async function createFromSelection(
       sel.designSystem,
       sel.designDashboard,
       sel.wantsGit,
+      sel.projectSkillTargets,
       io
     );
     spinner.succeed("Template descargado");
@@ -970,7 +1005,7 @@ async function createFromSelection(
     const postInit = isDashboard
       ? await readTemplatePostInit(templatePath)
       : await readTemplatePostInit(codePath);
-    await installAgentSkills(repoRoot, projectPath, io);
+    await installAgentSkills(repoRoot, projectPath, io, sel.projectSkillTargets);
     if (sel.designSystem !== undefined) {
       await copyDesignSystemGallery(repoRoot, sel.designSystem, projectPath);
       if (sel.designDashboard !== undefined) {
@@ -1005,6 +1040,7 @@ async function createFromSelection(
           designDashboard: sel.designDashboard,
           useLayerLayout: sel.useLayerLayout,
           wantsGit: sel.wantsGit,
+          projectSkillTargets: sel.projectSkillTargets,
         },
         repoRoot: localRepoRoot(),
         pm: sel.pm ?? "npm",
@@ -1480,13 +1516,21 @@ program
   .argument("[nombre]", "Nombre del proyecto")
   .option("--git", "Inicializar un repositorio git")
   .option("--no-git", "No inicializar git")
+  .option(
+    "--project-skills <valores>",
+    "Skills del proyecto a instalar: all, none o lista (opencode, pi, gentle-shell)"
+  )
   .action(
     async (
       systemArg: string | undefined,
       nameArg: string | undefined,
-      options: { git?: boolean }
+      options: { git?: boolean; projectSkills?: string }
     ) => {
       try {
+        const projectSkillTargets =
+          options.projectSkills !== undefined
+            ? parseProjectSkillsFlag(options.projectSkills)
+            : undefined;
         const validSlugs = getDesignSystemTemplates()
           .map((t) => t.folder.toLowerCase())
           .join(", ");
@@ -1520,7 +1564,13 @@ program
         }
 
         if (system !== undefined && nameArg !== undefined) {
-          await createDesignProject(nameArg, system, options.git === true);
+          await createDesignProject(
+            nameArg,
+            system,
+            options.git === true,
+            undefined,
+            projectSkillTargets
+          );
           return;
         }
 
@@ -1528,6 +1578,7 @@ program
           system,
           name: nameArg,
           git: options.git,
+          projectSkillTargets,
         });
       } catch (error) {
         if (error instanceof CliDisplayError) {
@@ -1572,6 +1623,10 @@ program
   )
   .option("--git", "Inicializar un repositorio git (saltea la pregunta)")
   .option("--no-git", "No inicializar git (saltea la pregunta)")
+  .option(
+    "--project-skills <valores>",
+    "Skills del proyecto a instalar: all, none o lista (opencode, pi, gentle-shell)"
+  )
   .action(
     async (
       templateArg?: string,
@@ -1644,6 +1699,7 @@ program
           git,
           designSystem: designSystemArg,
           dashboard: dashboardArg,
+          projectSkills: projectSkillsArg,
         } = program.opts<{
           pm?: string;
           org?: string;
@@ -1654,6 +1710,7 @@ program
           git?: boolean;
           designSystem?: string;
           dashboard?: string;
+          projectSkills?: string;
         }>();
 
         // Validar el flag --pm si se proporcionó
@@ -1692,6 +1749,11 @@ program
             process.exit(1);
           }
           designDashboardFlag = normalized;
+        }
+
+        let projectSkillTargetsFlag: readonly ProjectSkillTarget[] | undefined;
+        if (projectSkillsArg !== undefined) {
+          projectSkillTargetsFlag = parseProjectSkillsFlag(projectSkillsArg);
         }
 
         if (
@@ -1836,6 +1898,7 @@ program
         // Flags que ya respondieron un paso: su pregunta no se hace.
         const cliFlags: FlowFlags = {
           pm: pmArg as PackageManager | undefined,
+          projectSkillTargets: projectSkillTargetsFlag,
           git:
             dashboardNonInteractive && git === undefined ? false : git,
           layerLayout:
@@ -1859,6 +1922,7 @@ program
             isFullStack: (answers.scope ?? forcedScope) === "fullstack",
             template: answers.template ?? forcedTemplate,
             projectName: answers.projectName ?? effectiveProjectName,
+            projectSkills: answers.projectSkills,
             flags: {
               ...cliFlags,
               // El template ya respondido entra al plan: los pasos que dependen
@@ -1952,6 +2016,11 @@ program
             designDashboardChoice !== "none"
               ? designDashboardChoice
               : undefined;
+          const projectSkillTargets =
+            projectSkillTargetsFlag ??
+            (answers.projectSkills === false
+              ? []
+              : answers.projectSkillTargets ?? PROJECT_SKILL_TARGETS);
 
           return {
             fullStack,
@@ -1973,6 +2042,7 @@ program
                 ? false
                 : answers.layerLayout ?? backend ?? false,
             wantsGit: answers.git ?? cliFlags.git ?? true,
+            projectSkillTargets,
           };
         };
 
@@ -2205,6 +2275,20 @@ program
                 defaultValue: previous as boolean | undefined,
                 canGoBack: context.canGoBack,
               });
+            case "project-skills":
+              return askProjectSkills({
+                defaultValue:
+                  typeof previous === "boolean" ? previous : undefined,
+                canGoBack: context.canGoBack,
+              });
+            case "project-skill-targets":
+              return selectProjectSkillTargets({
+                defaultValue: Array.isArray(previous)
+                  ? (previous as ProjectSkillTarget[])
+                  : undefined,
+                canGoBack: context.canGoBack,
+                ...panelOptions(),
+              });
             case "summary": {
               const creation = selection(context.answers);
               const designTemplate =
@@ -2227,6 +2311,7 @@ program
                 designDashboard: creation.designDashboard,
                 useLayerLayout: creation.useLayerLayout,
                 wantsGit: creation.wantsGit,
+                projectSkillTargets: creation.projectSkillTargets,
               };
               const fullscreen = screen.fullscreenEnabled();
               const size = screen.size();

@@ -170,6 +170,7 @@ describe("dashboard flow", () => {
       "dashboard-app",
       "project-name",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);

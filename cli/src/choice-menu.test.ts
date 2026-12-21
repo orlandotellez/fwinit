@@ -4,6 +4,7 @@ import chalk from "chalk";
 import { MENU_ACCENT, visibleLength } from "./menu.js";
 import {
   CHOICE_LEFT_WIDTH,
+  promptMultiChoice,
   renderChoicePanel,
   type ChoiceItem,
 } from "./choice-menu.js";
@@ -63,6 +64,38 @@ function render(
     color: options.color ?? false,
     canGoBack: options.canGoBack,
   });
+}
+
+async function driveMultiPrompt(
+  keys: Array<{ input: string; key: { name: string } }>,
+  defaultSelectedValues?: readonly string[]
+): Promise<string[]> {
+  const stdin = process.stdin;
+  const stdout = process.stdout;
+  const originalSetRawMode = stdin.setRawMode;
+  const originalResume = stdin.resume;
+  const originalPause = stdin.pause;
+  const originalWrite = stdout.write;
+  stdin.setRawMode = (() => stdin) as typeof stdin.setRawMode;
+  stdin.resume = (() => stdin) as typeof stdin.resume;
+  stdin.pause = (() => stdin) as typeof stdin.pause;
+  stdout.write = (() => true) as typeof stdout.write;
+  try {
+    const pending = promptMultiChoice({
+      title: "¿Qué querés crear?",
+      items: ITEMS,
+      defaultSelectedValues,
+      color: false,
+      size: () => ({ columns: 100, rows: 40 }),
+    });
+    for (const entry of keys) stdin.emit("keypress", entry.input, entry.key);
+    return await pending;
+  } finally {
+    stdin.setRawMode = originalSetRawMode;
+    stdin.resume = originalResume;
+    stdin.pause = originalPause;
+    stdout.write = originalWrite;
+  }
 }
 
 describe("renderChoicePanel wide layout", () => {
@@ -150,6 +183,38 @@ describe("renderChoicePanel multi-select", () => {
     expect(plain).toContain("❯ ○ Beta");
     expect(plain).toContain("  ◉ Gamma");
     expect(plain).toContain("espacio marcar");
+    expect(plain).toContain("a todas");
+    expect(plain).toContain("enter confirmar");
+  });
+
+  test("space toggles the active row and enter confirms the selection", async () => {
+    const result = await driveMultiPrompt([
+      { input: " ", key: { name: "space" } },
+      { input: "\r", key: { name: "return" } },
+    ]);
+    expect(result).toEqual(["alpha"]);
+  });
+
+  test("a selects every item when the selection is partial", async () => {
+    const result = await driveMultiPrompt(
+      [
+        { input: "a", key: { name: "a" } },
+        { input: "\r", key: { name: "return" } },
+      ],
+      ["alpha"]
+    );
+    expect(result).toEqual(["alpha", "beta", "gamma"]);
+  });
+
+  test("a clears every item when all are selected", async () => {
+    const result = await driveMultiPrompt(
+      [
+        { input: "a", key: { name: "a" } },
+        { input: "\r", key: { name: "return" } },
+      ],
+      ["alpha", "beta", "gamma"]
+    );
+    expect(result).toEqual([]);
   });
 
   test("accenting the active multi row strips internal ANSI from the whole row", () => {

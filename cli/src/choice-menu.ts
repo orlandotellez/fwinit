@@ -210,7 +210,7 @@ function detailBox(
 function helpLine(multi: boolean, canGoBack: boolean | undefined): string {
   const esc = canGoBack === true ? "esc para volver" : "esc para cancelar";
   if (multi) {
-    return `↑↓/j/k mover · espacio marcar · ⏎ confirmar · ${esc}`;
+    return `↑↓/j/k mover · espacio marcar · a todas · enter confirmar · ${esc}`;
   }
   return `↑↓/j/k mover · ⏎ seleccionar · ${esc}`;
 }
@@ -397,6 +397,14 @@ async function runChoicePrompt<T>(
       draw();
       return;
     }
+    if (multi && !ctrl && input === "a") {
+      const allSelected = items.every((item) =>
+        selectedValues.some((entry) => Object.is(entry, item.value))
+      );
+      selectedValues = allSelected ? [] : items.map((item) => item.value);
+      draw();
+      return;
+    }
     if (name === "return" || name === "enter") {
       settled = true;
       if (multi) {
@@ -470,4 +478,16 @@ export async function promptMultiChoice<T>(
     escape: "ignore",
   });
   return result.kind === "value" ? (result.value as T[]) : [];
+}
+
+export async function promptMultiChoiceStep<T>(
+  options: ChoicePromptOptions<T>
+): Promise<StepResult<T[]>> {
+  const result = await runChoicePrompt<T>({
+    ...options,
+    multi: true,
+    escape: "back",
+  });
+  if (result.kind === "back") return result;
+  return { kind: "value", value: result.value as T[] };
 }

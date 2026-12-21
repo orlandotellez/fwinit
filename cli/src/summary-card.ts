@@ -15,6 +15,7 @@ import {
   type ProjectTreeSelection,
 } from "./project-tree.js";
 import { findDashboardApp, findTemplate } from "./templates.js";
+import { formatProjectSkillTargets, PROJECT_SKILL_TARGETS } from "./flow.js";
 import { resolveCommand, type PackageManager } from "./utils.js";
 
 export interface ProjectSummaryInput {
@@ -249,6 +250,12 @@ function summaryLeftLines(
     ["Dashboard", designDashboardLabel(selection)],
     ["Layout", layoutLabel(selection)],
     ["Git", selection.wantsGit === true ? "sí" : "no"],
+    [
+      "Skills",
+      formatProjectSkillTargets(
+        selection.projectSkillTargets ?? PROJECT_SKILL_TARGETS
+      ),
+    ],
     ["Destino", `./${selection.projectName}`],
   ];
   const lines: string[] = wrapLine("Resumen del proyecto", width).map(bold);

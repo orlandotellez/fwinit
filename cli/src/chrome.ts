@@ -16,6 +16,8 @@ const CREATE_STAGE: Record<FlowStepId, number> = {
   "layer-layout": 3,
   "flutter-org": 3,
   git: 3,
+  "project-skills": 4,
+  "project-skill-targets": 4,
   summary: 4,
   "global-skills": 4,
 };

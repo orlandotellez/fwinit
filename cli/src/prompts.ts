@@ -12,7 +12,12 @@ import {
 } from "./templates.js";
 import type { PackageManager } from "./utils.js";
 import type { GlobalTarget } from "./global-skills.js";
-import type { MenuAction, StepResult } from "./flow.js";
+import {
+  PROJECT_SKILL_TARGETS,
+  type MenuAction,
+  type ProjectSkillTarget,
+  type StepResult,
+} from "./flow.js";
 import { promptMainMenu } from "./main-menu.js";
 import {
   FLUTTER_ORG_DEFAULT,
@@ -32,6 +37,7 @@ import {
   promptChoice,
   promptChoiceValue,
   promptMultiChoice,
+  promptMultiChoiceStep,
   type ChoiceItem,
 } from "./choice-menu.js";
 
@@ -366,6 +372,68 @@ export function buildPackageManagerChoices(): ChoiceItem<PackageManager>[] {
       detail: ["instalación veloz y runner integrado"],
     },
   ];
+}
+
+export function buildProjectSkillTargetChoices(): ChoiceItem<ProjectSkillTarget>[] {
+  return [
+    {
+      value: "opencode",
+      label: "OpenCode",
+      detail: [
+        "Destino: .opencode/",
+        "",
+        "Skills: .opencode/skills/<name>/ (SKILL.md + extras).",
+        "Comandos slash: .opencode/command/<name>.md.",
+      ],
+    },
+    {
+      value: "pi",
+      label: "Pi",
+      detail: [
+        "Destino: .pi/",
+        "",
+        "Skills: .pi/skills/<name>/ (SKILL.md + extras).",
+        "Comandos slash: .pi/commands/<name>.md.",
+      ],
+    },
+    {
+      value: "gentle-shell",
+      label: "Gentle Shell",
+      detail: [
+        "Destino: .agents/",
+        "",
+        "Ubicación estándar Agent Skills que lee Gentle Shell y agentes compatibles.",
+        "Skills: .agents/skills/<name>/ (SKILL.md + extras).",
+        "Comandos slash: .agents/commands/<name>.md.",
+      ],
+    },
+  ];
+}
+
+export async function askProjectSkills(
+  options: PromptOptions<boolean> = {}
+): Promise<StepResult<boolean>> {
+  return promptWithBack<boolean>({
+    type: "confirm",
+    name: "projectSkills",
+    message: "¿Querés que el proyecto incluya las Skills?",
+    default: options.defaultValue ?? true,
+    theme: brandTheme,
+  });
+}
+
+export async function selectProjectSkillTargets(
+  options: PromptOptions<readonly ProjectSkillTarget[]> = {}
+): Promise<StepResult<ProjectSkillTarget[]>> {
+  return promptMultiChoiceStep<ProjectSkillTarget>({
+    title: "¿Para qué agentes querés incluir las Skills en el proyecto?",
+    items: buildProjectSkillTargetChoices(),
+    defaultSelectedValues: options.defaultValue ?? PROJECT_SKILL_TARGETS,
+    canGoBack: options.canGoBack,
+    color: options.color,
+    size: options.size,
+    renderFrame: options.renderFrame,
+  });
 }
 
 export async function selectPackageManager(

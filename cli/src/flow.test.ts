@@ -53,6 +53,7 @@ function planFrom(
       isFullStack: answers.scope === "fullstack",
       template: answers.template,
       projectName: answers.projectName ?? projectName,
+      projectSkills: answers.projectSkills,
       flags: {
         ...flags,
         backendTemplate: flags.backendTemplate ?? answers.backendTemplate?.name,
@@ -93,8 +94,14 @@ describe("planSteps", () => {
     expect(FLOW_STEP_ORDER[0]).toBe("menu");
     expect(FLOW_STEP_ORDER.indexOf("scope")).toBe(1);
     expect(FLOW_STEP_ORDER).toContain("global-skills");
-    expect(FLOW_STEP_ORDER.indexOf("summary")).toBe(
+    expect(FLOW_STEP_ORDER.indexOf("project-skills")).toBe(
       FLOW_STEP_ORDER.indexOf("git") + 1
+    );
+    expect(FLOW_STEP_ORDER.indexOf("project-skill-targets")).toBe(
+      FLOW_STEP_ORDER.indexOf("project-skills") + 1
+    );
+    expect(FLOW_STEP_ORDER.indexOf("summary")).toBe(
+      FLOW_STEP_ORDER.indexOf("project-skill-targets") + 1
     );
     expect(FLOW_STEP_ORDER.indexOf("global-skills")).toBe(
       FLOW_STEP_ORDER.indexOf("summary") + 1
@@ -117,6 +124,7 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -135,6 +143,7 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -154,6 +163,7 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -169,6 +179,7 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -311,7 +322,13 @@ describe("planSteps", () => {
       flags: {},
     });
     expect(interactive).toContain("summary");
-    expect(interactive.indexOf("summary")).toBe(interactive.indexOf("git") + 1);
+    expect(interactive.indexOf("project-skills")).toBe(
+      interactive.indexOf("git") + 1
+    );
+    expect(interactive).not.toContain("project-skill-targets");
+    expect(interactive.indexOf("summary")).toBe(
+      interactive.indexOf("project-skills") + 1
+    );
     expect(interactive.indexOf("global-skills")).toBe(
       interactive.indexOf("summary") + 1
     );
@@ -326,7 +343,88 @@ describe("planSteps", () => {
       });
       expect(scripted).not.toContain("summary");
       expect(scripted).not.toContain("global-skills");
+      expect(scripted).not.toContain("project-skills");
+      expect(scripted).not.toContain("project-skill-targets");
     }
+  });
+
+  test("project-skill-targets is planned only after project-skills is true", () => {
+    const base = {
+      action: "project" as const,
+      scope: "frontend" as const,
+      isFullStack: false,
+      template: ASTRO,
+      flags: { pm: "bun" as const, designSystem: "none" as const, git: true as const },
+    };
+    const before = planSteps(base);
+    expect(before).not.toContain("project-skills");
+    expect(before).not.toContain("project-skill-targets");
+
+    const interactive = {
+      ...base,
+      flags: { pm: "bun" as const, designSystem: "none" as const },
+    };
+    expect(planSteps({ ...interactive, projectSkills: undefined })).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "project-skills",
+      "summary",
+      "global-skills",
+    ]);
+    expect(planSteps({ ...interactive, projectSkills: false })).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "project-skills",
+      "summary",
+      "global-skills",
+    ]);
+    expect(planSteps({ ...interactive, projectSkills: true })).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "project-skills",
+      "project-skill-targets",
+      "summary",
+      "global-skills",
+    ]);
+  });
+
+  test("the --project-skills flag skips both skill steps in the interactive flow", () => {
+    expect(
+      planSteps({
+        action: "project",
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: {
+          pm: "bun",
+          designSystem: "none",
+          projectSkillTargets: ["opencode", "pi"],
+        },
+      })
+    ).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "summary",
+      "global-skills",
+    ]);
+    expect(
+      planSteps({
+        action: "project",
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: {
+          pm: "bun",
+          git: true,
+          designSystem: "none",
+          projectSkillTargets: [],
+        },
+      })
+    ).toEqual(["project-name", "layer-layout"]);
   });
 
   test("fullstack with no flags asks both templates and no layer layout", () => {
@@ -337,6 +435,7 @@ describe("planSteps", () => {
       "project-name",
       "package-manager",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -355,6 +454,7 @@ describe("planSteps", () => {
       "project-name",
       "package-manager",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -372,6 +472,7 @@ describe("planSteps", () => {
       "project-name",
       "package-manager",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -402,6 +503,7 @@ describe("planSteps", () => {
       "layer-layout",
       "flutter-org",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -420,6 +522,7 @@ describe("planSteps", () => {
       "project-name",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -454,6 +557,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(false),
       value(true),
       value(false),
     ]);
@@ -467,7 +571,6 @@ describe("runFlow", () => {
     expect(outcome.kind).toBe("completed");
     if (outcome.kind !== "completed") return;
 
-    // name → pm → back → name (prefilled) → pm → layout → git → global skills
     expect(asked.map((entry) => entry.step)).toEqual([
       "project-name",
       "package-manager",
@@ -475,6 +578,7 @@ describe("runFlow", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -485,6 +589,7 @@ describe("runFlow", () => {
     expect(outcome.answers.packageManager).toBe("bun");
     expect(outcome.answers.layerLayout).toBe(true);
     expect(outcome.answers.git).toBe(true);
+    expect(outcome.answers.projectSkills).toBe(false);
     expect(outcome.answers.globalSkills).toBe(false);
   });
 
@@ -510,7 +615,6 @@ describe("runFlow", () => {
       value(true),
       value("ar.miempresa"),
       value(true),
-      // back six times: global skills → git → org → layout → name → design-system → template
       back,
       back,
       back,
@@ -522,6 +626,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(false),
       value(true),
       value(false),
     ]);
@@ -644,6 +749,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(false),
       value(true),
       value(false),
     ]);
@@ -665,6 +771,7 @@ describe("runFlow", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
@@ -680,6 +787,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(false),
       value(true),
       value(false),
     ]);
@@ -755,6 +863,110 @@ describe("runFlow", () => {
 
     const changedTemplate = applyAnswer(chosen, "frontend-template", FLUTTER);
     expect(changedTemplate.designDashboard).toBeUndefined();
+  });
+  test("stores project skills answer and selection with invalidation", () => {
+    const enabled = applyAnswer(
+      { projectSkills: true },
+      "project-skill-targets",
+      ["opencode", "pi"]
+    );
+    expect(enabled.projectSkills).toBe(true);
+    expect(enabled.projectSkillTargets).toEqual(["opencode", "pi"]);
+    expect(answerFor("project-skill-targets", enabled)).toEqual([
+      "opencode",
+      "pi",
+    ]);
+
+    const sameConfirm = applyAnswer(enabled, "project-skills", true);
+    expect(sameConfirm.projectSkills).toBe(true);
+    expect(sameConfirm.projectSkillTargets).toEqual(["opencode", "pi"]);
+
+    const disabled = applyAnswer(enabled, "project-skills", false);
+    expect(disabled.projectSkills).toBe(false);
+    expect(disabled.projectSkillTargets).toBeUndefined();
+    expect(answerFor("project-skills", disabled)).toBe(false);
+    expect(answerFor("project-skill-targets", disabled)).toBeUndefined();
+  });
+
+  test("confirming project skills opens the target selector and back returns to the confirm", async () => {
+    const { ask, asked } = scripted([
+      value("demo"),
+      value(true),
+      value(true),
+      value(true),
+      value(["opencode", "pi"]),
+      back,
+      value(["opencode", "gentle-shell"]),
+      value(true),
+      value(false),
+    ]);
+    const outcome = await runFlow({
+      plan: planFrom({ pm: "bun" }),
+      ask,
+      answers: { action: "project", scope: "backend", template: EXPRESS },
+    });
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "project-skills",
+      "project-skill-targets",
+      "summary",
+      "project-skill-targets",
+      "summary",
+      "global-skills",
+    ]);
+    const targetAsks = asked.filter(
+      (entry) => entry.step === "project-skill-targets"
+    );
+    expect(targetAsks.map((entry) => entry.previous)).toEqual([
+      undefined,
+      ["opencode", "pi"],
+    ]);
+    expect(outcome.answers.projectSkills).toBe(true);
+    expect(outcome.answers.projectSkillTargets).toEqual([
+      "opencode",
+      "gentle-shell",
+    ]);
+  });
+
+  test("changing the confirm to no skips the target selector and clears its selection", async () => {
+    const { ask, asked } = scripted([
+      value("demo"),
+      value(true),
+      value(true),
+      value(true),
+      value(["opencode"]),
+      back,
+      back,
+      value(false),
+      value(true),
+      value(false),
+    ]);
+    const outcome = await runFlow({
+      plan: planFrom({ pm: "bun" }),
+      ask,
+      answers: { action: "project", scope: "backend", template: EXPRESS },
+    });
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "project-skills",
+      "project-skill-targets",
+      "summary",
+      "project-skill-targets",
+      "project-skills",
+      "summary",
+      "global-skills",
+    ]);
+    expect(asked[7]?.previous).toBe(true);
+    expect(outcome.answers.projectSkills).toBe(false);
+    expect(outcome.answers.projectSkillTargets).toBeUndefined();
   });
 });
 
@@ -833,13 +1045,14 @@ describe("menu action and summary behavior", () => {
     }
   });
 
-  test("back from summary re-asks git with its previous answer", async () => {
+  test("back from summary re-asks project-skills with its previous answer", async () => {
     const { ask, asked } = scripted([
       value("demo"),
       value(true),
       value(true),
+      value(false),
       back,
-      value(true),
+      value(false),
       value(true),
       value(false),
     ]);
@@ -854,13 +1067,14 @@ describe("menu action and summary behavior", () => {
       "project-name",
       "layer-layout",
       "git",
+      "project-skills",
       "summary",
-      "git",
+      "project-skills",
       "summary",
       "global-skills",
     ]);
-    expect(asked[4]?.previous).toBe(true);
-    expect(asked[5]?.previous).toBeUndefined();
+    expect(asked[5]?.previous).toBe(false);
+    expect(asked[6]?.previous).toBeUndefined();
   });
 
   test("action project with a forced scope skips menu and scope", async () => {

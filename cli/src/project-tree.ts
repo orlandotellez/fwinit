@@ -5,6 +5,11 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  PROJECT_SKILL_TARGETS,
+  PROJECT_SKILL_TARGET_DIRS,
+  type ProjectSkillTarget,
+} from "./flow.js";
+import {
   DASHBOARD_APPS,
   isDashboardTemplate,
   type Template,
@@ -22,6 +27,7 @@ export interface ProjectTreeSelection {
   designDashboard?: string;
   useLayerLayout?: boolean;
   wantsGit?: boolean;
+  projectSkillTargets?: readonly ProjectSkillTarget[];
 }
 
 export interface ProjectTreeOptions {
@@ -96,7 +102,12 @@ function collectEntries(
     }
   }
 
-  entries.push(".opencode/", ".pi/", ".agents/");
+  const skillTargets = selection.projectSkillTargets ?? PROJECT_SKILL_TARGETS;
+  for (const target of PROJECT_SKILL_TARGETS) {
+    if (skillTargets.includes(target)) {
+      entries.push(`${PROJECT_SKILL_TARGET_DIRS[target]}/`);
+    }
+  }
 
   const designId = selection.designSystem;
   if (designId !== undefined && designId !== "none") {

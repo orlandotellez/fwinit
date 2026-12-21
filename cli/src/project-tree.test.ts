@@ -136,6 +136,44 @@ describe("projectedTree", () => {
     expect(tree).toContain("└── .agents/");
   });
 
+  test("shows only the selected project skill destinations", () => {
+    const base: ProjectTreeSelection = {
+      projectName: "mi-app",
+      template: FASTIFY,
+      useLayerLayout: false,
+      wantsGit: false,
+    };
+    const subset = projectedTree(
+      { ...base, projectSkillTargets: ["opencode", "pi"] },
+      { repoRoot: REPO_ROOT }
+    );
+    expect(subset).toContain("├── .opencode/");
+    expect(subset).toContain("└── .pi/");
+    expect(subset.some((line) => line.includes(".agents/"))).toBe(false);
+
+    const gentle = projectedTree(
+      { ...base, projectSkillTargets: ["gentle-shell"] },
+      { repoRoot: REPO_ROOT }
+    );
+    expect(gentle).toContain("└── .agents/");
+    expect(gentle.some((line) => line.includes(".opencode/"))).toBe(false);
+    expect(gentle.some((line) => line.includes(".pi/"))).toBe(false);
+  });
+
+  test("omits every skill directory when no target is selected", () => {
+    const tree = projectedTree(
+      {
+        projectName: "mi-app",
+        template: FASTIFY,
+        useLayerLayout: true,
+        wantsGit: false,
+        projectSkillTargets: [],
+      },
+      { repoRoot: REPO_ROOT }
+    );
+    expect(tree).toEqual(["mi-app/", "├── backend/", "└── .gitignore"]);
+  });
+
   test("dashboard app flow reads the real app folder subpages", () => {
     const tree = projectedTree(
       {
@@ -190,6 +228,43 @@ describe("project cards", () => {
     expect(out).toContain("sí");
     expect(out).toContain("./mi-app");
     expect(out).toContain("├── backend/");
+  });
+
+  test("summary shows the selected project skill destinations", () => {
+    chalk.level = 0;
+    const base = {
+      projectName: "api",
+      template: FASTIFY,
+      useLayerLayout: true,
+      wantsGit: false,
+    };
+    const all = renderProjectSummaryCard({
+      selection: base,
+      repoRoot: REPO_ROOT,
+      color: false,
+      columns: 140,
+    });
+    expect(all).toContain("Skills");
+    expect(all).toContain("OpenCode · Pi · Gentle Shell");
+
+    const subset = renderProjectSummaryCard({
+      selection: { ...base, projectSkillTargets: ["opencode", "gentle-shell"] },
+      repoRoot: REPO_ROOT,
+      color: false,
+      columns: 140,
+    });
+    expect(subset).toContain("OpenCode · Gentle Shell");
+    expect(subset).not.toContain("OpenCode · Pi · Gentle Shell");
+
+    const none = renderProjectSummaryCard({
+      selection: { ...base, projectSkillTargets: [] },
+      repoRoot: REPO_ROOT,
+      color: false,
+      columns: 140,
+    });
+    expect(none).toContain("Skills");
+    expect(none).toContain("ninguna");
+    expect(none.split("\n").filter((line) => line.includes(".opencode/"))).toEqual([]);
   });
 
   test("summary shows ninguno for missing design system and dashboard", () => {
