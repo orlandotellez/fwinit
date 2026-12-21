@@ -1,7 +1,7 @@
-/** Flow chrome: stepper, breadcrumb and live selection rendering. */
+/** Flow chrome: progress dots and live selection rendering. */
 import { afterEach, describe, expect, test } from "bun:test";
 import chalk from "chalk";
-import { renderFlowChrome } from "./chrome.js";
+import { progressDots, renderFlowChrome } from "./chrome.js";
 import { findTemplate } from "./templates.js";
 
 const ANSI = /\u001b\[[0-9;]*m/;
@@ -11,12 +11,21 @@ afterEach(() => {
   chalk.level = savedLevel;
 });
 
+describe("progressDots", () => {
+  test("fills past and current dots and keeps a fixed total", () => {
+    chalk.level = 0;
+    expect(progressDots(5, 0, false)).toBe("● ─ ○ ─ ○ ─ ○ ─ ○");
+    expect(progressDots(5, 3, false)).toBe("● ─ ● ─ ● ─ ● ─ ○");
+    expect(progressDots(5, 4, false)).toBe("● ─ ● ─ ● ─ ● ─ ●");
+    expect(progressDots(3, 1, false)).toBe("● ─ ● ─ ○");
+  });
+});
+
 describe("renderFlowChrome", () => {
-  test("prints stepper, progress, breadcrumb and live selection plain without color", () => {
+  test("shows only dots for the step and the live selection, without breadcrumb or counts", () => {
     chalk.level = 0;
     const out = renderFlowChrome({
       step: "backend-template",
-      plan: ["menu", "scope", "backend-template", "project-name", "git"],
       answers: {
         action: "project",
         scope: "fullstack",
@@ -26,19 +35,44 @@ describe("renderFlowChrome", () => {
       color: false,
     });
     expect(out).not.toMatch(ANSI);
-    expect(out).toContain("● ─ ● ─ ●");
-    expect(out).toContain("(3/5)");
-    expect(out).toContain("Crear proyecto › Full stack");
-    expect(out).toContain("Backend");
-    expect(out).toContain("proyecto: mi-app");
-    expect(out).toContain("diseño: MD3");
+    expect(out).toBe(
+      "  ● ─ ● ─ ○ ─ ○ ─ ○\n  proyecto: mi-app · diseño: MD3"
+    );
+    expect(out).not.toContain("›");
+    expect(out).not.toContain("(1/");
+    expect(out).not.toContain("Backend");
   });
 
-  test("live selection includes backend, dashboard and design labels", () => {
+  test("keeps a stable five-dot track from scope to summary", () => {
     chalk.level = 0;
+    const stage = (step: Parameters<typeof renderFlowChrome>[0]["step"], answers: object) =>
+      renderFlowChrome({
+        step,
+        answers: { action: "project", scope: "fullstack", ...answers } as never,
+        color: false,
+      }).split("\n")[0];
+    expect(stage("scope", {})).toBe("  ● ─ ○ ─ ○ ─ ○ ─ ○");
+    expect(stage("frontend-template", { backendTemplate: findTemplate("aspnet") })).toBe(
+      "  ● ─ ● ─ ○ ─ ○ ─ ○"
+    );
+    expect(stage("design-system", { backendTemplate: findTemplate("fastify") })).toBe(
+      "  ● ─ ● ─ ● ─ ○ ─ ○"
+    );
+    expect(stage("project-name", { designSystem: "md3" })).toBe(
+      "  ● ─ ● ─ ● ─ ● ─ ○"
+    );
+    expect(stage("summary", { projectName: "nano" })).toBe(
+      "  ● ─ ● ─ ● ─ ● ─ ●"
+    );
+  });
+
+  test("prints nothing before the action is chosen and keeps live selection labels", () => {
+    chalk.level = 0;
+    expect(
+      renderFlowChrome({ step: "menu", answers: {}, color: false })
+    ).toBe("");
     const out = renderFlowChrome({
       step: "summary",
-      plan: ["git", "summary", "global-skills"],
       answers: {
         action: "project",
         scope: "fullstack",

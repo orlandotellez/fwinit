@@ -88,7 +88,7 @@ import {
   gitInit,
   type PackageManager,
 } from "./utils.js";
-import { renderFlowChrome } from "./chrome.js";
+import { progressDots, renderFlowChrome } from "./chrome.js";
 import { createScreen, type ScreenController } from "./screen.js";
 import { readDesignPreview, renderDesignPreviewCard } from "./design-preview.js";
 import type { ProjectTreeSelection } from "./project-tree.js";
@@ -380,19 +380,9 @@ async function runDesignFlow(
     const interactive = hasInteractiveTTY();
     let chromeLines: string[] = [];
     if (interactive) {
-      const labels = steps.map((entry) =>
-        entry === "system" ? "Sistema" : entry === "name" ? "Nombre" : "Git"
-      );
-      const dots = labels
-        .map((_, position) =>
-          position <= index ? "●" : "○"
-        )
-        .join(" ─ ");
-      const trail = labels
-        .slice(0, index + 1)
-        .concat()
-        .join(" › ");
-      chromeLines = [`  ${dots}  (${index + 1}/${steps.length}) · ${trail}`];
+      chromeLines = [
+        `  ${progressDots(steps.length, index, chalk.level > 0)}`,
+      ];
       if (frameScreen !== undefined) {
         const selected: string[] = [];
         if (system !== undefined) selected.push(`sistema: ${system.name}`);
@@ -1724,14 +1714,14 @@ program
             fullscreenForFlow = false;
           }
           const interactive = hasInteractiveTTY() && context.plan !== undefined;
-          const chrome = interactive
+          const chromeText = interactive
             ? renderFlowChrome({
                 step,
-                plan: context.plan!,
                 answers: context.answers,
                 color: chalk.level > 0,
               })
-            : undefined;
+            : "";
+          const chrome = chromeText === "" ? undefined : chromeText;
           const renderFrameFor = (extraLines: readonly string[] = []): void => {
             if (!screen.active) return;
             const lines: string[] = [...headerLines];
