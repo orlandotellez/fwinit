@@ -53,7 +53,7 @@ async function seedProject(): Promise<string> {
   await mkdir(join(root, "design-system", "md3", "dashboard", "pos", "assets"), {
     recursive: true,
   });
-  await mkdir(join(root, "design-system", "foo"), { recursive: true });
+  await mkdir(join(root, "design-system", "Foo"), { recursive: true });
   await writeFile(
     join(root, "design-system", "md3", "index.html"),
     "<!doctype html><html><head><title>Galería del proyecto</title></head><body>galería</body></html>",
@@ -81,8 +81,32 @@ async function seedProject(): Promise<string> {
   );
   await writeFile(join(root, "design-system", "md3", "notes.md"), "# notas", "utf8");
   await writeFile(
-    join(root, "design-system", "foo", "index.html"),
+    join(root, "design-system", "Foo", "index.html"),
     "<!doctype html><html><body>foo</body></html>",
+    "utf8"
+  );
+  await mkdir(join(root, "design-system", "mi-cafe", "dashboard", "pos"), {
+    recursive: true,
+  });
+  await mkdir(join(root, "design-system", "mi-cafe", "assets"), { recursive: true });
+  await writeFile(
+    join(root, "design-system", "mi-cafe", "index.html"),
+    "<!doctype html><html><head><title>Mi Café · Galería de componentes</title></head><body>galería mi café</body></html>",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "mi-cafe", "design.json"),
+    JSON.stringify({ title: "Mi Café", brief: "Sistema de diseño propio de Mi Café" }),
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "mi-cafe", "dashboard", "pos", "index.html"),
+    "<!doctype html><html><head><title>POS</title></head><body>punto de venta mi café</body></html>",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design-system", "mi-cafe", "assets", "app.js"),
+    "console.log('cafe');",
     "utf8"
   );
   const outsideDesign = await makeDir("fwinit-studio-design-outside-");
@@ -395,7 +419,10 @@ describe("studio server", () => {
       };
     };
     expect(projectReport.project.found).toBe(true);
-    expect(projectReport.project.systems).toHaveLength(1);
+    expect(projectReport.project.systems.map((system) => system.id)).toEqual([
+      "md3",
+      "mi-cafe",
+    ]);
     expect(projectReport.project.systems[0]).toMatchObject({
       id: "md3",
       name: "MD3",
@@ -512,6 +539,69 @@ describe("studio server", () => {
     expect(await script.text()).toBe("console.log('pos');");
   });
 
+  test("serves a custom project design system, its dashboard, assets and report entry", async () => {
+    const base = `${studio.address.url}/design-project/mi-cafe`;
+    const reportResponse = await fetch(`${studio.address.url}/api/design`);
+    const report = (await reportResponse.json()) as {
+      project: {
+        systems: Array<{
+          id: string;
+          name: string;
+          title: string;
+          brief?: string;
+          hasGallery: boolean;
+          galleryPath: string;
+          dashboards: Array<{
+            slug: string;
+            label: string;
+            path: string;
+            hasIndex: boolean;
+          }>;
+        }>;
+      };
+    };
+    expect(report.project.systems.find((system) => system.id === "mi-cafe")).toEqual({
+      id: "mi-cafe",
+      name: "mi-cafe",
+      title: "Mi Café",
+      brief: "Sistema de diseño propio de Mi Café",
+      hasGallery: true,
+      galleryPath: "design-system/mi-cafe/index.html",
+      dashboards: [
+        {
+          slug: "pos",
+          label: "Punto de venta",
+          path: "design-system/mi-cafe/dashboard/pos/index.html",
+          hasIndex: true,
+        },
+      ],
+    });
+
+    const html = await fetch(`${base}/index.html`);
+    const csp = html.headers.get("content-security-policy") ?? "";
+    expect(html.status).toBe(200);
+    expect(html.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(html.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(await html.text()).toContain("galería mi café");
+
+    const dashboard = await fetch(`${base}/dashboard/pos/index.html`);
+    expect(dashboard.status).toBe(200);
+    expect(dashboard.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(dashboard.headers.get("content-security-policy") ?? "").toContain(
+      "frame-ancestors 'self'"
+    );
+    expect(await dashboard.text()).toContain("punto de venta mi café");
+
+    const script = await fetch(`${base}/assets/app.js`);
+    expect(script.status).toBe(200);
+    expect(script.headers.get("content-type")).toBe("text/javascript; charset=utf-8");
+    expect(script.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(script.headers.get("content-security-policy")).toBeNull();
+    expect(await script.text()).toBe("console.log('cafe');");
+  });
+
   test("confines project design routes and maps errors", async () => {
     const base = `${studio.address.url}/design-project`;
 
@@ -523,6 +613,13 @@ describe("studio server", () => {
     const escaped = await fetch(`${base}/md3/escape.txt`);
     expect([400, 403, 404]).toContain(escaped.status);
     expect(await escaped.text()).not.toContain("secreto del sistema");
+
+    const customTraversal = await fetch(`${base}/mi-cafe/%2e%2e%2fmd3%2findex.html`);
+    expect([400, 403, 404]).toContain(customTraversal.status);
+    expect(await customTraversal.text()).not.toContain("Galería del proyecto");
+    expect((await fetch(`${base}/..%2findex.html`)).status).toBe(400);
+    expect((await fetch(`${base}/MI-CAFE/index.html`)).status).toBe(400);
+    expect((await fetch(`${base}/mi_cafe/index.html`)).status).toBe(400);
 
     expect((await fetch(`${base}/nope/index.html`)).status).toBe(404);
     expect((await fetch(`${base}/md3/nope.html`)).status).toBe(404);

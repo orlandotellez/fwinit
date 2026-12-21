@@ -189,6 +189,7 @@ export interface ProjectDesignSystem {
   id: string;
   name: string;
   title: string;
+  brief?: string;
   hasGallery: boolean;
   galleryPath: string;
   dashboards: ProjectDesignDashboard[];

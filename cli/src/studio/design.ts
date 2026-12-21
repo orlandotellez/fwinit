@@ -2,8 +2,8 @@
 import { readFile, readdir, realpath, stat } from "node:fs/promises";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { cleanup, downloadAndExtractRepo } from "../downloader.js";
-import { findDashboardApp, getDesignSystemTemplates } from "../templates.js";
-import type { Template } from "../templates.js";
+import { DASHBOARD_APPS, getDesignSystemTemplates } from "../templates.js";
+import type { DashboardApp, Template } from "../templates.js";
 import type {
   DesignReport,
   DesignSystemEntry,
@@ -231,6 +231,47 @@ function extractHtmlTitle(html: string): string | null {
   return title === "" ? null : title;
 }
 
+async function isRegularFile(path: string): Promise<boolean> {
+  try {
+    const info = await stat(path);
+    return info.isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function readProjectDashboards(
+  dir: string,
+  id: string,
+  apps: readonly DashboardApp[]
+): Promise<ProjectDesignDashboard[]> {
+  const dashboardDir = join(dir, "dashboard");
+  let dashboardFolders: string[] = [];
+  try {
+    const dashboardEntries = await readdir(dashboardDir, { withFileTypes: true });
+    dashboardFolders = dashboardEntries
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+  } catch {
+    dashboardFolders = [];
+  }
+
+  const dashboards: ProjectDesignDashboard[] = [];
+  for (const app of apps) {
+    const matched = dashboardFolders.find(
+      (name) => name.toLowerCase().trim() === app.slug
+    );
+    if (!matched) continue;
+    dashboards.push({
+      slug: app.slug,
+      label: app.label,
+      path: `design-system/${id}/dashboard/${app.slug}/index.html`,
+      hasIndex: await isRegularFile(join(dashboardDir, matched, "index.html")),
+    });
+  }
+  return dashboards;
+}
+
 export async function readProjectDesignSystems(
   projectRoot: string
 ): Promise<ProjectDesignReport> {
@@ -254,20 +295,18 @@ export async function readProjectDesignSystems(
     entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
   );
 
+  const templates = getDesignSystemTemplates();
+  const registryIds = new Set(
+    templates.map((template) => template.folder.toLowerCase())
+  );
   const systems: ProjectDesignSystem[] = [];
-  for (const template of getDesignSystemTemplates()) {
+
+  for (const template of templates) {
     const id = template.folder.toLowerCase();
     if (!folders.has(id)) continue;
     const dir = join(designRoot, id);
     const indexPath = join(dir, "index.html");
-    let hasGallery = false;
-    try {
-      const info = await stat(indexPath);
-      hasGallery = info.isFile();
-    } catch {
-      hasGallery = false;
-    }
-
+    const hasGallery = await isRegularFile(indexPath);
     const json = await readGalleryJson(dir);
     let title = json?.title ?? null;
     if (title === null && hasGallery) {
@@ -277,46 +316,39 @@ export async function readProjectDesignSystems(
         title = null;
       }
     }
-
-    const dashboardDir = join(dir, "dashboard");
-    let dashboardFolders: string[] = [];
-    try {
-      const dashboardEntries = await readdir(dashboardDir, { withFileTypes: true });
-      dashboardFolders = dashboardEntries
-        .filter((entry) => entry.isDirectory())
-        .map((entry) => entry.name);
-    } catch {
-      dashboardFolders = [];
-    }
-
-    const dashboards: ProjectDesignDashboard[] = [];
-    for (const app of template.apps ?? []) {
-      const matched = dashboardFolders.find(
-        (name) => findDashboardApp(template, name)?.slug === app.slug
-      );
-      if (!matched) continue;
-      let hasIndex = false;
-      try {
-        const info = await stat(join(dashboardDir, matched, "index.html"));
-        hasIndex = info.isFile();
-      } catch {
-        hasIndex = false;
-      }
-      dashboards.push({
-        slug: app.slug,
-        label: app.label,
-        path: `design-system/${id}/dashboard/${app.slug}/index.html`,
-        hasIndex,
-      });
-    }
-
     systems.push({
       id,
       name: template.name,
       title: title ?? template.name,
       hasGallery,
       galleryPath: `design-system/${id}/index.html`,
-      dashboards,
+      dashboards: await readProjectDashboards(dir, id, template.apps ?? []),
+    });
+  }
+
+  const customIds = Array.from(folders)
+    .filter((name) => SLUG_PATTERN.test(name) && !registryIds.has(name))
+    .sort();
+  for (const id of customIds) {
+    const dir = join(designRoot, id);
+    const indexPath = join(dir, "index.html");
+    if (!(await isRegularFile(indexPath))) continue;
+    const json = await readGalleryJson(dir);
+    let htmlTitle: string | null = null;
+    try {
+      htmlTitle = extractHtmlTitle(await readFile(indexPath, "utf8"));
+    } catch {
+      htmlTitle = null;
+    }
+    const title = json?.title ?? htmlTitle ?? id;
+    systems.push({
+      id,
+      name: id,
+      title,
+      brief: json?.brief ?? htmlTitle ?? id,
+      hasGallery: true,
+      galleryPath: `design-system/${id}/index.html`,
+      dashboards: await readProjectDashboards(dir, id, DASHBOARD_APPS),
     });
   }
 
@@ -436,12 +468,9 @@ export async function readProjectDesignFile(
   system: string,
   relativePath: string
 ): Promise<ProjectDesignFile> {
-  const systemId = system.trim().toLowerCase();
-  const template = SLUG_PATTERN.test(systemId)
-    ? getDesignSystemTemplates().find((entry) => entry.folder.toLowerCase() === systemId)
-    : undefined;
-  if (!template) {
-    throw new ProjectDesignPathError("missing", system, "Sistema de diseño desconocido.");
+  const systemId = system.trim();
+  if (!SLUG_PATTERN.test(systemId)) {
+    throw new ProjectDesignPathError("invalid", system, "Sistema de diseño inválido.");
   }
   const rest = relativePath;
   if (rest.trim() === "") {
@@ -482,6 +511,18 @@ export async function readProjectDesignFile(
   const realRoot = await realpathOrNull(logicalRoot);
   if (realRoot === null) {
     throw new ProjectDesignPathError("missing", rest, "El sistema de diseño no está en el proyecto.");
+  }
+  const rootInfo = await stat(realRoot).catch(() => null);
+  if (rootInfo === null || !rootInfo.isDirectory()) {
+    throw new ProjectDesignPathError("missing", rest, "El sistema de diseño no está en el proyecto.");
+  }
+  const realDesignRoot = await realpathOrNull(resolve(projectRoot, "design-system"));
+  if (realDesignRoot === null || !isPathInside(realDesignRoot, realRoot)) {
+    throw new ProjectDesignPathError(
+      "outside",
+      system,
+      "El sistema de diseño resuelve fuera de design-system."
+    );
   }
   const real = await realpathOrNull(logical);
   if (real === null) {

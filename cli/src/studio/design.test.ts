@@ -119,7 +119,7 @@ describe("studio project design systems", () => {
         recursive: true,
       });
       mkdirSync(join(root, "design-system", "md3", "dashboard", "crm"), { recursive: true });
-      mkdirSync(join(root, "design-system", "foo"), { recursive: true });
+      mkdirSync(join(root, "design-system", "Foo"), { recursive: true });
       writeFileSync(join(root, "design-system", "md3", "index.html"), "<title>HTML</title>");
       writeFileSync(
         join(root, "design-system", "md3", "design.json"),
@@ -127,7 +127,7 @@ describe("studio project design systems", () => {
       );
       writeFileSync(join(root, "design-system", "md3", "dashboard", "pos", "index.html"), "<html></html>");
       writeFileSync(join(root, "design-system", "md3", "dashboard", "pos", "assets", "app.js"), "console.log('pos');");
-      writeFileSync(join(root, "design-system", "foo", "index.html"), "<html></html>");
+      writeFileSync(join(root, "design-system", "Foo", "index.html"), "<html></html>");
 
       const project = await readProjectDesignSystems(root);
 
@@ -187,6 +187,103 @@ describe("studio project design systems", () => {
         title: "SKELETON",
         hasGallery: false,
         dashboards: [],
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("discovers custom project slugs with gallery, design.json and known dashboards", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "fwinit-studio-project-design-custom-"));
+    try {
+      mkdirSync(join(root, "design-system", "mi-cafe", "dashboard", "pos"), {
+        recursive: true,
+      });
+      mkdirSync(join(root, "design-system", "mi-cafe", "assets"), { recursive: true });
+      writeFileSync(
+        join(root, "design-system", "mi-cafe", "index.html"),
+        "<!doctype html><html><head><title>Mi Café · Galería de componentes</title></head><body>galería</body></html>"
+      );
+      writeFileSync(
+        join(root, "design-system", "mi-cafe", "design.json"),
+        JSON.stringify({ title: "Mi Café", brief: "Sistema de diseño propio de Mi Café" })
+      );
+      writeFileSync(
+        join(root, "design-system", "mi-cafe", "dashboard", "pos", "index.html"),
+        "<html></html>"
+      );
+      writeFileSync(
+        join(root, "design-system", "mi-cafe", "assets", "app.js"),
+        "console.log('cafe');"
+      );
+
+      const project = await readProjectDesignSystems(root);
+
+      expect(project.found).toBe(true);
+      expect(project.systems).toEqual([
+        {
+          id: "mi-cafe",
+          name: "mi-cafe",
+          title: "Mi Café",
+          brief: "Sistema de diseño propio de Mi Café",
+          hasGallery: true,
+          galleryPath: "design-system/mi-cafe/index.html",
+          dashboards: [
+            {
+              slug: "pos",
+              label: "Punto de venta",
+              path: "design-system/mi-cafe/dashboard/pos/index.html",
+              hasIndex: true,
+            },
+          ],
+        },
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("sorts registry systems first and custom slugs alphabetically, ignoring invalid or gallery-less folders", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync } = await import("node:fs");
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const root = mkdtempSync(join(tmpdir(), "fwinit-studio-project-design-order-"));
+    try {
+      mkdirSync(join(root, "design-system", "md3"), { recursive: true });
+      mkdirSync(join(root, "design-system", "zeta"), { recursive: true });
+      mkdirSync(join(root, "design-system", "alfa"), { recursive: true });
+      mkdirSync(join(root, "design-system", "sin-titulo"), { recursive: true });
+      mkdirSync(join(root, "design-system", "sin-galeria"), { recursive: true });
+      mkdirSync(join(root, "design-system", "Mayus"), { recursive: true });
+      writeFileSync(join(root, "design-system", "zeta", "index.html"), "<title>Zeta</title>");
+      writeFileSync(join(root, "design-system", "alfa", "index.html"), "<title>Alfa</title>");
+      writeFileSync(join(root, "design-system", "sin-titulo", "index.html"), "<html></html>");
+      writeFileSync(join(root, "design-system", "Mayus", "index.html"), "<title>Mayus</title>");
+
+      const project = await readProjectDesignSystems(root);
+
+      expect(project.systems.map((system) => system.id)).toEqual([
+        "md3",
+        "alfa",
+        "sin-titulo",
+        "zeta",
+      ]);
+      const alfa = project.systems.find((system) => system.id === "alfa");
+      expect(alfa).toMatchObject({
+        name: "alfa",
+        title: "Alfa",
+        brief: "Alfa",
+        hasGallery: true,
+      });
+      const sinTitulo = project.systems.find((system) => system.id === "sin-titulo");
+      expect(sinTitulo).toMatchObject({
+        name: "sin-titulo",
+        title: "sin-titulo",
+        brief: "sin-titulo",
+        hasGallery: true,
       });
     } finally {
       rmSync(root, { recursive: true, force: true });
