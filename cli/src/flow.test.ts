@@ -16,6 +16,7 @@ import {
   runFlow,
   type FlowAnswers,
   type FlowFlags,
+  type MenuAction,
   type FlowStepId,
   type StepResult,
 } from "./flow.js";
@@ -40,9 +41,14 @@ const back: StepResult<never> = { kind: "back" };
  * templates already answered are folded in so the steps that depend on them
  * (flutter-org, package-manager) can be decided.
  */
-function planFrom(flags: FlowFlags, projectName?: string) {
+function planFrom(
+  flags: FlowFlags,
+  projectName?: string,
+  action: MenuAction | null = "project"
+) {
   return (answers: FlowAnswers): FlowStepId[] =>
     planSteps({
+      action: answers.action ?? action ?? undefined,
       scope: answers.scope,
       isFullStack: answers.scope === "fullstack",
       template: answers.template,
@@ -84,7 +90,15 @@ function scripted(results: StepResult<unknown>[]) {
 describe("planSteps", () => {
   test("the canonical order covers every step exactly once", () => {
     expect(new Set(FLOW_STEP_ORDER).size).toBe(FLOW_STEP_ORDER.length);
+    expect(FLOW_STEP_ORDER[0]).toBe("menu");
+    expect(FLOW_STEP_ORDER.indexOf("scope")).toBe(1);
     expect(FLOW_STEP_ORDER).toContain("global-skills");
+    expect(FLOW_STEP_ORDER.indexOf("summary")).toBe(
+      FLOW_STEP_ORDER.indexOf("git") + 1
+    );
+    expect(FLOW_STEP_ORDER.indexOf("global-skills")).toBe(
+      FLOW_STEP_ORDER.indexOf("summary") + 1
+    );
     expect(FLOW_STEP_ORDER.indexOf("design-system")).toBe(
       FLOW_STEP_ORDER.indexOf("frontend-template") + 1
     );
@@ -97,19 +111,20 @@ describe("planSteps", () => {
   });
 
   test("no flags with a backend asks the layer template first", () => {
-    expect(planSteps({ scope: "backend", isFullStack: false, flags: {} })).toEqual([
+    expect(planSteps({ action: "project", scope: "backend", isFullStack: false, flags: {} })).toEqual([
       "backend-template",
       "project-name",
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("no flags with a known backend template", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "backend",
         isFullStack: false,
         template: EXPRESS,
@@ -120,13 +135,14 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("no flags with a known frontend template", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -138,13 +154,14 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("Solo frontend plans design-system right after the frontend template", () => {
     expect(
-      planSteps({ scope: "frontend", isFullStack: false, flags: {} })
+      planSteps({ action: "project", scope: "frontend", isFullStack: false, flags: {} })
     ).toEqual([
       "frontend-template",
       "design-system",
@@ -152,13 +169,14 @@ describe("planSteps", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("design-system is skipped for backend scopes and dashboard templates", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "backend",
         isFullStack: false,
         template: EXPRESS,
@@ -166,7 +184,7 @@ describe("planSteps", () => {
       })
     ).not.toContain("design-system");
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: MD3,
@@ -177,7 +195,7 @@ describe("planSteps", () => {
 
   test("design-system is skipped when the flag is already set", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -185,7 +203,7 @@ describe("planSteps", () => {
       })
     ).not.toContain("design-system");
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "fullstack",
         isFullStack: true,
         flags: {
@@ -198,7 +216,7 @@ describe("planSteps", () => {
   });
 
   test("design-dashboard is planned with a resolved real design system", () => {
-    const frontend = planSteps({
+    const frontend = planSteps({ action: "project",
       scope: "frontend",
       isFullStack: false,
       template: ASTRO,
@@ -209,7 +227,7 @@ describe("planSteps", () => {
       frontend.indexOf("project-name")
     );
 
-    const fullstack = planSteps({
+    const fullstack = planSteps({ action: "project",
       scope: "fullstack",
       isFullStack: true,
       flags: {
@@ -223,7 +241,7 @@ describe("planSteps", () => {
 
   test("design-dashboard is skipped without a real design system, on dashboards and on backend", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -231,7 +249,7 @@ describe("planSteps", () => {
       })
     ).not.toContain("design-dashboard");
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -239,7 +257,7 @@ describe("planSteps", () => {
       })
     ).not.toContain("design-dashboard");
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: MD3,
@@ -247,7 +265,7 @@ describe("planSteps", () => {
       })
     ).not.toContain("design-dashboard");
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "backend",
         isFullStack: false,
         template: EXPRESS,
@@ -258,7 +276,7 @@ describe("planSteps", () => {
 
   test("design-dashboard is skipped when the flag is already set", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -267,34 +285,66 @@ describe("planSteps", () => {
     ).not.toContain("design-dashboard");
   });
 
-  test("the main menu is the first step while the scope is unknown", () => {
-    expect(planSteps({ isFullStack: false, flags: {} })[0]).toBe("scope");
+  test("unknown action starts at the main menu, project starts at scope", () => {
+    expect(
+      planSteps({ isFullStack: false, flags: {} })
+    ).toEqual(["menu"]);
+    expect(
+      planSteps({ action: "project", isFullStack: false, flags: {} })[0]
+    ).toBe("scope");
   });
 
-  test("skills and studio create nothing", () => {
-    expect(planSteps({ scope: "skills", isFullStack: false, flags: {} })).toEqual(
-      []
+  test("design, skills and studio delegate and create nothing", () => {
+    for (const action of ["design", "skills", "studio"] as const) {
+      expect(
+        planSteps({ action, isFullStack: false, flags: {} })
+      ).toEqual([]);
+    }
+  });
+
+  test("summary is planned only in the interactive create flow", () => {
+    const interactive = planSteps({
+      action: "project",
+      scope: "frontend",
+      isFullStack: false,
+      template: ASTRO,
+      flags: {},
+    });
+    expect(interactive).toContain("summary");
+    expect(interactive.indexOf("summary")).toBe(interactive.indexOf("git") + 1);
+    expect(interactive.indexOf("global-skills")).toBe(
+      interactive.indexOf("summary") + 1
     );
-    expect(
-      planSteps({ scope: "studio", isFullStack: false, flags: {} })
-    ).toEqual([]);
+
+    for (const git of [true, false]) {
+      const scripted = planSteps({
+        action: "project",
+        scope: "frontend",
+        isFullStack: false,
+        template: ASTRO,
+        flags: { git },
+      });
+      expect(scripted).not.toContain("summary");
+      expect(scripted).not.toContain("global-skills");
+    }
   });
 
   test("fullstack with no flags asks both templates and no layer layout", () => {
-    expect(planSteps({ scope: "fullstack", isFullStack: true, flags: {} })).toEqual([
+    expect(planSteps({ action: "project", scope: "fullstack", isFullStack: true, flags: {} })).toEqual([
       "backend-template",
       "frontend-template",
       "design-system",
       "project-name",
       "package-manager",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("fullstack with -b skips only the backend template", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "fullstack",
         isFullStack: true,
         flags: { backendTemplate: "fastify" },
@@ -305,13 +355,14 @@ describe("planSteps", () => {
       "project-name",
       "package-manager",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("fullstack with -b and -f asks no templates", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "fullstack",
         isFullStack: true,
         flags: { backendTemplate: "fastify", frontendTemplate: "astro" },
@@ -321,13 +372,14 @@ describe("planSteps", () => {
       "project-name",
       "package-manager",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("a single template with -p and --git keeps only name and layout", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: ASTRO,
@@ -338,7 +390,7 @@ describe("planSteps", () => {
 
   test("Flutter asks the org and no package manager", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: FLUTTER,
@@ -350,13 +402,14 @@ describe("planSteps", () => {
       "layer-layout",
       "flutter-org",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("Flutter with --org skips the org step", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "frontend",
         isFullStack: false,
         template: FLUTTER,
@@ -367,13 +420,14 @@ describe("planSteps", () => {
       "project-name",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
   });
 
   test("a flag-driven complete run leaves an empty plan", () => {
     expect(
-      planSteps({
+      planSteps({ action: "project",
         scope: "fullstack",
         isFullStack: true,
         projectName: "demo",
@@ -400,6 +454,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(true),
       value(false),
     ]);
 
@@ -420,6 +475,7 @@ describe("runFlow", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
     expect(asked[0]?.canGoBack).toBe(false);
@@ -464,6 +520,7 @@ describe("runFlow", () => {
       value(ASTRO),
       value("none"),
       value("bun"),
+      value(true),
       value(true),
       value(true),
       value(false),
@@ -587,6 +644,7 @@ describe("runFlow", () => {
       value("bun"),
       value(true),
       value(true),
+      value(true),
       value(false),
     ]);
 
@@ -607,6 +665,7 @@ describe("runFlow", () => {
       "package-manager",
       "layer-layout",
       "git",
+      "summary",
       "global-skills",
     ]);
     expect(outcome.answers.designSystem).toBe("md3");
@@ -619,6 +678,7 @@ describe("runFlow", () => {
       value("none"),
       value("demo"),
       value("bun"),
+      value(true),
       value(true),
       value(true),
       value(false),
@@ -695,5 +755,126 @@ describe("runFlow", () => {
 
     const changedTemplate = applyAnswer(chosen, "frontend-template", FLUTTER);
     expect(changedTemplate.designDashboard).toBeUndefined();
+  });
+});
+
+
+describe("menu action and summary behavior", () => {
+  test("menu answer stores the action and clears derived project answers", () => {
+    const before: FlowAnswers = {
+      scope: "fullstack",
+      template: ASTRO,
+      backendTemplate: EXPRESS,
+      frontendTemplate: ASTRO,
+      designSystem: "md3",
+      designDashboard: "pos",
+      dashboardApp: "pos",
+      projectName: "demo",
+      packageManager: "bun",
+      layerLayout: true,
+      org: "ar.x",
+    };
+    const next = applyAnswer(before, "menu", "design");
+    expect(next.action).toBe("design");
+    expect(next.scope).toBeUndefined();
+    expect(next.template).toBeUndefined();
+    expect(next.backendTemplate).toBeUndefined();
+    expect(next.frontendTemplate).toBeUndefined();
+    expect(next.designSystem).toBeUndefined();
+    expect(next.designDashboard).toBeUndefined();
+    expect(next.dashboardApp).toBeUndefined();
+    expect(next.projectName).toBeUndefined();
+    expect(next.packageManager).toBeUndefined();
+    expect(next.layerLayout).toBeUndefined();
+    expect(next.org).toBeUndefined();
+    expect(answerFor("menu", next)).toBe("design");
+  });
+
+  test("menu -> project asks scope and continues the usual flow", async () => {
+    const { ask, asked } = scripted([
+      value("project"),
+      value("backend"),
+      value(EXPRESS),
+      value("demo"),
+      value(true),
+    ]);
+
+    const outcome = await runFlow({
+      plan: planFrom({ pm: "bun", git: true }, undefined, null),
+      ask,
+    });
+
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "menu",
+      "scope",
+      "backend-template",
+      "project-name",
+      "layer-layout",
+    ]);
+    expect(outcome.answers.action).toBe("project");
+    expect(outcome.answers.scope).toBe("backend");
+    expect(outcome.answers.template).toBe(EXPRESS);
+    expect(asked[0]?.previous).toBeUndefined();
+  });
+
+  test("menu projects delegate design, skills and studio without another step", async () => {
+    for (const action of ["design", "skills", "studio"] as const) {
+      const { ask, asked } = scripted([value(action)]);
+      const outcome = await runFlow({
+        plan: planFrom({}, undefined, null),
+        ask,
+      });
+      expect(outcome.kind).toBe("completed");
+      if (outcome.kind !== "completed") continue;
+      expect(asked.map((entry) => entry.step)).toEqual(["menu"]);
+      expect(outcome.answers.action).toBe(action);
+    }
+  });
+
+  test("back from summary re-asks git with its previous answer", async () => {
+    const { ask, asked } = scripted([
+      value("demo"),
+      value(true),
+      value(true),
+      back,
+      value(true),
+      value(true),
+      value(false),
+    ]);
+    const outcome = await runFlow({
+      plan: planFrom({ pm: "bun" }),
+      ask,
+      answers: { action: "project", scope: "backend", template: EXPRESS },
+    });
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "project-name",
+      "layer-layout",
+      "git",
+      "summary",
+      "git",
+      "summary",
+      "global-skills",
+    ]);
+    expect(asked[4]?.previous).toBe(true);
+    expect(asked[5]?.previous).toBeUndefined();
+  });
+
+  test("action project with a forced scope skips menu and scope", async () => {
+    const { ask, asked } = scripted([value("demo"), value(true)]);
+    const outcome = await runFlow({
+      plan: planFrom({ pm: "bun", git: true }),
+      ask,
+      answers: { action: "project", scope: "backend", template: EXPRESS },
+    });
+    expect(outcome.kind).toBe("completed");
+    if (outcome.kind !== "completed") return;
+    expect(asked.map((entry) => entry.step)).toEqual([
+      "project-name",
+      "layer-layout",
+    ]);
   });
 });

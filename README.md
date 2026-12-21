@@ -28,7 +28,7 @@ bun add -g fwinit
 ## Uso
 
 ```bash
-# Menú interactivo: full stack, solo backend, solo frontend, system design, skills globales o abrir studio
+# Menú interactivo: crear proyecto, instalar sistema de diseño, instalar skills o abrir studio
 fwinit
 
 # Crear un solo template (backend o frontend)
@@ -152,22 +152,43 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 `fwinit` sin argumentos abre el menú principal:
 
 ```
-? ¿Qué querés crear?
-> Full stack (backend + frontend)
-  Solo backend (API)
-  Solo frontend (app)
-  System design (los 8 sistemas de diseño)
-  Skills globales (instalar / eliminar)
-  Abrir studio (skills instaladas y specs en el navegador)
+? ¿Qué querés hacer?
+> Crear proyecto
+    full stack, solo backend o solo frontend
+  Instalar Sistema de diseño
+    descargar un sistema de diseño completo en un proyecto nuevo
+  Instalar Skills
+    instalar o eliminar el bundle global
+  Abrir Studio
+    skills instaladas y specs en el navegador
 ```
 
-- **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño, y arma el monorepo completo.
-- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño después de elegir el template. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
-- **Sistema de diseño**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
-- **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`). Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
-- **System design**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
-- **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
-- **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
+- **Crear proyecto** abre el submenú de alcance:
+  ```
+  ? ¿Qué tipo de proyecto querés crear?
+  > Full stack
+      backend + frontend
+    Solo backend
+      solo la API
+    Solo frontend
+      solo la app
+  ```
+  Con argumentos o flags que ya fijan el proyecto (`fwinit astro mi-app`, `fwinit fullstack mi-app`) la acción es `Crear proyecto` y ni el menú ni el alcance se preguntan.
+- **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño del proyecto, y arma el monorepo completo.
+- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño del proyecto después de elegir el template. Los dashboards no se listan como frontend: se instalan con **Instalar Sistema de diseño**, con `fwinit <sistema> <app> <nombre>` o con `fwinit design <sistema> <nombre>`.
+- **Sistema de diseño del proyecto**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). Cada opción muestra el badge de la tecnología, una descripción en dos líneas y los puntos de su paleta real. Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
+- **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`), cada una con su badge y una línea de propósito. Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
+- **Instalar Sistema de diseño**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills. Después de elegir el sistema muestra la ficha visual (paleta real, tipografía, brief y las 8 apps) antes de pedir el nombre.
+- **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales.
+- **Abrir Studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a reabrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
+
+Cada prompt interactivo muestra arriba un stepper con el avance del plan real (`● ─ ● ─ ○ ○ ─ ○`) y el breadcrumb de lo elegido, más una línea viva con la selección (`proyecto: mi-app · backend: Fastify · diseño: MD3 · dashboard: Punto de venta`). En una terminal sin color se imprime en texto plano y sin TTY no se muestra.
+
+Las listas de templates, sistemas de diseño y apps usan iconos Unicode con fallback ASCII (sin Nerd Font ni emoji), color truecolor que chalk degrada a 256/16 o a texto plano con `--no-color`/`NO_COLOR`, y opciones en dos líneas con nombre y descripción. La ficha de sistema de diseño sale de la galería real del repo: paleta parseada de los CSS custom properties, tipografía, título/brief y apps; si una galería no tiene tokens legibles, lo dice explícitamente.
+
+Antes de crear el proyecto en modo interactivo aparece el paso **Resumen**: nombre, stack con badges, sistema de diseño o **ninguno**, dashboard de ejemplo o **ninguno**, layout, git, destino `./<nombre>`, el árbol proyectado de carpetas y la confirmación `¿Crear el proyecto?` (default sí). `Esc` o rechazar la confirmación vuelven al paso anterior sin crear nada. Con `--git` o `--no-git` el flujo es scripteado, así que el resumen y la pregunta de skills globales no se muestran.
+
+Al terminar, la salida final es una tarjeta prolija con el título con badge, `Proyecto creado en ./<nombre>`, el árbol compacto, los próximos pasos (`cd`, install y dev según el template y el package manager) y el atajo `fwinit studio → tab Design`.
 
 ### Dashboards estáticos (8 sistemas × 8 apps)
 
@@ -197,7 +218,7 @@ fwinit design fluent mi-app --no-git
 
 - Copia el sistema de diseño **completo** en la raíz del proyecto: las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`) más el `template.json` del sistema, sin carpeta de capa (`frontend/`).
 - `--git` / `--no-git` deciden si inicializa el repositorio git en la raíz, sin preguntar.
-- En el menú interactivo es la opción **System design**: pregunta el sistema, el nombre del proyecto y git, y le agrega el bundle de skills del proyecto.
+- En el menú interactivo es la opción **Instalar Sistema de diseño**: pregunta el sistema, muestra la ficha visual, pide el nombre del proyecto y git, y le agrega el bundle de skills del proyecto.
 - `fwinit <sistema> <app> <nombre>` sigue instalando **una sola app** de dashboard (por ejemplo `fwinit md3 barberia mi-panel`), con el layout plano en la raíz.
 
 ### Proyecto full stack

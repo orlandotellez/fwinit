@@ -9,7 +9,7 @@ import {
 } from "./templates.js";
 import type { PackageManager } from "./utils.js";
 import type { GlobalTarget } from "./global-skills.js";
-import type { StepResult } from "./flow.js";
+import type { MenuAction, StepResult } from "./flow.js";
 import {
   FLUTTER_ORG_DEFAULT,
   checkOrg,
@@ -20,8 +20,16 @@ import {
   describeChoice,
   selectionTheme,
   shortenHomePath,
+  twoLineChoice,
   withEscHint,
 } from "./menu.js";
+import { appBadge, formatBadge, templateBadge } from "./badges.js";
+import {
+  dashboardAppPurpose,
+  formatDesignChoiceDescription,
+  readDesignPreview,
+} from "./design-preview.js";
+import { localRepoRoot } from "./downloader.js";
 
 export type ProjectScope =
   | "fullstack"
@@ -53,6 +61,7 @@ export interface PromptOptions<T> {
   defaultValue?: T;
   /** False en el primer paso, donde Esc cancela en vez de volver. */
   canGoBack?: boolean;
+  repoRoot?: string;
 }
 
 /** inquirer 12 rechaza un prompt abortado con este error (se mira el nombre). */
@@ -83,7 +92,19 @@ async function promptWithBack<T>(
   try {
     const promptConfig =
       config.type === "list" && Array.isArray(config.choices)
-        ? { ...config, pageSize: config.choices.length }
+        ? {
+            ...config,
+            pageSize: config.choices.reduce((sum: number, choice: unknown) => {
+              const name =
+                typeof choice === "object" && choice !== null && "name" in choice
+                  ? (choice as { name?: unknown }).name
+                  : undefined;
+              return (
+                sum +
+                (typeof name === "string" ? name.split("\n").length : 1)
+              );
+            }, 0),
+          }
         : config;
     const answers = await promptModule([promptConfig]);
     return { kind: "value", value: answers[config.name] as T };
@@ -95,57 +116,77 @@ async function promptWithBack<T>(
   }
 }
 
-// Menú principal: qué tipo de proyecto crear. En fullstack el CLI
-// combina un template de backend con uno de frontend. Las tres últimas
-// opciones delegan en su propio flujo: sistema de diseño en la raíz,
-// skills globales (instalar/eliminar) y studio local del proyecto actual.
-//
-// La descripción de cada opción dice la consecuencia, no el nombre: el
-// label ya nombra la opción, la descripción aclara qué se crea.
+export async function selectMenuAction(
+  options: PromptOptions<MenuAction> = {}
+): Promise<StepResult<MenuAction>> {
+  return promptWithBack<MenuAction>({
+    type: "list",
+    name: "action",
+    message: "¿Qué querés hacer?",
+    theme: withEscHint(selectionTheme, options.canGoBack),
+    default: options.defaultValue,
+    choices: [
+      {
+        ...twoLineChoice(
+          "Crear proyecto",
+          "full stack, solo backend o solo frontend"
+        ),
+        value: "project",
+      },
+      {
+        ...twoLineChoice(
+          "Instalar Sistema de diseño",
+          "descargar un sistema de diseño completo en un proyecto nuevo"
+        ),
+        value: "design",
+      },
+      {
+        ...twoLineChoice(
+          "Instalar Skills",
+          "instalar o eliminar el bundle global"
+        ),
+        value: "skills",
+      },
+      {
+        ...twoLineChoice(
+          "Abrir Studio",
+          "skills instaladas y specs en el navegador"
+        ),
+        value: "studio",
+      },
+    ],
+  });
+}
+
 export async function selectScope(
   options: PromptOptions<ProjectScope> = {}
 ): Promise<StepResult<ProjectScope>> {
   return promptWithBack<ProjectScope>({
     type: "list",
     name: "scope",
-    message: "¿Qué querés crear?",
+    message: "¿Qué tipo de proyecto querés crear?",
     theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: [
-        {
-          ...describeChoice("Full stack", "backend + frontend"),
-          value: "fullstack",
-        },
-        {
-          ...describeChoice("Solo backend", "solo la API"),
-          value: "backend",
-        },
-        {
-          ...describeChoice("Solo frontend", "solo la app"),
-          value: "frontend",
-        },
-        {
-          ...describeChoice(
-            "System design",
-            "descargar un sistema de diseño en la raíz"
-          ),
-          value: "design",
-        },
-        {
-          ...describeChoice(
-            "Skills globales",
-            "instalar o eliminar el bundle global"
-          ),
-          value: "skills",
-        },
-        {
-          ...describeChoice(
-            "Abrir studio",
-            "skills instaladas y specs en el navegador"
-          ),
-          value: "studio",
-        },
-      ],
+      {
+        ...twoLineChoice("Full stack", "backend + frontend", {
+          short: "Full stack",
+        }),
+        value: "fullstack",
+      },
+      {
+        ...twoLineChoice("Solo backend", "solo la API", {
+          short: "Solo backend",
+        }),
+        value: "backend",
+      },
+      {
+        ...twoLineChoice("Solo frontend", "solo la app", {
+          short: "Solo frontend",
+        }),
+        value: "frontend",
+      },
+    ],
   });
 }
 
@@ -172,7 +213,9 @@ export async function selectTemplateFromLayer(
     theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: templates.map((t) => ({
-      ...describeChoice(t.name, t.description),
+      ...twoLineChoice(formatBadge(templateBadge(t)), t.description, {
+        short: t.name,
+      }),
       value: t,
     })),
   });
@@ -181,15 +224,27 @@ export async function selectTemplateFromLayer(
 export async function selectDesignSystem(
   options: PromptOptions<Template> = {}
 ): Promise<StepResult<Template>> {
+  const repoRoot = options.repoRoot ?? localRepoRoot();
+  const templates = getDesignSystemTemplates();
+  const previews = await Promise.all(
+    templates.map((template) => readDesignPreview(repoRoot, template))
+  );
   return promptWithBack<Template>({
     type: "list",
     name: "designSystem",
     message: "¿Qué sistema de diseño querés descargar?",
     theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
-    choices: getDesignSystemTemplates().map((t) => ({
-      ...describeChoice(t.name, t.description),
-      value: t,
+    choices: templates.map((template, index) => ({
+      ...twoLineChoice(
+        formatBadge(templateBadge(template)),
+        formatDesignChoiceDescription(
+          previews[index],
+          template.description
+        ),
+        { short: template.name }
+      ),
+      value: template,
     })),
   });
 }
@@ -197,6 +252,11 @@ export async function selectDesignSystem(
 export async function selectProjectDesignSystem(
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
+  const repoRoot = options.repoRoot ?? localRepoRoot();
+  const templates = getDesignSystemTemplates();
+  const previews = await Promise.all(
+    templates.map((template) => readDesignPreview(repoRoot, template))
+  );
   return promptWithBack<string>({
     type: "list",
     name: "designSystem",
@@ -205,12 +265,19 @@ export async function selectProjectDesignSystem(
     default: options.defaultValue,
     choices: [
       {
-        ...describeChoice("Ninguno", "sin sistema de diseño"),
+        ...twoLineChoice("Ninguno", "sin sistema de diseño"),
         value: "none",
       },
-      ...getDesignSystemTemplates().map((t) => ({
-        ...describeChoice(t.name, t.description),
-        value: t.folder.toLowerCase(),
+      ...templates.map((template, index) => ({
+        ...twoLineChoice(
+          formatBadge(templateBadge(template)),
+          formatDesignChoiceDescription(
+            previews[index],
+            template.description
+          ),
+          { short: template.name }
+        ),
+        value: template.folder.toLowerCase(),
       })),
     ],
   });
@@ -232,7 +299,11 @@ export async function selectDesignDashboard(
         value: "none",
       },
       ...(template.apps ?? []).map((app) => ({
-        ...describeChoice(app.label, app.slug),
+        ...twoLineChoice(
+          formatBadge(appBadge(app.slug)),
+          dashboardAppPurpose(app.slug),
+          { short: app.label }
+        ),
         value: app.slug,
       })),
     ],
@@ -250,7 +321,11 @@ export async function selectDashboardApp(
     theme: withEscHint(selectionTheme, options.canGoBack),
     default: options.defaultValue,
     choices: (template.apps ?? []).map((app) => ({
-      ...describeChoice(app.label, app.slug),
+      ...twoLineChoice(
+        formatBadge(appBadge(app.slug)),
+        dashboardAppPurpose(app.slug),
+        { short: app.label }
+      ),
       value: app.slug,
     })),
   });
@@ -469,6 +544,18 @@ export async function askFlutterOrg(
   return result.kind === "back"
     ? result
     : { kind: "value", value: normalizeOrg(result.value) };
+}
+
+export async function askSummaryConfirm(
+  options: PromptOptions<boolean> = {}
+): Promise<StepResult<boolean>> {
+  return promptWithBack<boolean>({
+    type: "confirm",
+    name: "createProject",
+    message: "¿Crear el proyecto?",
+    default: options.defaultValue ?? true,
+    theme: brandTheme,
+  });
 }
 
 // Post-creación: instalar el bundle también en los destinos globales.

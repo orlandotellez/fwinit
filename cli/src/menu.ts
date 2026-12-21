@@ -187,3 +187,62 @@ export function describeChoice(
     ? { name: label }
     : { name: label, description };
 }
+
+const ANSI_PATTERN = /\u001b\[[0-9;]*m/g;
+
+export function visibleLength(text: string): number {
+  return [...text.replace(ANSI_PATTERN, "")].length;
+}
+
+export function wrapText(
+  text: string,
+  width: number,
+  indent = ""
+): string[] {
+  const limit = Math.max(8, width - visibleLength(indent));
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [indent];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current === "" ? word : `${current} ${word}`;
+    if (visibleLength(candidate) <= limit) {
+      current = candidate;
+      continue;
+    }
+    if (current !== "") lines.push(indent + current);
+    if (visibleLength(word) <= limit) {
+      current = word;
+    } else {
+      let chunk = "";
+      for (const char of word) {
+        if (visibleLength(chunk + char) > limit) {
+          lines.push(indent + chunk);
+          chunk = char;
+        } else {
+          chunk += char;
+        }
+      }
+      current = chunk;
+    }
+  }
+  if (current !== "") lines.push(indent + current);
+  return lines;
+}
+
+export function twoLineChoice(
+  label: string,
+  description?: string,
+  options: { short?: string; width?: number } = {}
+): { name: string; short: string } {
+  const short = options.short ?? label;
+  if (description === undefined || description.trim() === "") {
+    return { name: label, short };
+  }
+  const width = options.width ?? 72;
+  const wrapped = wrapText(description, width);
+  return {
+    name: [label, ...wrapped.map((line) => `    ${line}`)].join("\n"),
+    short,
+  };
+}

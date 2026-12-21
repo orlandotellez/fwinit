@@ -1,5 +1,6 @@
 import { existsSync } from "fs";
 import { resolve } from "path";
+import chalk from "chalk";
 
 export type PackageManager = "npm" | "pnpm" | "bun";
 
@@ -93,16 +94,19 @@ export function printSuccess(
     ? resolveCommand(postInit.dev, pm)
     : `${pm} run dev`;
   const target = codeDir ? `${projectName}/${codeDir}` : projectName;
+  const ok = chalk.green("\u2714");
 
   console.log(`
-\u001b[32m\u2714\u001b[0m Template descargado
-\u001b[32m\u2714\u001b[0m Proyecto creado en ./${target}
+${ok} Template descargado
+${ok} Proyecto creado en ./${target}
 
-\u001b[1mPróximos pasos:\u001b[0m
+${chalk.bold("Próximos pasos:")}
 
-  \u001b[36mcd ${target}\u001b[0m
-  \u001b[36m${installCmd}\u001b[0m
-  \u001b[36m${devCmd}\u001b[0m
+  ${chalk.cyan(`cd ${target}`)}
+  ${chalk.cyan(installCmd)}
+  ${chalk.cyan(devCmd)}
+
+  ${chalk.dim("fwinit studio")}  →  ${chalk.dim("tab Design")}
 `);
 }
 
@@ -118,6 +122,7 @@ export function printSuccessFullStack(
   layers: LayerInfo[],
   pm: PackageManager
 ): void {
+  const ok = chalk.green("\u2714");
   const blocks = layers
     .map((l) => {
       const installCmd = l.postInit?.install
@@ -126,17 +131,19 @@ export function printSuccessFullStack(
       const devCmd = l.postInit?.dev
         ? resolveCommand(l.postInit.dev, pm)
         : `${pm} run dev`;
-      return `  \u001b[36mcd ${projectName}/${l.label}\u001b[0m\n  \u001b[36m${installCmd}\u001b[0m\n  \u001b[36m${devCmd}\u001b[0m`;
+      return `  ${chalk.cyan(`cd ${projectName}/${l.label}`)}\n  ${chalk.cyan(installCmd)}\n  ${chalk.cyan(devCmd)}`;
     })
     .join("\n\n");
 
   console.log(`
-\u001b[32m\u2714\u001b[0m Template descargado
-\u001b[32m\u2714\u001b[0m Proyecto creado en ./${projectName}
+${ok} Template descargado
+${ok} Proyecto creado en ./${projectName}
 
-\u001b[1mPróximos pasos:\u001b[0m
+${chalk.bold("Próximos pasos:")}
 
 ${blocks}
+
+  ${chalk.dim("fwinit studio")}  →  ${chalk.dim("tab Design")}
 `);
 }
 

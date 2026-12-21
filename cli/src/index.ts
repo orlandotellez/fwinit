@@ -23,6 +23,7 @@ import {
   copyTemplate,
   cleanup,
   substituteTemplate,
+  localRepoRoot,
 } from "./downloader.js";
 import { planAgentBundle } from "./agent-bundle.js";
 import { startStudio } from "./studio/server.js";
@@ -34,6 +35,7 @@ import { discoverSkills } from "./studio/skills.js";
 import { printBanner } from "./banner.js";
 import { contextLine, separatorRow } from "./menu.js";
 import {
+  selectMenuAction,
   selectScope,
   selectTemplateFromLayer,
   selectDesignSystem,
@@ -49,6 +51,7 @@ import {
   selectSkillsAction,
   askGlobalSkillsToo,
   askFlutterOrg,
+  askSummaryConfirm,
   selectStudioAction,
   type ProjectScope,
   type StudioMenuAction,
@@ -65,6 +68,7 @@ import {
   type FlowFlags,
   type FlowStepContext,
   type FlowStepId,
+  type MenuAction,
   type StepResult,
 } from "./flow.js";
 import {
@@ -78,14 +82,19 @@ import {
 import {
   getProjectPath,
   projectExists,
-  printSuccess,
-  printSuccessFullStack,
   adaptToNodeRuntime,
   writeRootFiles,
   writeRootGitignore,
   gitInit,
   type PackageManager,
 } from "./utils.js";
+import { renderFlowChrome } from "./chrome.js";
+import { readDesignPreview, renderDesignPreviewCard } from "./design-preview.js";
+import type { ProjectTreeSelection } from "./project-tree.js";
+import {
+  renderProjectSummaryCard,
+  renderSuccessCard,
+} from "./summary-card.js";
 
 const program = new Command();
 
@@ -115,6 +124,33 @@ function applyColorFlag(): void {
 
 function hasInteractiveTTY(): boolean {
   return process.stdin.isTTY === true && process.stdout.isTTY === true;
+}
+
+function startSpinner(text: string): {
+  text: string;
+  succeed: (message?: string) => void;
+  fail: (message?: string) => void;
+  stop: () => void;
+} {
+  if (!hasInteractiveTTY() || chalk.level === 0) {
+    let current = text;
+    return {
+      get text() {
+        return current;
+      },
+      set text(value: string) {
+        current = value;
+      },
+      succeed(message?: string) {
+        if (message) console.log(message);
+      },
+      fail(message?: string) {
+        if (message) console.error(message);
+      },
+      stop() {},
+    };
+  }
+  return ora(text).start();
 }
 
 // Conteo de skills globales para la línea de contexto. Es cortesía: si el
@@ -263,9 +299,9 @@ async function createDesignProject(
   }
 
   const projectPath = getProjectPath(projectName);
-  const spinner = ora(
+  const spinner = startSpinner(
     `Descargando sistema de diseño ${template.name}...`
-  ).start();
+  );
   const { tempDir, templatePath, repoRoot } = await downloadAndExtract(
     template.folder
   );
@@ -277,7 +313,21 @@ async function createDesignProject(
   await cleanup(tempDir);
 
   spinner.succeed("Sistema de diseño descargado");
-  printSuccess(projectName, template.name, "npm", postInit);
+  console.log(
+    renderSuccessCard({
+      selection: {
+        projectName,
+        mode: "design",
+        template,
+        wantsGit,
+      },
+      repoRoot: localRepoRoot(),
+      pm: "npm",
+      postInit,
+      color: chalk.level > 0,
+      columns: process.stdout.columns ?? 80,
+    })
+  );
 
   if (wantsGit) {
     const ok = await gitInit(projectPath);
@@ -309,14 +359,43 @@ async function runDesignFlow(initial: DesignFlowInput = {}): Promise<void> {
   let name = initial.name;
   let wantsGit = initial.git;
   let index = 0;
+  let previewShownFor: string | undefined;
 
   while (index < steps.length) {
     const step = steps[index];
+    if (hasInteractiveTTY()) {
+      const labels = steps.map((entry) =>
+        entry === "system" ? "Sistema" : entry === "name" ? "Nombre" : "Git"
+      );
+      const dots = labels
+        .map((_, position) =>
+          position <= index ? "●" : "○"
+        )
+        .join(" ─ ");
+      const trail = labels
+        .slice(0, index + 1)
+        .concat()
+        .join(" › ");
+      console.log(`\n  ${dots}  (${index + 1}/${steps.length}) · ${trail}`);
+    }
+    if (step === "name" && system !== undefined && previewShownFor !== system.folder) {
+      const preview = await readDesignPreview(localRepoRoot(), system);
+      console.log();
+      console.log(
+        renderDesignPreviewCard(preview, {
+          columns: process.stdout.columns ?? 80,
+          color: chalk.level > 0,
+        })
+      );
+      console.log();
+      previewShownFor = system.folder;
+    }
     let result: StepResult<unknown>;
     if (step === "system") {
       result = await selectDesignSystem({
         defaultValue: system,
         canGoBack: index > 0,
+        repoRoot: localRepoRoot(),
       });
     } else if (step === "name") {
       result = await askProjectName({
@@ -486,7 +565,8 @@ async function createFullStackProject(
   pm: PackageManager,
   org: string | undefined,
   designSystem: string | undefined,
-  designDashboard: string | undefined
+  designDashboard: string | undefined,
+  wantsGit: boolean
 ): Promise<void> {
   const { tempDir, repoRoot } = await downloadAndExtractRepo();
   const projectName = basename(projectPath);
@@ -546,18 +626,27 @@ async function createFullStackProject(
 
   await cleanup(tempDir);
 
-  printSuccessFullStack(
-    projectName,
-    [
-      { label: "backend", postInit: backendPost },
-      { label: "frontend", postInit: frontendPost },
-    ],
-    pm
-  );
-
-  console.log(      chalk.dim(
-          "  Estructura: backend/ (API) · frontend/ (app) · .opencode/, .pi/, .agents/ y specs/ (al mismo nivel)\n"
-        )
+  console.log(
+    renderSuccessCard({
+      selection: {
+        projectName,
+        fullStack: true,
+        backendTpl,
+        frontendTpl,
+        designSystem,
+        designDashboard,
+        useLayerLayout: false,
+        wantsGit,
+      },
+      repoRoot: localRepoRoot(),
+      pm,
+      layers: [
+        { label: "backend", postInit: backendPost },
+        { label: "frontend", postInit: frontendPost },
+      ],
+      color: chalk.level > 0,
+      columns: process.stdout.columns ?? 80,
+    })
   );
 }
 
@@ -602,11 +691,11 @@ async function createFromSelection(sel: Creation): Promise<void> {
   const isDashboard =
     template !== undefined && isDashboardTemplate(template);
 
-  const spinner = ora(
+  const spinner = startSpinner(
     sel.fullStack
       ? "Descargando templates..."
       : `Descargando template ${template!.name}...`
-  ).start();
+  );
 
   if (sel.fullStack) {
     spinner.text = "Creando proyecto...";
@@ -617,7 +706,8 @@ async function createFromSelection(sel: Creation): Promise<void> {
       sel.pm ?? "npm",
       sel.org,
       sel.designSystem,
-      sel.designDashboard
+      sel.designDashboard,
+      sel.wantsGit
     );
     spinner.succeed("Template descargado");
   } else {
@@ -674,21 +764,24 @@ async function createFromSelection(sel: Creation): Promise<void> {
 
     spinner.succeed("Template descargado");
 
-    printSuccess(
-      projectName,
-      template!.name,
-      sel.pm ?? "npm",
-      postInit,
-      sel.useLayerLayout ? layer : undefined
+    console.log(
+      renderSuccessCard({
+        selection: {
+          projectName,
+          template,
+          dashboardApp: sel.dashboardApp,
+          designSystem: sel.designSystem,
+          designDashboard: sel.designDashboard,
+          useLayerLayout: sel.useLayerLayout,
+          wantsGit: sel.wantsGit,
+        },
+        repoRoot: localRepoRoot(),
+        pm: sel.pm ?? "npm",
+        postInit,
+        color: chalk.level > 0,
+        columns: process.stdout.columns ?? 80,
+      })
     );
-
-    if (sel.useLayerLayout) {
-      console.log(
-        chalk.dim(
-          `  Estructura: ${layer}/ (código) · .opencode/, .pi/, .agents/ y specs/ (al mismo nivel)\n`
-        )
-      );
-    }
   }
 
   if (sel.designSystem !== undefined) {
@@ -1291,6 +1384,8 @@ program
           }
           forcedScope = forcedTemplate.layer;
         }
+        const forcedAction: MenuAction | undefined =
+          forcedScope !== undefined ? "project" : undefined;
 
         const appOption = appFlag?.trim();
         const isDashboardArg =
@@ -1396,6 +1491,7 @@ program
 
         const plannedSteps = (answers: FlowAnswers): FlowStepId[] =>
           planSteps({
+            action: answers.action ?? forcedAction,
             scope: answers.scope ?? forcedScope,
             isFullStack: (answers.scope ?? forcedScope) === "fullstack",
             template: answers.template ?? forcedTemplate,
@@ -1547,7 +1643,24 @@ program
           previous: unknown,
           context: FlowStepContext
         ): Promise<StepResult<unknown>> => {
+          if (hasInteractiveTTY() && context.plan !== undefined) {
+            console.log();
+            console.log(
+              renderFlowChrome({
+                step,
+                plan: context.plan,
+                answers: context.answers,
+                color: chalk.level > 0,
+              })
+            );
+            console.log();
+          }
           switch (step) {
+            case "menu":
+              return selectMenuAction({
+                defaultValue: previous as MenuAction | undefined,
+                canGoBack: context.canGoBack,
+              });
             case "scope":
               return selectScope({
                 defaultValue: previous as ProjectScope | undefined,
@@ -1568,6 +1681,7 @@ program
                 defaultValue:
                   typeof previous === "string" ? previous : undefined,
                 canGoBack: context.canGoBack,
+                repoRoot: localRepoRoot(),
               });
             case "design-dashboard": {
               const designSystemChoice =
@@ -1637,6 +1751,49 @@ program
                 defaultValue: previous as boolean | undefined,
                 canGoBack: context.canGoBack,
               });
+            case "summary": {
+              const creation = selection(context.answers);
+              const designTemplate =
+                creation.designSystem !== undefined
+                  ? findTemplate(creation.designSystem)
+                  : undefined;
+              const preview =
+                designTemplate !== undefined &&
+                isDashboardTemplate(designTemplate)
+                  ? await readDesignPreview(localRepoRoot(), designTemplate)
+                  : undefined;
+              const treeSelection: ProjectTreeSelection = {
+                projectName: creation.projectName,
+                fullStack: creation.fullStack,
+                template: creation.template,
+                backendTpl: creation.backendTpl,
+                frontendTpl: creation.frontendTpl,
+                dashboardApp: creation.dashboardApp,
+                designSystem: creation.designSystem,
+                designDashboard: creation.designDashboard,
+                useLayerLayout: creation.useLayerLayout,
+                wantsGit: creation.wantsGit,
+              };
+              console.log();
+              console.log(
+                renderProjectSummaryCard({
+                  selection: treeSelection,
+                  repoRoot: localRepoRoot(),
+                  preview,
+                  color: chalk.level > 0,
+                  columns: process.stdout.columns ?? 80,
+                })
+              );
+              console.log();
+              const result = await askSummaryConfirm({
+                defaultValue:
+                  typeof previous === "boolean" ? previous : true,
+                canGoBack: context.canGoBack,
+              });
+              return result.kind === "value" && result.value === true
+                ? { kind: "value", value: true }
+                : { kind: "back" };
+            }
             case "global-skills":
               // La creación es el punto de no retorno: se hace acá para que la
               // pregunta post-creación siga saliendo después del resumen.
@@ -1651,7 +1808,7 @@ program
         const outcome = await runFlow({
           plan: plannedSteps,
           ask: askStep,
-          answers: { scope: forcedScope },
+          answers: { action: forcedAction, scope: forcedScope },
         });
 
         // Volver en el primer paso no tiene nada que deshacer: se sale en 0.
@@ -1662,21 +1819,17 @@ program
         }
 
         const answers = outcome.answers;
-        const scope = answers.scope ?? forcedScope;
+        const action = answers.action ?? forcedAction ?? "project";
 
-        if (scope === "skills") {
-          // Opción del menú principal: mismo flujo que `fwinit skills`,
-          // completamente interactivo (instalar/eliminar → destinos).
+        if (action === "skills") {
           await runSkillsFlow();
           return;
         }
-        if (scope === "studio") {
-          // Opción del menú principal: mismo servidor que `fwinit studio`,
-          // en esta misma pantalla, con cierre explícito.
+        if (action === "studio") {
           await runStudioFromMenu();
           return;
         }
-        if (scope === "design") {
+        if (action === "design") {
           await runDesignFlow();
           return;
         }

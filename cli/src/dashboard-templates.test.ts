@@ -160,15 +160,23 @@ describe("dashboard flow", () => {
     const md3 = findTemplate("md3")!;
     expect(
       planSteps({
+        action: "project",
         scope: "frontend",
         isFullStack: false,
         template: md3,
         flags: {},
       })
-    ).toEqual(["dashboard-app", "project-name", "git", "global-skills"]);
+    ).toEqual([
+      "dashboard-app",
+      "project-name",
+      "git",
+      "summary",
+      "global-skills",
+    ]);
 
     expect(
       planSteps({
+        action: "project",
         scope: "frontend",
         isFullStack: false,
         template: md3,

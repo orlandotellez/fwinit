@@ -24,7 +24,7 @@ export interface DownloadResult {
 // Descarga y extrae el repo completo una sola vez. Devuelve el repoRoot
 // para que el caller arme los paths de los templates que necesite
 // (1 template para el modo single, 2 para fullstack, mismo zip).
-function localRepoRoot(): string | undefined {
+export function localRepoRoot(): string | undefined {
   try {
     const moduleDir = dirname(fileURLToPath(import.meta.url));
     const candidate = join(moduleDir, "..", "..");

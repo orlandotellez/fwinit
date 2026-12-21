@@ -69,9 +69,9 @@ describe("design system registry", () => {
 });
 
 describe("design system flow", () => {
-  test("scope design plans no steps", () => {
+  test("action design plans no steps", () => {
     expect(
-      planSteps({ scope: "design", isFullStack: false, flags: {} })
+      planSteps({ action: "design", isFullStack: false, flags: {} })
     ).toEqual([]);
   });
 });

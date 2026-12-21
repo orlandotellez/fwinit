@@ -21,7 +21,10 @@ import {
 import type { PackageManager } from "./utils.js";
 import type { ProjectScope } from "./prompts.js";
 
+export type MenuAction = "project" | "design" | "skills" | "studio";
+
 export type FlowStepId =
+  | "menu"
   | "scope"
   | "backend-template"
   | "frontend-template"
@@ -33,6 +36,7 @@ export type FlowStepId =
   | "layer-layout"
   | "flutter-org"
   | "git"
+  | "summary"
   | "global-skills";
 
 /**
@@ -42,6 +46,7 @@ export type FlowStepId =
  * at the right place.
  */
 export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
+  "menu",
   "scope",
   "backend-template",
   "frontend-template",
@@ -53,6 +58,7 @@ export const FLOW_STEP_ORDER: readonly FlowStepId[] = [
   "layer-layout",
   "flutter-org",
   "git",
+  "summary",
   "global-skills",
 ];
 
@@ -103,6 +109,8 @@ export interface FlowFlags {
 
 export interface PlanInput {
   /** Undefined while the main menu was not answered yet. */
+  action?: MenuAction;
+  /** Undefined while the scope was not answered yet. */
   scope?: ProjectScope;
   isFullStack: boolean;
   /** The single, already known template (from the argument). */
@@ -122,13 +130,10 @@ export interface PlanInput {
  * - `layer-layout` only applies to a single-template run.
  */
 export function planSteps(input: PlanInput): FlowStepId[] {
-  const { scope, isFullStack, template, projectName, flags } = input;
+  const { action, scope, isFullStack, template, projectName, flags } = input;
 
-  // Skills, studio and system design delegate to their own flow: choosing
-  // them ends this plan.
-  if (scope === "skills" || scope === "studio" || scope === "design") {
-    return [];
-  }
+  if (action === undefined) return ["menu"];
+  if (action !== "project") return [];
 
   const steps: FlowStepId[] = [];
   if (scope === undefined) steps.push("scope");
@@ -216,6 +221,7 @@ export function planSteps(input: PlanInput): FlowStepId[] {
   // is answered by the flag and the global-skills question is not asked at all.
   if (flags.git === undefined) {
     steps.push("git");
+    steps.push("summary");
     steps.push("global-skills");
   }
 
@@ -227,6 +233,7 @@ export type StepResult<T> = { kind: "value"; value: T } | { kind: "back" };
 
 /** Everything the flow collected. Flags are not stored here (they never get asked). */
 export interface FlowAnswers {
+  action?: MenuAction;
   scope?: ProjectScope;
   template?: Template;
   backendTemplate?: Template;
@@ -247,6 +254,8 @@ export interface FlowStepContext {
   canGoBack: boolean;
   /** Snapshot of what is already answered, for the steps that act on it. */
   answers: Readonly<FlowAnswers>;
+  plan?: readonly FlowStepId[];
+  answered?: readonly FlowStepId[];
 }
 
 export type FlowAsk = (
@@ -290,6 +299,22 @@ export function applyAnswer(
   const next: FlowAnswers = { ...answers };
 
   switch (step) {
+    case "menu": {
+      const action = value as MenuAction;
+      next.action = action;
+      delete next.scope;
+      delete next.template;
+      delete next.backendTemplate;
+      delete next.frontendTemplate;
+      delete next.designSystem;
+      delete next.designDashboard;
+      delete next.dashboardApp;
+      delete next.projectName;
+      delete next.packageManager;
+      delete next.layerLayout;
+      delete next.org;
+      break;
+    }
     case "scope": {
       const scope = value as ProjectScope;
       if (scope === answers.scope) break;
@@ -359,6 +384,8 @@ export function applyAnswer(
     case "git":
       next.git = value as boolean;
       break;
+    case "summary":
+      break;
     case "global-skills":
       next.globalSkills = value as boolean;
       break;
@@ -370,6 +397,8 @@ export function applyAnswer(
 /** The answer a step already has, offered as the prompt default when re-entered. */
 export function answerFor(step: FlowStepId, answers: FlowAnswers): unknown {
   switch (step) {
+    case "menu":
+      return answers.action;
     case "scope":
       return answers.scope;
     case "backend-template":
@@ -424,9 +453,12 @@ export async function runFlow(options: RunFlowOptions): Promise<FlowOutcome> {
   );
 
   while (current !== undefined) {
+    const currentPlan = options.plan(answers);
     const result = await options.ask(current, answerFor(current, answers), {
       canGoBack: answered.length > 0,
       answers,
+      plan: currentPlan,
+      answered: [...answered],
     });
 
     if (result.kind === "back") {

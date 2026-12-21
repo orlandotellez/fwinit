@@ -75,17 +75,17 @@ const flags = [
         class="commands__main"
         label="fwinit · menú interactivo"
         code={`$ fwinit
-? ¿Qué querés crear?
-> Full stack (backend + frontend)
-  Solo backend (API)
-  Solo frontend (app)
-  System design (los ${designSystems.length} sistemas de diseño)
-  Skills globales (instalar / eliminar)
-  Abrir studio (skills instaladas y specs)
+? ¿Qué querés hacer?
+> Crear proyecto (full stack, solo backend o solo frontend)
+  Instalar Sistema de diseño (los ${designSystems.length} sistemas completos)
+  Instalar Skills (instalar o eliminar el bundle global)
+  Abrir Studio (skills instaladas y specs en el navegador)
 
-# full stack: backend + frontend + DB + skills
-# single: una capa, con o sin carpeta de capa
-# design: el sistema de diseño completo en la raíz`}
+# Crear proyecto abre el alcance:
+#   Full stack (backend + frontend)
+#   Solo backend (solo la API)
+#   Solo frontend (solo la app)
+# con argumentos o flags el menú y el alcance no se preguntan`}
       />
 
       <div class="commands__stack">
