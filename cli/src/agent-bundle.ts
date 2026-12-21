@@ -72,6 +72,15 @@ export const AGENT_BUNDLE: AgentBundleEntry[] = [
     required: false,
   },
   {
+    // Galería del sistema de diseño real del proyecto: lee tokens y tema del
+    // stack (Astro, Tauri, React Native, Flutter) y escribe
+    // design-system/<slug>/index.html + design.json. Opcional a propósito:
+    // sólo aplica a proyectos que ya tienen diseño implementado.
+    kind: "skill",
+    dir: "create-design-system",
+    required: false,
+  },
+  {
     // Biblioteca de estilos: skills/design/ con una subskill por estilo y sus
     // commands (/design, /design-<estilo>) que leen specs/frontend/02-design.md.
     // Adentro vive también el catálogo search-driven ui-ux-pro-max (Python

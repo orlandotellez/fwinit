@@ -213,7 +213,7 @@ mi-proyecto/
 ├── backend/          # API (template elegido — trae su DB: Prisma o EF)
 ├── frontend/         # App (template frontend elegido)
 ├── .gitignore        # .atl/ · odd  (.opencode/, .pi/ y .agents/ SÍ se versionan)
-├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt + biblioteca de diseño)
+├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system + biblioteca de diseño)
 ├── .pi/              # Mismo bundle para Pi y Gentle Shell (skills + prompt templates)
 ├── .agents/          # Mismo bundle para Freebuff y agentes Agent Skills
 ├── README.md         # Cómo correr backend y frontend
@@ -279,12 +279,13 @@ El único template que pide una identidad propia es Flutter: `fwinit flutter mi-
 
 ## Skills de opencode
 
-Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, sus comandos y la biblioteca de diseño completa:
+Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, `.opencode/skills/create-design-system`, sus comandos y la biblioteca de diseño completa:
 
 - `/create-prompt <idea>` **detalla tu idea antes de generar las specs**. Toma una descripción suelta (`una tienda de floristería`) y escribe `specs/prompt.md`: el prompt módulo por módulo que escribirías a mano, con pantallas, reglas de negocio, endpoints, modelo de datos y requisitos no funcionales. Las decisiones que tu idea no define van marcadas `[PENDIENTE]` para que las revises. Después `/create-specs` lo consume.
 - `/create-specs <descripción>` genera la carpeta `specs/` solo con documentación: `specs/docs/` (documentación general y el PRD en `03-requisitos-del-producto.md`) y `specs/modules/` con los módulos `backend/`, `db/` y `frontend/` en detalle. No crea tasks.
 - `/create-specs-from-code` hace lo mismo pero sobre un proyecto que **ya existe**: lee el código real y documenta lo que hay. Cada entidad, endpoint, pantalla y tabla queda con su path, y `tasks/` contiene la deuda y los huecos que encuentra (tests faltantes, validación ausente, endpoints sin auth). No inventa nada.
 - `/create-specs` **rutea solo**: si el proyecto ya tiene código con historia de git, pregunta cuál de las dos querés. Si es un scaffold recién generado, va directo a modo proyecto nuevo.
+- `/create-design-system [slug]` lee el diseño real de un proyecto Astro, Flutter, React Native o Tauri (tokens, tema, componentes y pantallas) y genera o actualiza `design-system/<slug>/index.html` + `design.json` con su galería autocontenida. Se ve en la pestaña **Design** del studio como "Este proyecto".
 - `skills/design/` — biblioteca de diseño: 6 estilos curados listos para usar — `dark-luxury`, `docs-starship`, `minimal-dashboard`, `minimal-light`, `neo-brutalist` y `glassmorphism` (cada uno con su `SKILL.md` y `DESIGN.md`) — más el catálogo search-driven `ui-ux-pro-max/`.
 - `/design` y `/design-<estilo>` — comandos para aplicar un sistema de diseño: cargan la skill elegida y leen automáticamente el design system del proyecto en `specs/frontend/02-design.md`.
 - `skills/design/ui-ux-pro-max/` — **catálogo de diseño search-driven** (79 estilos, 192 paletas, 74 pares tipográficos, 119 guidelines de UX, 25 tipos de gráfico y 22 stacks). Se activa sola por descripción — o con `/design-ui-ux-pro-max` — y consulta su base local offline; genera un design system completo (`MASTER.md`) o responde consultas puntuales de UX/accesibilidad. Requiere Python 3 (solo stdlib, sin pip ni red).
@@ -373,9 +374,10 @@ fwinit/
 │   ├── src/
 │   └── package.json
 ├── skills/
-│   ├── create-specs/    # Skill embebida en los proyectos generados
-│   ├── create-prompt/   # Detalla una idea de proyecto nuevo en specs/prompt.md
-│   └── design/          # Biblioteca de skills de diseño (registrada vía skills.paths)
+│   ├── create-specs/           # Skill embebida en los proyectos generados
+│   ├── create-prompt/          # Detalla una idea de proyecto nuevo en specs/prompt.md
+│   ├── create-design-system/   # Galería del sistema de diseño real del proyecto
+│   └── design/                 # Biblioteca de skills de diseño (registrada vía skills.paths)
 │       ├── dark-luxury/
 │       ├── minimal-dashboard/
 │       ├── minimal-light/
