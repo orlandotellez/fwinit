@@ -382,7 +382,7 @@ describe("studio server", () => {
     expect(post.headers.get("allow")).toBe("GET, HEAD");
   });
 
-  test("serves the seven design systems report with gallery metadata", async () => {
+  test("serves the eight design systems report with gallery metadata", async () => {
     const response = await fetch(`${studio.address.url}/api/design`);
     const report = (await response.json()) as {
       available: boolean;
@@ -439,6 +439,7 @@ describe("studio server", () => {
       },
     ]);
 
+    expect(report.systems).toHaveLength(8);
     expect(report.systems.map((system) => system.id)).toEqual([
       "md3",
       "hig",
@@ -447,14 +448,29 @@ describe("studio server", () => {
       "pastel",
       "console",
       "fluent",
+      "cajora",
     ]);
+    expect(report.systems.map((system) => system.id)).toContain("cajora");
     for (const system of report.systems) {
       expect(system.title.length).toBeGreaterThan(0);
       expect(system.brief.length).toBeGreaterThan(0);
       expect(system.galleryAvailable).toBe(true);
-      expect(system.galleryPath).toContain(`material-web/design/${system.id}-gallery/`);
+      if (system.id === "cajora") {
+        expect(system.galleryPath).toBe("cajora-gallery/01-galeria-cajora.html");
+      } else {
+        expect(system.galleryPath).toContain(`material-web/design/${system.id}-gallery/`);
+      }
       expect("apps" in system).toBe(false);
     }
+  });
+
+  test("serves the Cajora design gallery as HTML", async () => {
+    const response = await fetch(`${studio.address.url}/api/design/gallery?system=cajora`);
+    const html = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html).toContain("Cajora · Galería de componentes");
   });
 
   test("serves a design gallery as HTML with an iframe-compatible CSP", async () => {

@@ -171,12 +171,11 @@ async function resolvePublicGallery(
   };
 }
 
-async function resolveGalleryLocation(
+async function resolveGalleryDir(
   repoRoot: string,
-  systemId: string
-): Promise<GalleryLocation> {
-  const dir = join(repoRoot, "material-web", "design", `${systemId}-gallery`);
-  const json = await readGalleryJson(dir);
+  dir: string,
+  json: GalleryDescriptor | null
+): Promise<GalleryLocation | null> {
   let file: string | null = json?.file ?? null;
 
   if (file === null) {
@@ -186,35 +185,57 @@ async function resolveGalleryLocation(
         .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".html"))
         .map((entry) => entry.name)
         .sort();
-      if (htmlFiles.length === 1) file = htmlFiles[0] ?? null;
+      if (htmlFiles.length === 1) {
+        file = htmlFiles[0] ?? null;
+      } else {
+        const galleryFiles = htmlFiles.filter((name) => /^01-galeria-.*\.html$/i.test(name));
+        if (galleryFiles.length === 1) file = galleryFiles[0] ?? null;
+      }
     } catch {
-      return resolvePublicGallery(repoRoot, systemId, json);
+      return null;
     }
   }
 
-  if (file === null || !isGalleryFile(file)) {
-    return resolvePublicGallery(repoRoot, systemId, json);
-  }
+  if (file === null || !isGalleryFile(file)) return null;
 
   const absolutePath = join(dir, file);
   const inside = relative(dir, absolutePath);
-  if (inside.startsWith("..") || inside.includes(sep)) {
-    return resolvePublicGallery(repoRoot, systemId, json);
-  }
+  if (inside.startsWith("..") || inside.includes(sep)) return null;
   try {
     const info = await stat(absolutePath);
-    if (!info.isFile()) {
-      return resolvePublicGallery(repoRoot, systemId, json);
-    }
+    if (!info.isFile()) return null;
   } catch {
-    return resolvePublicGallery(repoRoot, systemId, json);
+    return null;
   }
+
+  const repoRelative = relative(repoRoot, absolutePath);
+  if (repoRelative.startsWith("..")) return null;
 
   return {
     json,
     absolutePath,
-    relativePath: relative(repoRoot, absolutePath).split(sep).join("/"),
+    relativePath: repoRelative.split(sep).join("/"),
   };
+}
+
+async function resolveGalleryLocation(
+  repoRoot: string,
+  systemId: string
+): Promise<GalleryLocation> {
+  const candidates = [
+    join(repoRoot, "material-web", "design", `${systemId}-gallery`),
+    join(repoRoot, `${systemId}-gallery`),
+  ];
+  let descriptor: GalleryDescriptor | null = null;
+
+  for (const dir of candidates) {
+    const json = await readGalleryJson(dir);
+    if (descriptor === null && json !== null) descriptor = json;
+    const resolved = await resolveGalleryDir(repoRoot, dir, json);
+    if (resolved !== null) return resolved;
+  }
+
+  return resolvePublicGallery(repoRoot, systemId, descriptor);
 }
 
 function extractHtmlTitle(html: string): string | null {

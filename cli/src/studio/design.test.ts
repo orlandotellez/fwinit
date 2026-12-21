@@ -9,7 +9,7 @@ import {
 } from "./design.js";
 
 const repoRoot = resolve(import.meta.dir, "../../..");
-const SYSTEMS = ["md3", "hig", "skillset", "skeleton", "pastel", "console", "fluent"];
+const SYSTEMS = ["md3", "hig", "skillset", "skeleton", "pastel", "console", "fluent", "cajora"];
 const GALLERY_FILES: Record<string, string> = {
   md3: "01-galeria-material-design-3.html",
   hig: "01-galeria-hig.html",
@@ -18,6 +18,7 @@ const GALLERY_FILES: Record<string, string> = {
   pastel: "01-galeria-pastel.html",
   console: "01-galeria-console.html",
   fluent: "01-galeria-fluent.html",
+  cajora: "01-galeria-cajora.html",
 };
 
 async function expectGalleryError(
@@ -35,11 +36,12 @@ async function expectGalleryError(
 }
 
 describe("studio design systems", () => {
-  test("report lists the seven systems with gallery metadata found in this repo", async () => {
+  test("report lists the eight systems with gallery metadata found in this repo", async () => {
     const report = await buildDesignReport(repoRoot);
 
     expect(report.available).toBe(true);
     expect(report.repoRoot).toBe(repoRoot);
+    expect(report.systems).toHaveLength(SYSTEMS.length);
     expect(report.systems.map((system) => system.id)).toEqual(SYSTEMS);
 
     for (const system of report.systems) {
@@ -50,7 +52,9 @@ describe("studio design systems", () => {
       expect(system.command).toBe(`fwinit design ${system.id} mi-proyecto`);
       expect(system.galleryAvailable).toBe(true);
       expect(system.galleryPath).toBe(
-        `material-web/design/${system.id}-gallery/${GALLERY_FILES[system.id]}`
+        system.id === "cajora"
+          ? `cajora-gallery/${GALLERY_FILES.cajora}`
+          : `material-web/design/${system.id}-gallery/${GALLERY_FILES[system.id]}`
       );
       expect("apps" in system).toBe(false);
     }
@@ -71,6 +75,16 @@ describe("studio design systems", () => {
     expect(hig?.title).toBe("Apple Human Interface Guidelines · Galería de componentes");
     expect(hig?.brief).toBe(hig?.description);
     expect(hig?.galleryPath).toBe("material-web/design/hig-gallery/01-galeria-hig.html");
+
+    const cajora = report.systems.find((system) => system.id === "cajora");
+    expect(cajora).toMatchObject({
+      name: "CAJORA",
+      title: "Cajora · Galería de componentes",
+      brief:
+        "Página HTML y CSS autocontenida que muestra los tokens y componentes del sistema Cajora, consola comercial oscura con siete temas de acento.",
+      galleryAvailable: true,
+      galleryPath: "cajora-gallery/01-galeria-cajora.html",
+    });
   });
 
   test("report omits the project section when no projectRoot is given", async () => {
@@ -98,6 +112,13 @@ describe("studio design systems", () => {
     expect(typeof html).toBe("string");
     expect(html).toContain("Material Design 3");
     expect(html).toContain("<!DOCTYPE html>");
+  });
+
+  test("readDesignGallery returns the Cajora gallery HTML", async () => {
+    const html = await readDesignGallery(repoRoot, "cajora");
+
+    expect(typeof html).toBe("string");
+    expect(html).toContain("Cajora · Galería de componentes");
   });
 
   test("readDesignGallery rejects malformed, unknown and missing galleries with typed errors", async () => {
@@ -304,6 +325,45 @@ describe("studio project design systems", () => {
 });
 
 describe("studio design fallback", () => {
+  test("resolves a repo-root gallery folder before the landing public fallback", async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } = await import(
+      "node:fs"
+    );
+    const { tmpdir } = await import("node:os");
+    const { join } = await import("node:path");
+    const fakeRepo = mkdtempSync(join(tmpdir(), "fwinit-studio-design-root-gallery-"));
+    try {
+      symlinkSync(resolve(repoRoot, "templates"), join(fakeRepo, "templates"));
+      mkdirSync(join(fakeRepo, "md3-gallery"), { recursive: true });
+      writeFileSync(
+        join(fakeRepo, "md3-gallery", "design.json"),
+        JSON.stringify({
+          title: "Material Design 3 local",
+          brief: "Galería local de MD3",
+          artboards: [{ file: "01-galeria-md3.html" }],
+        })
+      );
+      writeFileSync(
+        join(fakeRepo, "md3-gallery", "01-galeria-md3.html"),
+        "<!DOCTYPE html><html><head><title>Material Design 3 local</title></head></html>"
+      );
+
+      const report = await buildDesignReport(fakeRepo);
+      const md3 = report.systems.find((system) => system.id === "md3");
+      expect(md3).toMatchObject({
+        title: "Material Design 3 local",
+        brief: "Galería local de MD3",
+        galleryAvailable: true,
+        galleryPath: "md3-gallery/01-galeria-md3.html",
+      });
+
+      const html = await readDesignGallery(fakeRepo, "md3");
+      expect(html).toContain("Material Design 3 local");
+    } finally {
+      rmSync(fakeRepo, { recursive: true, force: true });
+    }
+  });
+
   test("falls back to the landing public gallery when material-web is absent", async () => {
     const { mkdtempSync, mkdirSync, rmSync, symlinkSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
