@@ -19,7 +19,7 @@ export const agentSkills: AgentSkill[] = [
     command: '/create-specs',
     summary:
       'Genera la carpeta specs/ de un proyecto nuevo, dividida por capas, con las tareas listas para implementar.',
-    output: 'specs/backend/, specs/db/ y specs/frontend/, cada uno con su checklist de tasks. Si el repo ya tiene historia de git, rutea solo a create-specs-from-code.',
+    output: 'specs/docs/ (descripción, ejecución local y PRD) y specs/modules/ por capa, solo documentación. Si el repo ya tiene historia de git, rutea solo a create-specs-from-code.',
   },
   {
     name: 'create-specs-from-code',
@@ -27,6 +27,13 @@ export const agentSkills: AgentSkill[] = [
     summary:
       'Documenta un proyecto que ya existe leyendo el código real, sin inventar nada.',
     output: 'Cada entidad, endpoint, pantalla y tabla queda con su path, y tasks/ lista la deuda: tests faltantes, validación ausente, endpoints sin auth.',
+  },
+  {
+    name: 'create-design-system',
+    command: '/create-design-system',
+    summary:
+      'Crea el sistema de diseño del proyecto (Astro, Tauri, React Native o Flutter) leyendo el diseño real: tokens, tema, componentes y pantallas.',
+    output: 'design-system/<slug>/index.html (galería HTML+CSS autocontenida con claro/oscuro) y design.json; el studio lo muestra como el sistema de este proyecto.',
   },
 ];
 

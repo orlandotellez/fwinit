@@ -33,7 +33,7 @@ export const facts = {
   backends: 4,
   frontends: 4,
   runtimes: 4,
-  skills: 3,
+  skills: 4,
   designStyles: 6,
   agentDirs: 3,
   globalTargets: 4,
