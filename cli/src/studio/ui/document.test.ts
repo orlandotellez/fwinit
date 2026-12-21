@@ -141,7 +141,7 @@ describe("studio document", () => {
     expect(CLIENT_JS).toContain("Ver sistema del proyecto");
     expect(CLIENT_JS).toContain("Volver a los sistemas");
     expect(CLIENT_JS).toContain("/design-project/");
-    expect(CLIENT_JS).toContain("Este proyecto no tiene design-system/ todavía");
+    expect(CLIENT_JS).toContain("Este proyecto no tiene ningún sistema de diseño");
   });
 
   test("elegir una skill en la lista la abre en el panel derecho de la vista Skills", () => {
@@ -190,5 +190,15 @@ describe("studio design cards preview", () => {
     expect(CLIENT_JS).toContain("design-card__frame");
     expect(STUDIO_CSS).toContain(".design-card__media");
     expect(STUDIO_CSS).toContain("aspect-ratio: 16 / 10");
+  });
+});
+
+describe("studio design empty project state", () => {
+  test("muestra que el proyecto no tiene ningún sistema de diseño y mantiene el catálogo", () => {
+    expect(CLIENT_JS).toContain("Este proyecto no tiene ningún sistema de diseño");
+    expect(CLIENT_JS).toContain("Sin sistema de diseño");
+    expect(CLIENT_JS).not.toContain("no tiene design-system/ todavía");
+    expect(STUDIO_CSS).toContain(".design-hint__title");
+    expect(STUDIO_CSS).toContain(".rail__empty");
   });
 });

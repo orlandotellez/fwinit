@@ -1174,9 +1174,16 @@ export const CLIENT_JS = `
     }
     var project = report.project || { found: false, systems: [] };
     var projectSystems = project.systems || [];
-    if (projectHost && projectSystems.length) {
+    if (projectHost) {
       projectHost.hidden = false;
       projectHost.appendChild(el('p', { class: 'rail__section-title', text: 'Este proyecto' }));
+      if (!projectSystems.length) {
+        projectHost.appendChild(el('p', {
+          class: 'row--empty rail__empty',
+          title: 'Este proyecto no tiene ningún sistema de diseño',
+          text: 'Sin sistema de diseño'
+        }));
+      }
       projectSystems.forEach(function (system, index) {
         var dashboards = system.dashboards || [];
         var metaChildren = [el('span', { class: 'badge badge--project', text: 'proyecto' })];
@@ -1586,10 +1593,13 @@ export const CLIENT_JS = `
       ])
     ]));
     if (!projectSystems.length) {
-      container.appendChild(el('p', {
-        class: 'design-hint',
-        text: 'Este proyecto no tiene design-system/ todavía'
-      }));
+      container.appendChild(el('div', { class: 'design-hint' }, [
+        el('p', { class: 'design-hint__title', text: 'Este proyecto no tiene ningún sistema de diseño' }),
+        el('p', {
+          class: 'design-hint__note',
+          text: 'Elegí uno del catálogo de abajo, copiá uno con fwinit design <sistema> mi-proyecto o creá el tuyo con /create-design-system.'
+        })
+      ]));
     }
     var grid = el('div', { class: 'design-grid' });
     projectSystems.forEach(function (entry) { grid.appendChild(projectDesignCard(entry)); });

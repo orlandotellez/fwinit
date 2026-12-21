@@ -1406,13 +1406,35 @@ button {
 }
 
 .design-hint {
+  display: grid;
+  gap: 4px;
   max-width: 1200px;
   margin: 0 auto var(--space-sm);
-  padding: 10px 14px;
+  padding: 12px 16px;
   border: 1px dashed var(--outline-variant);
   border-radius: var(--shape-m);
+  background: var(--surface-container-low);
   color: var(--on-surface-variant);
   font-size: var(--text-body-small);
+}
+
+.design-hint__title {
+  margin: 0;
+  color: var(--on-surface);
+  font-size: var(--text-title-small);
+  font-weight: 600;
+}
+
+.design-hint__note {
+  margin: 0;
+  color: var(--on-surface-variant);
+}
+
+.rail__empty {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  color: var(--on-surface-variant);
+  font-size: var(--text-label-medium);
 }
 
 .design-card__name {
