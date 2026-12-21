@@ -3,23 +3,37 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const landingRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolve(landingRoot, '..');
 const designRoot = process.env.FWINIT_DESIGN_SRC
   ? resolve(process.env.FWINIT_DESIGN_SRC)
-  : resolve(landingRoot, '..', 'material-web', 'design');
+  : resolve(repoRoot, 'material-web', 'design');
 const outRoot = resolve(landingRoot, 'public', 'sistemas');
 
-if (!existsSync(designRoot)) {
-  console.log(`sync-galleries: sin ${designRoot}; se usan las galerías ya copiadas en public/sistemas`);
+function galleryIds(root) {
+  if (!existsSync(root)) {
+    return [];
+  }
+  return readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name.endsWith('-gallery'))
+    .map((entry) => entry.name.slice(0, -'-gallery'.length));
+}
+
+const ids = [...new Set([...galleryIds(designRoot), ...galleryIds(repoRoot)])];
+const galleries = ids
+  .map((id) => ({
+    id,
+    sourceDir: [resolve(designRoot, `${id}-gallery`), resolve(repoRoot, `${id}-gallery`)].find(
+      (candidate) => existsSync(candidate),
+    ),
+  }))
+  .filter((gallery) => gallery.sourceDir);
+
+if (!galleries.length) {
+  console.log(`sync-galleries: sin galerías en ${designRoot}; se usan las galerías ya copiadas en public/sistemas`);
   process.exit(0);
 }
 
-const galleries = readdirSync(designRoot, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && entry.name.endsWith('-gallery'))
-  .map((entry) => entry.name);
-
-for (const folder of galleries) {
-  const id = folder.slice(0, -'-gallery'.length);
-  const sourceDir = resolve(designRoot, folder);
+for (const { id, sourceDir } of galleries) {
   const metaPath = resolve(sourceDir, 'design.json');
   let file = null;
 
@@ -41,7 +55,7 @@ for (const folder of galleries) {
   }
 
   if (!file) {
-    console.warn(`sync-galleries: ${folder} no tiene HTML de galería`);
+    console.warn(`sync-galleries: ${id}-gallery no tiene HTML de galería`);
     continue;
   }
 
@@ -49,5 +63,5 @@ for (const folder of galleries) {
   rmSync(targetDir, { recursive: true, force: true });
   mkdirSync(targetDir, { recursive: true });
   cpSync(resolve(sourceDir, file), resolve(targetDir, 'index.html'));
-  console.log(`sync-galleries: ${id} ← ${folder}/${file}`);
+  console.log(`sync-galleries: ${id} ← ${sourceDir}/${file}`);
 }

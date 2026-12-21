@@ -1,9 +1,9 @@
 ---
-// Sección de los 7 sistemas de diseño de templates/: preview, tagline, comando fwinit design y links a demo y catálogo.
+// Sección de los sistemas de diseño de templates/: preview, tagline, comando fwinit design y links a demo y catálogo.
 import { ArrowRight } from 'lucide-astro';
 import SectionHead from '../components/SectionHead.astro';
 import DesignSystemCard from '../components/DesignSystemCard.astro';
-import { dashboards, designSystems } from '../data/dashboards';
+import { apps, dashboards, designSystems } from '../data/dashboards';
 ---
 
 <section class="section" id="system-design" aria-labelledby="design-systems-title">
@@ -11,7 +11,7 @@ import { dashboards, designSystems } from '../data/dashboards';
     <SectionHead
       eyebrow={`${designSystems.length} sistemas de diseño`}
       title="Elegí el sistema de diseño y llevate el proyecto completo"
-      lede="Siete sistemas con las 8 apps de gestión y su template.json. fwinit design los copia enteros en la raíz del proyecto nuevo."
+      lede={`${designSystems.length} sistemas con las ${apps.length} apps de gestión y su template.json. fwinit design los copia enteros en la raíz del proyecto nuevo.`}
       id="design-systems-title"
     />
 

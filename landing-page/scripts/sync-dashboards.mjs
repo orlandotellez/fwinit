@@ -18,6 +18,7 @@ const systems = [
   ['PASTEL', 'pastel'],
   ['CONSOLE', 'console'],
   ['FLUENT', 'fluent'],
+  ['CAJORA', 'cajora'],
 ];
 
 const apps = [

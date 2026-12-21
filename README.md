@@ -156,22 +156,22 @@ La interfaz usa el mismo sistema Material Design 3 que la landing page: paleta r
 > Full stack (backend + frontend)
   Solo backend (API)
   Solo frontend (app)
-  System design (los 7 sistemas de diseño)
+  System design (los 8 sistemas de diseño)
   Skills globales (instalar / eliminar)
   Abrir studio (skills instaladas y specs en el navegador)
 ```
 
 - **Full stack**: te pregunta primero el backend y después el frontend, luego el sistema de diseño, y arma el monorepo completo.
 - **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el package manager y el layout. Solo frontend pregunta además el sistema de diseño después de elegir el template. Solo frontend ya no lista los 7 dashboards en el menú: esos se instalan con **System design** o con `fwinit <sistema> <app> <nombre>`.
-- **Sistema de diseño**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 7 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`). Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
+- **Sistema de diseño**: al elegir un template de frontend (Solo frontend o Full stack, nunca dashboards ni solo backend), pregunta `¿Qué sistema de diseño querés usar?` con **Ninguno** primero y los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`). Si elegís uno, copia su galería a `design-system/<id>/index.html` (más `design.json` cuando existe); con **Ninguno** no copia nada. El flag `--design-system <sistema|none>` saltea la pregunta y, sin TTY y sin flag, se asume `none`.
 - **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`). Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`).
-- **System design**: elegís uno de los 7 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
+- **System design**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills.
 - **Skills globales**: instala o elimina el bundle de skills en los destinos globales.
 - **Abrir studio**: abre el mismo studio de `fwinit studio` en el navegador, muestra la URL y te deja volver a abrirlo o cerrarlo desde el menú (`Cerrar el studio` libera el puerto y sale; `Ctrl+C` hace lo mismo).
 
-### Dashboards estáticos (7 sistemas × 8 apps)
+### Dashboards estáticos (8 sistemas × 8 apps)
 
-Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
+Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent` y `cajora` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
 
 ```bash
 fwinit md3 barberia mi-panel            # copia templates/MD3/barberia/ → mi-panel/
@@ -187,7 +187,7 @@ fwinit md3 mi-panel                     # sin app: la pregunta en modo interacti
 
 ### Sistemas de diseño completos (`fwinit design`)
 
-Los 7 sistemas de diseño (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent`) también se descargan enteros en la raíz del proyecto nuevo con un solo comando:
+Los 8 sistemas de diseño (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent` y `cajora`) también se descargan enteros en la raíz del proyecto nuevo con un solo comando:
 
 ```bash
 fwinit design md3 mi-proyecto
@@ -270,8 +270,9 @@ Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fw
 | `pastel` | frontend | Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build | node |
 | `console` | frontend | Dashboards estáticos de Console estilo opencode: 8 apps en HTML, CSS y JS, sin build | node |
 | `fluent` | frontend | Dashboards estáticos de Fluent 2 Microsoft: 8 apps en HTML, CSS y JS, sin build | node |
+| `cajora` | frontend | Dashboards estáticos de Cajora: 8 apps en HTML, CSS y JS, sin build | node |
 
-Los siete templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
+Los ocho templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
 
 La capa y el runtime son metadata de cada template (`layer` y `runtime` en `templates/<TEMPLATE>/template.json`), pero **el template se registra en `cli/src/templates.ts`**: el `template.json` documenta y aporta los comandos de `postInit`, no resuelve el alias. Para sumar un template nuevo alcanzan la carpeta, su `template.json` y su entrada en `TEMPLATES`.
 
@@ -400,7 +401,8 @@ fwinit/
 │   ├── SKELETON/        # Dashboards estáticos Skeleton (8 apps, frontend)
 │   ├── PASTEL/          # Dashboards estáticos Pastel (8 apps, frontend)
 │   ├── CONSOLE/         # Dashboards estáticos Console (8 apps, frontend)
-│   └── FLUENT/          # Dashboards estáticos Fluent 2 (8 apps, frontend)
+│   ├── FLUENT/          # Dashboards estáticos Fluent 2 (8 apps, frontend)
+│   └── CAJORA/          # Dashboards estáticos Cajora (8 apps, frontend)
 └── README.md
 ```
 

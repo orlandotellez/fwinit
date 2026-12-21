@@ -8,6 +8,7 @@ export const designSystemIds = [
   'pastel',
   'console',
   'fluent',
+  'cajora',
 ] as const;
 
 export type DesignSystemId = (typeof designSystemIds)[number];
@@ -87,6 +88,12 @@ export const designSystems: readonly DesignSystem[] = [
     name: 'Fluent 2 · Microsoft',
     tagline:
       'Tokens alias de Fluent 2, Segoe UI Variable, tarjetas con sombra en capas y rampas de marca.',
+  },
+  {
+    id: 'cajora',
+    name: 'Cajora · consola comercial',
+    tagline:
+      'Consola comercial oscura con siete temas de acento que cambian el tinte de superficie y el acento, no la estructura.',
   },
 ];
 
@@ -183,6 +190,19 @@ const descriptions: Record<DesignSystemId, Record<AppId, string>> = {
     rrhh: 'Equipo, fichaje, comisiones y liquidación.',
     crm: 'Pipeline de leads, clientes, campañas y puntos.',
   },
+  cajora: {
+    agenda: 'Home con ocupación semanal, turnos de la semana, barberos y ajustes.',
+    barberia:
+      'Resumen con ocupación semanal, caja de hoy, turnos, clientes, equipo, servicios y ajustes.',
+    crm: 'Pipeline con embudo de captación, clientes, puntos, campañas y ajustes.',
+    finanzas:
+      'Home de Grupo La Navaja con facturación mensual, margen neto, flujo de caja y cuentas a cobrar y pagar.',
+    inventario:
+      'Resumen del depósito con cobertura, alertas de stock, productos, movimientos, proveedores y órdenes de compra.',
+    pos: 'Vender con catálogo y ticket, ventas del día, caja del turno y ajustes.',
+    restaurante: 'Salón con mesas y cobros, cocina KDS, menú y ajustes.',
+    rrhh: 'Home de personal con presentismo y equipo de hoy, fichaje con reloj, comisiones y liquidación.',
+  },
 };
 
 export const dashboards: readonly Dashboard[] = designSystems.flatMap((system) =>
@@ -193,7 +213,10 @@ export const dashboards: readonly Dashboard[] = designSystems.flatMap((system) =
     app: app.id,
     appLabel: app.label,
     description: descriptions[system.id][app.id],
-    image: `/templates/${system.id}/${app.id}.webp`,
+    image:
+      system.id === 'cajora'
+        ? `/templates/cajora/${app.id}.svg`
+        : `/templates/${system.id}/${app.id}.webp`,
     command: `fwinit ${system.id} ${app.id} mi-${app.id}`,
     demoUrl: `/dashboards/${system.id}/${app.id}/`,
   })),
