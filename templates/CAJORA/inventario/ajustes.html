@@ -1,0 +1,276 @@
+<!-- Inventario Cajora: ajustes de apariencia, datos del negocio, depósitos y reglas del inventario. -->
+<!doctype html>
+<html lang="es" data-accent="verde">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ajustes · Depósito Cajora</title>
+<script>
+(function () {
+  try {
+    var a = localStorage.getItem('cajora-accent');
+    if (a && a !== 'verde' && /^(zafiro|turquesa|ambar|purpura|carmesi|grafito)$/.test(a)) {
+      document.documentElement.setAttribute('data-accent', a);
+    }
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="assets/cajora.css">
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute" focusable="false"><defs>
+<symbol id="i-cookie" viewBox="0 0 100 100"><path d="M50 12a38 38 0 1 0 38 38c-14 0-22-8-22-22 0-9-7-16-16-16Z"/><circle cx="38" cy="44" r="4"/><circle cx="54" cy="62" r="4"/><circle cx="62" cy="42" r="3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.8 12 3.5l9 7.3V20a1 1 0 0 1-1 1h-5v-6.5H9V21H4a1 1 0 0 1-1-1z"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+<symbol id="i-wallet" viewBox="0 0 24 24"><path d="M4 8h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z"/><path d="M4 8V6a1 1 0 0 1 1-1h11M16 13.5h2"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.8M17.5 20a5.4 5.4 0 0 0-2-4.2"/></symbol>
+<symbol id="i-boxes" viewBox="0 0 24 24"><path d="M12 3 4 7l8 4 8-4Z"/><path d="M4 7v6l8 4 8-4V7M12 11v10"/></symbol>
+<symbol id="i-catalog" viewBox="0 0 24 24"><path d="M5 8h14l-1 11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h.1a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3M20 16V6"/></symbol>
+<symbol id="i-trend" viewBox="0 0 24 24"><path d="M4 17 10 11l4 3 6-7M15 7h5v5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+<symbol id="i-warning" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5A1 1 0 0 0 3.7 21h16.6a1 1 0 0 0 .9-1.5Z"/><path d="M12 10v4.5M12 17.6v.1"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17Z"/><path d="m14 8 3 3"/></symbol>
+<symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+<symbol id="i-dollar" viewBox="0 0 24 24"><path d="M12 3v18M16 7.5c0-1.7-1.8-2.7-4-2.7s-4 1-4 2.8 1.8 2.4 4 3 4 1.4 4 3.2-1.8 2.8-4 2.8-4-1-4-2.8"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></symbol>
+<symbol id="i-scan" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M12 7v10M16 9v6"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14"/></symbol>
+<symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9 5.5 4h13L20 9M4 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0M5 11v9h14v-9M10 20v-5h4v5"/></symbol>
+<symbol id="i-command" viewBox="0 0 24 24"><path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3Z"/></symbol>
+<symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+<symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></symbol>
+<symbol id="i-audit" viewBox="0 0 24 24"><path d="M8 4h8a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M9 9h6M9 13h6M9 17h4"/></symbol>
+</defs></svg>
+<div class="app">
+  <aside class="side" aria-label="Principal">
+    <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>CajoraPOS</span></a>
+    <div class="ws"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg><span><strong>La Navaja</strong> · Inventario</span></div>
+    <nav aria-label="Secciones">
+      <div class="nav-group">
+        <span class="nav-title">Operación</span>
+        <a class="nav-item" href="index.html"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Resumen</a>
+        <a class="nav-item" href="productos.html"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg>Productos</a>
+        <a class="nav-item" href="movimientos.html"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>Movimientos</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-title">Registros</span>
+        <a class="nav-item" href="proveedores.html"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>Proveedores</a>
+        <a class="nav-item" href="ordenes.html"><svg class="ic" aria-hidden="true"><use href="#i-audit"/></svg>Órdenes</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-title">Administración</span>
+        <a class="nav-item is-active" href="ajustes.html" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Ajustes</a>
+      </div>
+    </nav>
+    <div class="side-foot">
+      <div class="storeblock"><span class="store-logo">L</span><span><strong>La Navaja</strong><small>Sucursal centro</small></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+      <div class="userblock"><span class="avatar">NS</span><span><strong>Nicolás Suárez</strong><small>admin@lanavaja.com · Administrador</small></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+    </div>
+  </aside>
+  <header class="mhead">
+    <button class="icon-btn" type="button" data-open-drawer aria-label="Abrir menú"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>CajoraPOS</span></a>
+    <span class="avatar">NS</span>
+  </header>
+  <main class="wrap">
+    <section class="panel">
+      <header class="phead">
+        <span class="ghicon"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg></span>
+        <div>
+          <h1>Ajustes</h1>
+          <p class="sub">Datos del negocio, apariencia y configuración</p>
+        </div>
+        <div class="actions">
+          <span class="badge badge-neutral">La Navaja · Sucursal centro</span>
+        </div>
+      </header>
+      <div class="tabs" role="tablist" aria-label="Secciones de ajustes">
+        <button class="tab" type="button" role="tab" id="tab-apariencia" aria-controls="panel-apariencia" aria-selected="true">Apariencia</button>
+        <button class="tab" type="button" role="tab" id="tab-negocio" aria-controls="panel-negocio" aria-selected="false" tabindex="-1">Negocio</button>
+        <button class="tab" type="button" role="tab" id="tab-depositos" aria-controls="panel-depositos" aria-selected="false" tabindex="-1">Depósitos</button>
+        <button class="tab" type="button" role="tab" id="tab-reglas" aria-controls="panel-reglas" aria-selected="false" tabindex="-1">Reglas</button>
+      </div>
+      <div class="tabpanel" id="panel-apariencia" role="tabpanel" aria-labelledby="tab-apariencia">
+        <div class="box">
+          <div class="box-head">
+            <div><h2>Apariencia</h2><p class="src">Tema oscuro con siete acentos</p></div>
+            <span class="badge badge-neutral" data-current-theme>Oscuro · Verde</span>
+          </div>
+          <p class="group-label">Temas de acento</p>
+          <div class="theme-grid">
+            <button class="theme-card" type="button" data-accent-option="verde" aria-pressed="true"><span class="th-head"><span class="th-dot" style="background:#2f9e63"></span>Verde</span><span class="th-bar"><span style="background:#080d0a"></span><span style="background:#0f1613"></span><span style="background:#2f9e63"></span></span><small>Original de las capturas · por defecto</small></button>
+            <button class="theme-card" type="button" data-accent-option="zafiro" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#3a86e0"></span>Zafiro</span><span class="th-bar"><span style="background:#080b11"></span><span style="background:#0e1520"></span><span style="background:#3a86e0"></span></span><small>Azul frío para mostrador y bodega</small></button>
+            <button class="theme-card" type="button" data-accent-option="turquesa" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#2aa79b"></span>Turquesa</span><span class="th-bar"><span style="background:#06100f"></span><span style="background:#0b1716"></span><span style="background:#2aa79b"></span></span><small>Verde azulado, intermedio entre verde y zafiro</small></button>
+            <button class="theme-card" type="button" data-accent-option="ambar" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#d99a2b"></span>Ámbar</span><span class="th-bar"><span style="background:#0e0b07"></span><span style="background:#17130d"></span><span style="background:#d99a2b"></span></span><small>Cálido para panadería, cafetería y restaurante</small></button>
+            <button class="theme-card" type="button" data-accent-option="purpura" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#8a6be6"></span>Púrpura</span><span class="th-bar"><span style="background:#0b0911"></span><span style="background:#120f1b"></span><span style="background:#8a6be6"></span></span><small>Violeta nocturno para servicios y agenda</small></button>
+            <button class="theme-card" type="button" data-accent-option="carmesi" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#d64f5c"></span>Carmesí</span><span class="th-bar"><span style="background:#100809"></span><span style="background:#181011"></span><span style="background:#d64f5c"></span></span><small>Rojo profundo para alertas y cobranzas</small></button>
+            <button class="theme-card" type="button" data-accent-option="grafito" aria-pressed="false"><span class="th-head"><span class="th-dot" style="background:#a3b0bd"></span>Grafito</span><span class="th-bar"><span style="background:#0b0d0f"></span><span style="background:#111417"></span><span style="background:#a3b0bd"></span></span><small>Neutro monocromo para informes impresos</small></button>
+          </div>
+        </div>
+      </div>
+      <div class="tabpanel" id="panel-negocio" role="tabpanel" aria-labelledby="tab-negocio" hidden>
+        <div class="box">
+          <div class="box-head"><div><h2>Negocio</h2><p class="src">Datos que aparecen en el ticket y en los reportes</p></div></div>
+          <form class="formgrid">
+            <div class="field">
+              <label for="neg-nombre">Nombre del negocio</label>
+              <input class="input" id="neg-nombre" type="text" value="La Navaja">
+            </div>
+            <div class="field">
+              <label for="neg-sucursal">Sucursal</label>
+              <input class="input" id="neg-sucursal" type="text" value="Sucursal centro">
+            </div>
+            <div class="field">
+              <label for="neg-telefono">Teléfono</label>
+              <input class="input" id="neg-telefono" type="tel" value="+505 8810 2200">
+            </div>
+            <div class="field">
+              <label for="neg-direccion">Dirección</label>
+              <input class="input" id="neg-direccion" type="text" value="Barrio Bolonia, Managua">
+            </div>
+            <div class="field">
+              <label for="neg-moneda">Moneda</label>
+              <div class="select-wrap">
+                <select class="select" id="neg-moneda">
+                  <option value="cs">C$ Córdoba</option>
+                  <option value="usd">$ Dólar</option>
+                </select>
+                <svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+              </div>
+            </div>
+            <div class="field">
+              <label for="neg-pie">Pie del ticket</label>
+              <input class="input" id="neg-pie" type="text" value="¡Gracias por tu compra!">
+            </div>
+            <div class="full">
+              <button class="btn btn-primary" type="button" data-toast="Datos guardados">Guardar cambios</button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <div class="tabpanel" id="panel-depositos" role="tabpanel" aria-labelledby="tab-depositos" hidden>
+        <div class="box">
+          <div class="box-head"><div><h2>Depósitos</h2><p class="src">Espacios disponibles para almacenar inventario</p></div></div>
+          <div class="rows">
+            <div class="srow">
+              <span class="sicon blue"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg></span>
+              <span class="srow-text"><strong>Central</strong><small>Depósito principal</small></span>
+              <span class="end">68 % ocupado</span>
+              <button class="btn btn-outline btn-sm" type="button" data-toast="Depósito Central en edición">Editar</button>
+            </div>
+            <div class="srow">
+              <span class="sicon green"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg></span>
+              <span class="srow-text"><strong>Tienda</strong><small>Mostrador y venta directa</small></span>
+              <span class="end">42 % ocupado</span>
+              <button class="btn btn-outline btn-sm" type="button" data-toast="Depósito Tienda en edición">Editar</button>
+            </div>
+            <div class="srow">
+              <span class="sicon amber"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg></span>
+              <span class="srow-text"><strong>Tránsito</strong><small>Mercadería en camino</small></span>
+              <span class="badge badge-ok">Habilitado</span>
+              <button class="btn btn-outline btn-sm" type="button" data-toast="Depósito Tránsito en edición">Editar</button>
+            </div>
+            <div class="srow">
+              <span class="sicon purple"><svg class="ic" aria-hidden="true"><use href="#i-command"/></svg></span>
+              <span class="srow-text"><strong>Devoluciones</strong><small>Stock en revisión</small></span>
+              <span class="badge badge-neutral">Sin uso</span>
+              <button class="btn btn-outline btn-sm" type="button" data-toast="Depósito Devoluciones en edición">Editar</button>
+            </div>
+          </div>
+          <p class="src" style="margin:12px 0 0">Capacidad total: 68 % ocupado · los cambios se aplican a los movimientos nuevos.</p>
+        </div>
+      </div>
+      <div class="tabpanel" id="panel-reglas" role="tabpanel" aria-labelledby="tab-reglas" hidden>
+        <div class="box">
+          <div class="box-head"><div><h2>Reglas</h2><p class="src">Comportamiento del inventario y del panel</p></div></div>
+          <div class="rows">
+            <div class="srow">
+              <span class="sicon amber"><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg></span>
+              <span class="srow-text"><strong>Alertas de stock</strong><small>Avisar cuando cae bajo el mínimo</small></span>
+              <label class="switch"><input type="checkbox" checked aria-label="Alertas de stock"><span class="track"></span></label>
+            </div>
+            <div class="srow">
+              <span class="sicon green"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg></span>
+              <span class="srow-text"><strong>Reposición automática</strong><small>Generar orden al llegar al mínimo</small></span>
+              <label class="switch"><input type="checkbox" checked aria-label="Reposición automática"><span class="track"></span></label>
+            </div>
+            <div class="srow">
+              <span class="sicon blue"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg></span>
+              <span class="srow-text"><strong>Aviso al proveedor</strong><small>Enviar la orden por email</small></span>
+              <label class="switch"><input type="checkbox" checked aria-label="Aviso al proveedor"><span class="track"></span></label>
+            </div>
+            <div class="srow">
+              <span class="sicon purple"><svg class="ic" aria-hidden="true"><use href="#i-command"/></svg></span>
+              <span class="srow-text"><strong>Redondear cantidades</strong><small>Al múltiplo de 10</small></span>
+              <label class="switch"><input type="checkbox" aria-label="Redondear cantidades"><span class="track"></span></label>
+            </div>
+            <div class="srow">
+              <span class="sicon green"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg></span>
+              <span class="srow-text"><strong>Incluir logo en el recibo</strong><small>Mostrar el logo del negocio en el ticket impreso</small></span>
+              <label class="switch"><input type="checkbox" checked aria-label="Incluir logo en el recibo"><span class="track"></span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<dialog class="drawer" id="drawer" aria-label="Todas las secciones">
+  <div class="box-head">
+    <a class="brand" href="index.html"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>CajoraPOS</span></a>
+    <button class="icon-btn" type="button" data-close aria-label="Cerrar menú"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="ws"><svg class="ic" aria-hidden="true"><use href="#i-store"/></svg><span><strong>La Navaja</strong> · Inventario</span></div>
+  <nav aria-label="Secciones móvil">
+    <div class="nav-group">
+      <span class="nav-title">Operación</span>
+      <a class="nav-item" href="index.html"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg>Resumen</a>
+      <a class="nav-item" href="productos.html"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg>Productos</a>
+      <a class="nav-item" href="movimientos.html"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>Movimientos</a>
+    </div>
+    <div class="nav-group">
+      <span class="nav-title">Registros</span>
+      <a class="nav-item" href="proveedores.html"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>Proveedores</a>
+      <a class="nav-item" href="ordenes.html"><svg class="ic" aria-hidden="true"><use href="#i-audit"/></svg>Órdenes</a>
+    </div>
+    <div class="nav-group">
+      <span class="nav-title">Administración</span>
+      <a class="nav-item is-active" href="ajustes.html" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Ajustes</a>
+    </div>
+  </nav>
+  <div class="side-foot">
+    <div class="storeblock"><span class="store-logo">L</span><span><strong>La Navaja</strong><small>Sucursal centro</small></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+    <div class="userblock"><span class="avatar">NS</span><span><strong>Nicolás Suárez</strong><small>admin@lanavaja.com · Administrador</small></span><svg class="ic" aria-hidden="true"><use href="#i-chevron-down"/></svg></div>
+  </div>
+</dialog>
+<dialog class="sheet" id="sheet" aria-label="Acciones rápidas">
+  <header><h2>Acciones rápidas</h2><button class="icon-btn" type="button" data-close aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></header>
+  <div class="sheet-actions">
+    <button type="button" data-close data-toast="Entrada registrada"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Registrar entrada</button>
+    <button type="button" data-close data-toast="Salida registrada"><svg class="ic" aria-hidden="true"><use href="#i-minus"/></svg>Registrar salida</button>
+    <button type="button" data-close data-toast="Producto nuevo listo para cargar"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg>Nuevo producto</button>
+    <button type="button" data-close data-toast="Orden de compra creada"><svg class="ic" aria-hidden="true"><use href="#i-audit"/></svg>Nueva orden</button>
+  </div>
+</dialog>
+<nav class="mtabs" aria-label="Navegación principal">
+  <a href="index.html"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Resumen</span></a>
+  <a href="productos.html"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg><span>Productos</span></a>
+  <button class="fab" type="button" data-open-sheet aria-label="Acciones rápidas"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+  <a href="movimientos.html"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Movimientos</span></a>
+  <a class="is-active" href="ajustes.html" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+</nav>
+<div class="toast" role="status" aria-live="polite" data-toast-box></div>
+<script src="assets/app.js"></script>
+</body>
+</html>

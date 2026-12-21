@@ -58,6 +58,17 @@ describe("registro de Flutter", () => {
   });
 });
 
+describe("registro de Cajora", () => {
+  test("el alias de Cajora resuelve a la misma entrada", () => {
+    const cajora = findTemplate("cajora");
+    expect(cajora).toBeDefined();
+    expect(findTemplate("CAJORA")).toBe(cajora!);
+    expect(cajora!.folder).toBe("CAJORA");
+    expect(cajora!.runtime).toBe("node");
+    expect(cajora!.layer).toBe("frontend");
+  });
+});
+
 describe("invariante de registro de TEMPLATES", () => {
   test("cada entrada apunta a una carpeta real con template.json consistente", async () => {
     expect(TEMPLATES.length).toBeGreaterThan(0);

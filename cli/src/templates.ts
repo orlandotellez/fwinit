@@ -163,6 +163,16 @@ export const TEMPLATES: Template[] = [
     layer: "frontend",
     apps: DASHBOARD_APPS,
   },
+  {
+    name: "CAJORA",
+    alias: ["cajora"],
+    description:
+      "Dashboards estáticos de Cajora: 8 apps en HTML, CSS y JS, sin build",
+    folder: "CAJORA",
+    runtime: "node",
+    layer: "frontend",
+    apps: DASHBOARD_APPS,
+  },
 ];
 
 export function getTemplatesByLayer(layer: TemplateLayer): Template[] {

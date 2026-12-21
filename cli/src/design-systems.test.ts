@@ -24,6 +24,7 @@ const DESIGN_SYSTEMS = [
   "pastel",
   "console",
   "fluent",
+  "cajora",
 ] as const;
 const DESIGN_APPS = [
   "barberia",
@@ -60,7 +61,7 @@ afterEach(() => {
 });
 
 describe("design system registry", () => {
-  test("returns the seven systems in registry order", () => {
+  test("returns the eight systems in registry order", () => {
     expect(
       getDesignSystemTemplates().map((tpl) => tpl.folder.toLowerCase())
     ).toEqual([...DESIGN_SYSTEMS]);
@@ -207,7 +208,7 @@ describe("project design system flow", () => {
     expect(existsSync(join(cwd, "mi-app"))).toBe(false);
   });
 
-  test("--dashboard pos without a real design system exits 1 listing the seven systems", () => {
+  test("--dashboard pos without a real design system exits 1 listing the eight systems", () => {
     for (const extra of [["--design-system", "none"], []]) {
       const cwd = tempWorkspace();
       const result = runCli(
@@ -255,7 +256,7 @@ describe("project design system flow", () => {
     expect(existsSync(join(cwd, "mi-app", "design-system"))).toBe(false);
   });
 
-  test("--design-system fantasma exits 1 listing none and the seven systems and creates nothing", () => {
+  test("--design-system fantasma exits 1 listing none and the eight systems and creates nothing", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       [
@@ -366,7 +367,7 @@ describe("fwinit design", () => {
     expect(existsSync(join(project, "frontend"))).toBe(false);
   });
 
-  test("without TTY and without args exits 1 listing the seven systems and creates nothing", () => {
+  test("without TTY and without args exits 1 listing the eight systems and creates nothing", () => {
     const cwd = tempWorkspace();
     const result = runCli(["design", "--no-color"], cwd);
     expect(result.status).toBe(1);
@@ -377,7 +378,7 @@ describe("fwinit design", () => {
     expect(existsSync(join(cwd, "mi-design"))).toBe(false);
   });
 
-  test("an unknown system exits 1 listing the seven valid systems", () => {
+  test("an unknown system exits 1 listing the eight valid systems", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       ["design", "fantasma", "mi-design", "--no-color"],
@@ -392,7 +393,7 @@ describe("fwinit design", () => {
     expect(existsSync(join(cwd, "mi-design"))).toBe(false);
   });
 
-  test("a non design-system template exits 1 listing the seven valid systems", () => {
+  test("a non design-system template exits 1 listing the eight valid systems", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       ["design", "astro", "mi-design", "--no-color"],
@@ -407,7 +408,7 @@ describe("fwinit design", () => {
     expect(existsSync(join(cwd, "mi-design"))).toBe(false);
   });
 
-  test("without TTY and without a name exits 1 listing the seven systems and creates nothing", () => {
+  test("without TTY and without a name exits 1 listing the eight systems and creates nothing", () => {
     const cwd = tempWorkspace();
     const result = runCli(["design", "md3", "--no-color"], cwd);
     expect(result.status).toBe(1);
@@ -417,6 +418,69 @@ describe("fwinit design", () => {
     }
     expect(existsSync(join(cwd, "md3"))).toBe(false);
     expect(existsSync(join(cwd, "mi-design"))).toBe(false);
+  });
+
+  test("--design-system cajora --dashboard pos copies the gallery and dashboard", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      [
+        "astro",
+        "mi-app",
+        "--design-system",
+        "cajora",
+        "--dashboard",
+        "pos",
+        "--pm",
+        "pnpm",
+        "--no-git",
+        "--no-color",
+      ],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+
+    const project = join(cwd, "mi-app");
+    const htmlPath = join(project, "design-system", "cajora", "index.html");
+    expect(existsSync(htmlPath)).toBe(true);
+    expect(
+      existsSync(join(project, "design-system", "cajora", "design.json"))
+    ).toBe(true);
+    expect(readFileSync(htmlPath, "utf-8")).toContain(
+      "Cajora · Galería de componentes"
+    );
+    const dashboardDir = join(
+      project,
+      "design-system",
+      "cajora",
+      "dashboard",
+      "pos"
+    );
+    expect(existsSync(join(dashboardDir, "index.html"))).toBe(true);
+    expect(readFileSync(join(dashboardDir, "index.html"), "utf-8")).toContain(
+      "Punto de venta"
+    );
+    expect(existsSync(join(dashboardDir, "assets", "cajora.css"))).toBe(true);
+    expect(existsSync(join(dashboardDir, "assets", "app.js"))).toBe(true);
+  });
+
+  test("fwinit design cajora mi-design copies the complete system to the project root", () => {
+    const cwd = tempWorkspace();
+    const result = runCli(
+      ["design", "cajora", "mi-design", "--no-git", "--no-color"],
+      cwd
+    );
+    expect(result.status, result.stderr).toBe(0);
+
+    const project = join(cwd, "mi-design");
+    expect(existsSync(join(project, "template.json"))).toBe(true);
+    for (const app of DESIGN_APPS) {
+      expect(existsSync(join(project, app, "index.html")), `${app}/index.html`).toBe(
+        true
+      );
+      expect(existsSync(join(project, app, "assets")), `${app}/assets`).toBe(
+        true
+      );
+    }
   });
 
   test("existing dashboard behavior stays green", () => {

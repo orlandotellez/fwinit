@@ -1,0 +1,13 @@
+{
+  "title": "Cajora · Galería de componentes",
+  "brief": "Página HTML y CSS autocontenida que muestra los tokens y componentes del sistema Cajora, consola comercial oscura con siete temas de acento.",
+  "artboards": [
+    {
+      "file": "01-galeria-cajora.html",
+      "title": "Galería completa Cajora",
+      "tradeoff": "Catálogo navegable en una sola página con siete temas de acento; el tema cambia el tinte de superficie y el acento, no la estructura",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

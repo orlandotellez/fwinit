@@ -413,47 +413,48 @@ async function copyDesignSystemGallery(
   systemId: string,
   projectPath: string
 ): Promise<void> {
-  const sourceDir = join(
-    repoRoot,
-    "material-web",
-    "design",
-    `${systemId}-gallery`
-  );
-  let entries: string[] = [];
-  let hasDesignJson = false;
-  let htmlFile: string | undefined;
-  try {
-    entries = (await readdir(sourceDir, { withFileTypes: true }))
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name);
-    hasDesignJson = entries.includes("design.json");
-    if (hasDesignJson) {
-      try {
-        const parsed = JSON.parse(
-          await readFile(join(sourceDir, "design.json"), "utf-8")
-        ) as { artboards?: Array<{ file?: unknown }> };
-        const candidate = parsed.artboards?.[0]?.file;
-        if (typeof candidate === "string" && entries.includes(candidate)) {
-          htmlFile = candidate;
-        }
-      } catch {}
-    }
-    if (htmlFile === undefined) {
-      const galleryFiles = entries
-        .filter((name) => /^01-galeria-.*\.html$/.test(name))
-        .sort();
-      if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
-    }
-  } catch {}
-
+  const candidateDirs = [
+    join(repoRoot, "material-web", "design", `${systemId}-gallery`),
+    join(repoRoot, `${systemId}-gallery`),
+  ];
   const targetDir = join(projectPath, "design-system", systemId);
-  if (htmlFile !== undefined) {
-    await mkdir(targetDir, { recursive: true });
-    await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
-    if (hasDesignJson) {
-      await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
+
+  for (const sourceDir of candidateDirs) {
+    let entries: string[] = [];
+    let hasDesignJson = false;
+    let htmlFile: string | undefined;
+    try {
+      entries = (await readdir(sourceDir, { withFileTypes: true }))
+        .filter((entry) => entry.isFile())
+        .map((entry) => entry.name);
+      hasDesignJson = entries.includes("design.json");
+      if (hasDesignJson) {
+        try {
+          const parsed = JSON.parse(
+            await readFile(join(sourceDir, "design.json"), "utf-8")
+          ) as { artboards?: Array<{ file?: unknown }> };
+          const candidate = parsed.artboards?.[0]?.file;
+          if (typeof candidate === "string" && entries.includes(candidate)) {
+            htmlFile = candidate;
+          }
+        } catch {}
+      }
+      if (htmlFile === undefined) {
+        const galleryFiles = entries
+          .filter((name) => /^01-galeria-.*\.html$/.test(name))
+          .sort();
+        if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
+      }
+    } catch {}
+
+    if (htmlFile !== undefined) {
+      await mkdir(targetDir, { recursive: true });
+      await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
+      if (hasDesignJson) {
+        await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
+      }
+      return;
     }
-    return;
   }
 
   const publicGallery = join(
@@ -468,7 +469,7 @@ async function copyDesignSystemGallery(
     await readFile(publicGallery);
   } catch {
     throw new Error(
-      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
+      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery, en ${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
     );
   }
   await mkdir(targetDir, { recursive: true });
@@ -1047,7 +1048,7 @@ program
   )
   .argument(
     "[sistema]",
-    "Sistema de diseño: md3, hig, skillset, skeleton, pastel, console o fluent"
+    "Sistema de diseño: md3, hig, skillset, skeleton, pastel, console, fluent o cajora"
   )
   .argument("[nombre]", "Nombre del proyecto")
   .option("--git", "Inicializar un repositorio git")
@@ -1131,7 +1132,7 @@ program
   .option("--app <slug>", "App del dashboard a instalar (con dos argumentos posicionales)")
   .option(
     "--design-system <sistema>",
-    "Sistema de diseño de referencia: md3, hig, skillset, skeleton, pastel, console, fluent o none (saltea la pregunta)"
+    "Sistema de diseño de referencia: md3, hig, skillset, skeleton, pastel, console, fluent, cajora o none (saltea la pregunta)"
   )
   .option(
     "--dashboard <app|none>",

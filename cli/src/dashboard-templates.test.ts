@@ -24,6 +24,7 @@ const DASHBOARD_SYSTEMS = [
   "pastel",
   "console",
   "fluent",
+  "cajora",
 ] as const;
 const DASHBOARD_APPS = [
   "barberia",
@@ -70,7 +71,7 @@ afterEach(() => {
 });
 
 describe("dashboard registry", () => {
-  test("registers the seven systems with aliases, runtime and layer", () => {
+  test("registers the eight systems with aliases, runtime and layer", () => {
     for (const slug of DASHBOARD_SYSTEMS) {
       const tpl = findTemplate(slug);
       expect(tpl, `template ${slug}`).toBeDefined();
@@ -81,7 +82,7 @@ describe("dashboard registry", () => {
       expect(tpl!.layer).toBe("frontend");
       expect(isDashboardTemplate(tpl!)).toBe(true);
     }
-    expect(TEMPLATES.length).toBe(15);
+    expect(TEMPLATES.length).toBe(16);
   });
 
   test("each system carries the eight apps with labels from material-web", () => {
@@ -283,7 +284,7 @@ describe("fwinit dashboard CLI", () => {
     expect(existsSync(join(cwd, "demo"))).toBe(false);
   });
 
-  test("list shows all templates including the seven dashboard systems", () => {
+  test("list shows all templates including the eight dashboard systems", () => {
     const cwd = tempWorkspace();
     const result = runCli(["list", "--no-color"], cwd);
     expect(result.status).toBe(0);
