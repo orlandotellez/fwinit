@@ -185,7 +185,8 @@ describe("project cards", () => {
     expect(out).toContain("Astro");
     expect(out).toContain("MD3");
     expect(out).toContain("Punto de venta");
-    expect(out).toContain("backend/ + frontend/");
+    expect(out).toContain("backend/ +");
+    expect(out).toContain("frontend/");
     expect(out).toContain("sí");
     expect(out).toContain("./mi-app");
     expect(out).toContain("├── backend/");

@@ -2228,16 +2228,27 @@ program
                 useLayerLayout: creation.useLayerLayout,
                 wantsGit: creation.wantsGit,
               };
+              const fullscreen = screen.fullscreenEnabled();
+              const size = screen.size();
+              const headerRows =
+                headerLines.length > 0 ? headerLines.length + 1 : 0;
+              const chromeRows =
+                activeChromeLines.length > 0
+                  ? activeChromeLines.length + 1
+                  : 0;
               const summaryCard = renderProjectSummaryCard({
                 selection: treeSelection,
                 repoRoot: localRepoRoot(),
                 preview,
                 color: chalk.level > 0,
-                columns: screen.fullscreenEnabled()
-                  ? screen.size().columns
+                columns: fullscreen
+                  ? size.columns
                   : process.stdout.columns ?? 80,
+                rows: fullscreen
+                  ? Math.max(1, size.rows - headerRows - chromeRows - 1)
+                  : undefined,
               });
-              if (screen.fullscreenEnabled()) {
+              if (fullscreen) {
                 renderWithChrome(summaryCard.split("\n"));
               } else {
                 logChrome();
