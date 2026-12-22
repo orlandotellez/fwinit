@@ -1,6 +1,10 @@
 # fwinit
 
-CLI para crear proyectos desde templates. Instalás una vez y scaffoldás proyectos con un comando: un solo template, o un proyecto full stack completo (backend + frontend + base de datos).
+CLI para crear proyectos desde templates. Instalás una vez y scaffoldás proyectos con un comando: un solo template, un proyecto full stack completo (backend + frontend + base de datos), un sistema de diseño entero o un dashboard de ejemplo.
+
+![fwinit TUI: menú de inicio, plantillas, sistema de diseño con su galería, dashboard de ejemplo, skills del proyecto y resumen con árbol](https://raw.githubusercontent.com/orlandotellez/fwinit/main/docs/fwinit-demo.gif)
+
+Sesión real del menú interactivo (`fwinit`): **Crear proyecto** → backend y frontend con su detalle y badges → sistema de diseño con paleta/tipografía reales → dashboard de ejemplo → skills del proyecto (Espacio y `a` para seleccionar destinos) → **Resumen** con ficha y árbol de directorios que se va a generar → proyecto creado.
 
 ## Instalación
 
@@ -18,7 +22,8 @@ bun add -g fwinit
 ## Uso
 
 ```bash
-# Menú interactivo: elegís entre full stack, solo backend o solo frontend
+# Menú interactivo (pantalla completa): Crear proyecto, Instalar Sistema de
+# diseño, Instalar Skills o Abrir Studio
 fwinit
 
 # Crear un solo template (backend o frontend)
@@ -39,11 +44,25 @@ fwinit pastel mi-panel
 # Flutter: saltear la pregunta de organización (bundle id)
 fwinit flutter mi-app -o ar.miempresa
 
+# Sistema de diseño completo en la raíz del proyecto (8 apps + template.json)
+fwinit design md3 mi-proyecto
+fwinit design cajora mi-proyecto --no-git
+
 # Crear un proyecto completo: backend + frontend (+ db incluida)
 fwinit fullstack mi-proyecto
 
 # Elegir los templates sin preguntas (modo scripting/CI)
 fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
+
+# Sistema de diseño de referencia en el proyecto: galería en design-system/<id>/index.html
+fwinit astro mi-app --design-system md3
+fwinit astro mi-app --design-system none
+
+# Dashboard de ejemplo del sistema elegido: design-system/<id>/dashboard/<app>/
+fwinit astro mi-app --design-system md3 --dashboard pos
+
+# Skills del proyecto solo en los destinos elegidos (all por defecto; none no instala)
+fwinit astro mi-app --project-skills opencode,pi
 
 # Ver templates disponibles (agrupados por capa)
 fwinit list
@@ -56,7 +75,7 @@ fwinit skills --global opencode,pi   # o: --global all
 fwinit skills --global gentle-shell
 
 # Instalar solo algunas skills
-fwinit skills --global all --only create-specs,design
+fwinit skills --global all --only create-specs,create-design-system,design
 
 # Eliminar skills globales (mismos flags; interactivo pregunta qué eliminar)
 fwinit skills --remove
@@ -71,24 +90,31 @@ fwinit studio
 fwinit --help
 ```
 
-### Modo interactivo
+### Modo interactivo (TUI en pantalla completa)
 
-`fwinit` sin argumentos abre el menú principal:
+`fwinit` sin argumentos abre el menú principal en **pantalla alternativa** (como `htop`/`vim`): no se ven los comandos previos del shell ni la salida va scrolleando; cada paso se redibuja en el lugar. Al terminar (o cancelar con `Esc`) se restaura la terminal y el resultado final queda impreso en el scrollback normal.
 
 ```
-? ¿Qué querés crear?
-> Full stack (backend + frontend)
-  Solo backend (API)
-  Solo frontend (app)
-  Skills globales (instalar / eliminar)
+? ¿Qué querés hacer?
+❯ Crear proyecto                        ┌─ Detalle ─────────────────────────────┐
+  Instalar Sistema de diseño            │ descripción y qué hace la opción      │
+  Instalar Skills                       │ resaltada (se actualiza con ↑↓ / j k) │
+  Abrir Studio                          └───────────────────────────────────────┘
 ```
 
-- **Full stack**: te pregunta primero el backend y después el frontend, y arma el monorepo completo.
-- **Solo backend / Solo frontend**: te pregunta el template de la capa, el nombre, el layout y el package manager.
+- **Crear proyecto**: submenú `Full stack` / `Solo backend` / `Solo frontend`. Pregunta templates (backend/frontend), sistema de diseño opcional, dashboard de ejemplo opcional, skills del proyecto, nombre, package manager, layout y git.
+- **Instalar Sistema de diseño**: elegís uno de los 8 sistemas y crea un proyecto nuevo con el sistema completo (8 apps + `template.json`) en la raíz.
+- **Instalar Skills**: instalar o eliminar el bundle en las ubicaciones globales de OpenCode, Pi, Gentle Shell y Agent Skills.
+- **Abrir Studio**: corre el studio local en la misma sesión; `Abrir de nuevo en el navegador`, `Cerrar el studio` o `Esc` para volver al menú.
+- **Paneles de selección**: todos los selectores muestran a la izquierda el título + nombres y a la derecha el cuadro **Detalle** de la opción resaltada (paleta/tipografía reales para sistemas de diseño, descripción y destino para dashboards, rutas para destinos de skills). En terminal angosta (< ~78 columnas) el detalle se apila debajo. La fila activa va entera en el acento rojizo de la marca; las demás conservan el color de su tecnología.
+- **Teclas**: `↑↓` / `j k` mover, `Enter` seleccionar/confirmar, `Esc` volver al paso anterior/menú (en el menú raíz cancela y sale), `Ctrl+C` sale de forma limpia restaurando la terminal. En selección múltiple: `Espacio` marca/desmarca, `a` selecciona todas / ninguna.
+- **Paso de skills del proyecto** (antes del Resumen): `¿Querés que el proyecto incluya las Skills?` (default sí) y, si aceptás, multi-selector con `OpenCode` (`.opencode/`), `Pi` (`.pi/`) y `Gentle Shell` (`.agents/`). Si decís no o no marcás ninguno, no se crean esas carpetas.
+- **Resumen antes de crear**: a la izquierda la ficha del proyecto (nombre, stack, diseño, dashboard, layout, git, skills, destino y ficha del sistema de diseño); a la derecha el cuadro **`Árbol de directorios que se va a generar`**. Después de crear, el cartel final con árbol y próximos pasos queda en el scrollback.
+- **`--no-fullscreen`** o `FWINIT_NO_FULLSCREEN=1`: usa el modo lineal de siempre (sin pantalla alternativa). Sin TTY o con flags que responden todo el flujo tampoco se usa fullscreen.
 
-### Dashboards estáticos (7 sistemas × 8 apps)
+### Dashboards estáticos (8 sistemas × 8 apps)
 
-Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console` y `fluent` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
+Los templates `md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent` y `cajora` instalan un dashboard estático (HTML, CSS y JS, sin build ni dependencias) en la raíz del proyecto. Cada uno trae las 8 apps: `barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh` y `crm`.
 
 ```bash
 fwinit md3 barberia mi-panel            # copia templates/MD3/barberia/ → mi-panel/
@@ -101,6 +127,41 @@ fwinit md3 mi-panel                     # sin app: la pregunta en modo interacti
 - Sin app y sin TTY sale con código 1 y lista las apps válidas. Un sistema o una app inválidos también salen con 1 nombrando las opciones válidas.
 - Los dashboards no aparecen como frontend en `fullstack` (que sigue usando Astro, Tauri, React Native y Flutter); `fwinit list` los muestra junto al resto.
 - No llevan `npm install` ni `build`: `postInit.install` avisa que no hay dependencias y `postInit.dev` sirve la carpeta con `python3 -m http.server 8080`.
+
+### Sistemas de diseño
+
+Los 8 sistemas (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent` y `cajora`) se pueden usar de tres formas:
+
+```bash
+# 1) Proyecto nuevo con el sistema completo: las 8 apps + template.json en la raíz
+fwinit design md3 mi-proyecto
+fwinit design cajora mi-proyecto --no-git
+
+# 2) En un proyecto de frontend (Solo frontend / Full stack): copia la galería
+#    de referencia a design-system/<id>/index.html (+ design.json si existe)
+fwinit astro mi-app --design-system md3          # o: --design-system none
+
+# 3) Además, un dashboard de ejemplo del sistema elegido
+fwinit astro mi-app --design-system md3 --dashboard pos
+# → design-system/md3/dashboard/pos/ (index + sub-páginas + assets/)
+```
+
+En el flujo interactivo la pregunta de sistema de diseño incluye el cuadro **Detalle** con la ficha real de la galería (título, brief, paleta, tipografía y apps) más los destinos debajo:
+
+```
+fwinit design <sistema> <nombre>     # proyecto nuevo con el sistema completo
+fwinit <sistema> <app> <nombre>      # proyecto nuevo con un solo dashboard
+```
+
+### Studio local (`fwinit studio`)
+
+Visor local de **solo lectura** en el navegador (escucha en `127.0.0.1`, rutas `GET`/`HEAD`): skills instaladas para OpenCode, Pi y Gentle Shell (globales y del proyecto) y el árbol de `specs/` del directorio actual renderizado como documentación navegable. La tab **Design** muestra los 8 sistemas de diseño, su galería real (paleta/tipografía/componentes), sus demos y el **sistema de diseño del propio proyecto** si existe `design-system/<slug>/` (reconocido como "Este proyecto", con su galería y dashboards descargados en `design-system/<slug>/dashboard/<app>/`).
+
+```bash
+fwinit studio                 # elige un puerto libre y abre el navegador
+fwinit studio --port 4321     # puerto fijo
+fwinit studio --no-open       # sólo imprime la URL (útil por SSH)
+```
 
 ### Proyecto full stack
 
@@ -115,9 +176,10 @@ mi-proyecto/
 ├── backend/          # API (template elegido — trae su DB: Prisma o EF)
 ├── frontend/         # App (template frontend elegido)
 ├── .gitignore        # .atl/ · odd  (.opencode/, .pi/ y .agents/ SÍ se versionan)
-├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, biblioteca de diseño y catálogo ui-ux-pro-max)
-├── .pi/              # Mismo bundle para Pi y Gentle Shell (skills + prompt templates)
-├── .agents/          # Mismo bundle para Freebuff y agentes Agent Skills
+├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system, biblioteca de diseño y catálogo ui-ux-pro-max)
+├── .pi/              # Mismo bundle para Pi (skills + prompt templates)
+├── .agents/          # Mismo bundle para Gentle Shell, Freebuff y agentes Agent Skills
+├── design-system/    # Opcional: galería del sistema elegido + dashboard de ejemplo
 ├── README.md         # Cómo correr backend y frontend
 └── specs/            # La creás con /create-specs
 ```
@@ -150,6 +212,10 @@ Igual para frontend: `fwinit react-native mi-app` o `fwinit flutter mi-app` preg
 | `-b, --backend-template <tpl>` | Backend a usar en fullstack (saltea la pregunta) |
 | `-f, --frontend-template <tpl>` | Frontend a usar en fullstack (saltea la pregunta) |
 | `--app <slug>` | App del dashboard a instalar con dos argumentos posicionales (`fwinit <sistema> <nombre> --app <app>`) |
+| `--design-system <sistema\|none>` | Sistema de diseño en proyectos de frontend: copia su galería a `design-system/<id>/index.html` (`none` lo omite) |
+| `--dashboard <app\|none>` | Dashboard de ejemplo a copiar dentro de `design-system/<id>/dashboard/<app>/` (requiere un sistema de diseño real) |
+| `--project-skills <all\|none\|lista>` | Destinos de skills del proyecto: `all` (default), `none` o `opencode,pi,gentle-shell` |
+| `--no-fullscreen` | No usar pantalla completa en el menú/flujo interactivo (también `FWINIT_NO_FULLSCREEN=1`) |
 | `--git` | Inicializar un repositorio git (saltea la pregunta) |
 | `--no-git` | No inicializar git (saltea la pregunta) |
 
@@ -172,8 +238,9 @@ Igual para frontend: `fwinit react-native mi-app` o `fwinit flutter mi-app` preg
 | `pastel` | frontend | Dashboards estáticos de Pastel tarjetas suaves: 8 apps en HTML, CSS y JS, sin build | node |
 | `console` | frontend | Dashboards estáticos de Console estilo opencode: 8 apps en HTML, CSS y JS, sin build | node |
 | `fluent` | frontend | Dashboards estáticos de Fluent 2 Microsoft: 8 apps en HTML, CSS y JS, sin build | node |
+| `cajora` | frontend | Dashboards estáticos de Cajora: 8 apps en HTML, CSS y JS, sin build | node |
 
-Los siete templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
+Los ocho templates de dashboard son estáticos: cada uno agrupa las 8 apps y el CLI copia solo la elegida a la raíz del proyecto. Quedan fuera de las opciones de frontend de `fullstack`, pero `fwinit list` los muestra junto al resto.
 
 La capa y el runtime son metadata de cada template (`layer` y `runtime` en `templates/<TEMPLATE>/template.json`), pero **el template se registra en `cli/src/templates.ts`**: el `template.json` documenta y aporta los comandos de `postInit`, no resuelve el alias. Para sumar un template nuevo alcanzan la carpeta, su `template.json` y su entrada en `TEMPLATES`.
 
@@ -187,12 +254,13 @@ El runtime `bun` de un template se porta automáticamente a `node` (npm/pnpm) si
 2. Extrae y copia el template (o los dos, `backend/` + `frontend/`) al proyecto; en dashboards copia solo la carpeta de la app elegida (`index.html`, sub-páginas y `assets/`) a la raíz
 3. Sustituye el nombre del proyecto (package.json, app.json de Expo, proyectos ASP.NET con "Example", y en Flutter el paquete Dart, los imports, los bundle ids nativos y los nombres de binario)
 4. Si corresponde, porta el template de runtime bun a node (npm/pnpm)
-5. Instala `.opencode/`, `.pi/` y `.agents/` con las skills `create-specs` y `create-specs-from-code`, sus comandos (`/create-specs` rutea entre ambos según el estado del repo), la biblioteca de diseño y el catálogo `ui-ux-pro-max` (mismo bundle para OpenCode, Pi/Gentle Shell y Agent Skills: elegí el agente que quieras)
+5. Instala el bundle de skills solo en los destinos elegidos del proyecto (`.opencode/` OpenCode, `.pi/` Pi, `.agents/` Gentle Shell / Agent Skills): `create-specs`, `create-specs-from-code`, `create-prompt`, `create-design-system` y la biblioteca de diseño con el catálogo `ui-ux-pro-max`. Si elegís no incluir skills, no se crea ninguna de esas carpetas
 6. Limpia los lock files (cada proyecto instala los suyos; incluye `pubspec.lock` en Flutter)
-7. Si lo elegís (o pasás `--git`), inicializa un repositorio git en la raíz
-8. Te muestra los próximos pasos (install y dev de cada carpeta)
+7. Si corresponde, copia la galería del sistema de diseño (`design-system/<id>/index.html` + `design.json`) y/o el dashboard de ejemplo (`design-system/<id>/dashboard/<app>/`)
+8. Si lo elegís (o pasás `--git`), inicializa un repositorio git en la raíz
+9. Te muestra los próximos pasos (install y dev de cada carpeta), el cómo abrir el studio (`fwinit studio` → tab Design) y las líneas de sistema de diseño/dashboard/git aplicables
 
-En modo fullstack (y single con layout de capa) crea además `.gitignore` y `README.md` en la raíz: el `.gitignore` excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` NO se ignoran — los bundles de skills se versionan con el proyecto.
+En modo fullstack (y single con layout de capa) crea además `.gitignore` y `README.md` en la raíz: el `.gitignore` excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` NO se ignoran — los bundles de skills se versionan con el proyecto. `design-system/` también se versiona (galería + dashboard de ejemplo).
 
 ## Desarrollo
 
