@@ -278,6 +278,40 @@ describe("studio action choices", () => {
     expect(choices[1].label).toContain("Cerrar");
     expect(plain(choices[1].detail)).toContain("puerto");
   });
+
+  test("renders the studio panel cleanly at 100 columns", () => {
+    const lines = renderChoicePanel({
+      title: "Studio en http://127.0.0.1:45973",
+      items: buildStudioActionChoices(),
+      selectedIndex: 0,
+      columns: 100,
+      rows: 34,
+      color: false,
+    }).map((line) => line.replace(ANSI, ""));
+    const text = lines.join("\n");
+    expect(lines[0]).toBe("? Studio en http://127.0.0.1:45973");
+    expect(
+      lines.filter((line) => line.includes("? Studio en http://127.0.0.1:45973"))
+        .length
+    ).toBe(1);
+    const active = lines.filter((line) =>
+      line.includes("Abrir de nuevo en el navegador")
+    );
+    expect(active.length).toBe(1);
+    expect(active[0].startsWith("❯ Abrir de nuevo en el navegador")).toBe(true);
+    expect(text.match(/❯/g)?.length ?? 0).toBe(1);
+    expect(
+      lines.filter((line) => line.includes("Cerrar el studio")).length
+    ).toBe(1);
+    const optionsRow = lines.findIndex((line) =>
+      line.includes("❯ Abrir de nuevo en el navegador")
+    );
+    const boxRow = lines.findIndex((line) => line.includes("┌─ Detalle "));
+    expect(boxRow).toBe(optionsRow);
+    expect(lines[boxRow].indexOf("┌─ Detalle ")).toBeGreaterThan(
+      "❯ Abrir de nuevo en el navegador".length
+    );
+  });
 });
 
 const ESC = { input: "\u001b", key: { name: "escape" } };

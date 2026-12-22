@@ -4,7 +4,6 @@ import chalk from "chalk";
 import { MENU_ACCENT, visibleLength } from "./menu.js";
 import {
   MAIN_MENU_OPTIONS,
-  MENU_LEFT_WIDTH,
   renderMainMenu,
 } from "./main-menu.js";
 
@@ -27,23 +26,31 @@ function render(
 }
 
 describe("renderMainMenu wide layout", () => {
-  test("shows the heading and only option names in the left column", () => {
+  test("shows the heading above the columns and only option names in the left column", () => {
     const plain = render(0).map(strip);
-    expect(plain.join("\n")).toContain("? ¿Qué querés hacer?");
+    expect(plain[0]).toBe("? ¿Qué querés hacer?");
+    expect(plain.filter((line) => line.includes("? ¿Qué querés hacer?")).length).toBe(1);
+    expect(plain[1]).toBe("");
+    const optionsRow = plain.findIndex((line) => line.includes("❯ Crear proyecto"));
+    const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
+    expect(optionsRow).toBe(2);
+    expect(boxTop).toBe(optionsRow);
+    const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
     const left = plain
-      .slice(0, 6)
-      .map((line) => line.slice(0, MENU_LEFT_WIDTH).trim())
+      .slice(optionsRow, optionsRow + 4)
+      .map((line) => line.slice(0, boxCol).trim())
       .filter(Boolean);
     expect(left).toEqual([
-      "? ¿Qué querés hacer?",
       "❯ Crear proyecto",
       "Instalar Sistema de diseño",
       "Instalar Skills",
       "Abrir Studio",
     ]);
+    const leftOnly = plain.map((line) => line.slice(0, boxCol)).join("\n");
     for (const option of MAIN_MENU_OPTIONS) {
-      expect(plain.join("\n")).toContain(option.name);
+      expect(leftOnly).toContain(option.name);
     }
+    expect(leftOnly).not.toContain("full stack");
   });
 
   test("draws the detail box for the highlighted option", () => {
@@ -98,8 +105,9 @@ describe("renderMainMenu wide layout", () => {
 });
 
 describe("renderMainMenu narrow layout", () => {
-  test("stacks the list above the detail box", () => {
+  test("stacks the title, list and detail box", () => {
     const plain = render(0, 60, 30).map(strip);
+    expect(plain[0]).toBe("? ¿Qué querés hacer?");
     const lastOption = plain.findIndex((line) =>
       line.includes("Abrir Studio")
     );

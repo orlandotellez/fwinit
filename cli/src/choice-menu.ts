@@ -8,9 +8,13 @@ import type { StepResult } from "./flow.js";
 import { MENU_ACCENT, visibleLength, wrapText } from "./menu.js";
 
 export const CHOICE_TWO_COLUMN_MIN_COLUMNS = 78;
-export const CHOICE_LEFT_WIDTH = 28;
+export const CHOICE_LEFT_MIN_WIDTH = 24;
+export const CHOICE_LEFT_MAX_WIDTH = 42;
+export const CHOICE_LEFT_WIDTH = CHOICE_LEFT_MIN_WIDTH;
 
 const COLUMN_GAP = 2;
+const DETAIL_MIN_WIDTH = 12;
+const LEFT_MAX_SHARE = 0.45;
 const ANSI_PATTERN = /\u001b\[[0-9:;]*m/g;
 
 export interface ChoiceItem<T = unknown> {
@@ -116,10 +120,24 @@ function normalizeIndex(index: number, length: number): number {
 function headingLines(title: string, width: number, color: boolean): string[] {
   const plainTitle = color ? title : stripAnsi(title);
   const full = `? ${plainTitle}`;
-  if (visibleLength(full) <= width) {
-    return [`${accent("?", color)} ${bold(plainTitle, color)}`];
-  }
-  return wrapToWidth(full, width).map((line) => bold(line, color));
+  const wrapped =
+    visibleLength(full) <= width ? [full] : wrapToWidth(full, width);
+  return wrapped.map((line, index) => {
+    if (index === 0 && line.startsWith("? ")) {
+      return `${accent("?", color)} ${bold(line.slice(2), color)}`;
+    }
+    if (index === 0 && line === "?") return accent("?", color);
+    return bold(line, color);
+  });
+}
+
+function itemPrefix(
+  active: boolean,
+  checked: boolean,
+  multi: boolean
+): string {
+  if (!multi) return active ? "❯ " : "  ";
+  return `${active ? "❯" : " "} ${checked ? "◉" : "○"} `;
 }
 
 function itemLines<T>(
@@ -135,18 +153,44 @@ function itemLines<T>(
     const active = index === selectedIndex;
     const checked =
       multi && selectedValues.some((value) => Object.is(value, item.value));
-    const prefix = multi
-      ? `${active ? "❯" : " "} ${checked ? "◉" : "○"} `
-      : active
-        ? "❯ "
-        : "  ";
+    const prefix = itemPrefix(active, checked, multi);
+    const prefixWidth = visibleLength(prefix);
+    const textWidth = Math.max(1, width - prefixWidth);
+    const continuationIndent = " ".repeat(prefixWidth);
     const rawLabel = active || !color ? stripAnsi(item.label) : item.label;
-    const wrapped = wrapToWidth(rawLabel, width, prefix);
-    wrapped.forEach((line) => {
-      lines.push(active ? accent(line, color) : line);
+    const wrapped = wrapToWidth(rawLabel, textWidth);
+    wrapped.forEach((labelLine, lineIndex) => {
+      const content =
+        lineIndex === 0
+          ? `${prefix}${labelLine}`
+          : `${continuationIndent}${labelLine}`;
+      lines.push(active ? accent(content, color) : content);
     });
   });
   return lines;
+}
+
+function leftColumnWidth<T>(
+  items: readonly ChoiceItem<T>[],
+  multi: boolean,
+  usable: number
+): number {
+  const prefixWidth = multi ? 4 : 2;
+  const longestLabel = items.reduce(
+    (longest, item) => Math.max(longest, visibleLength(item.label)),
+    0
+  );
+  const minWidth = Math.min(CHOICE_LEFT_MIN_WIDTH, usable);
+  const maxWidth = Math.max(
+    minWidth,
+    Math.min(
+      CHOICE_LEFT_MAX_WIDTH,
+      Math.floor(usable * LEFT_MAX_SHARE),
+      usable - COLUMN_GAP - DETAIL_MIN_WIDTH
+    )
+  );
+  const desired = longestLabel + prefixWidth;
+  return Math.max(minWidth, Math.min(desired, maxWidth));
 }
 
 function detailContentLines(
@@ -229,41 +273,39 @@ export function renderChoicePanel<T>(
   const color = options.color;
 
   let lines: string[];
+  const heading = headingLines(options.title, usable, color);
   const twoColumns =
     columns >= CHOICE_TWO_COLUMN_MIN_COLUMNS &&
-    usable >= CHOICE_LEFT_WIDTH + COLUMN_GAP + 12;
+    usable >= CHOICE_LEFT_MIN_WIDTH + COLUMN_GAP + DETAIL_MIN_WIDTH;
 
   if (twoColumns) {
-    const leftWidth = CHOICE_LEFT_WIDTH;
+    const leftWidth = leftColumnWidth(items, multi, usable);
     const rightWidth = usable - leftWidth - COLUMN_GAP;
-    const left = [
-      ...headingLines(options.title, leftWidth, color),
-      "",
-      ...itemLines(
-        items,
-        selectedIndex,
-        selectedValues,
-        multi,
-        leftWidth,
-        color
-      ),
-    ];
+    const left = itemLines(
+      items,
+      selectedIndex,
+      selectedValues,
+      multi,
+      leftWidth,
+      color
+    );
     const right = detailBox(current?.detail ?? [], rightWidth, color);
     const height = Math.max(left.length, right.length);
-    lines = [];
+    const columnsLines: string[] = [];
     for (let row = 0; row < height; row += 1) {
       const leftText = left[row] ?? "";
       const rightText = right[row] ?? "";
       const leftPadded = padTo(leftText, leftWidth);
       if (rightText === "") {
-        lines.push(leftPadded.trimEnd());
+        columnsLines.push(leftPadded.trimEnd());
       } else {
-        lines.push(`${leftPadded}${" ".repeat(COLUMN_GAP)}${rightText}`);
+        columnsLines.push(`${leftPadded}${" ".repeat(COLUMN_GAP)}${rightText}`);
       }
     }
+    lines = [...heading, "", ...columnsLines];
   } else {
     lines = [
-      ...headingLines(options.title, usable, color),
+      ...heading,
       "",
       ...itemLines(
         items,

@@ -3,7 +3,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import chalk from "chalk";
 import { MENU_ACCENT, visibleLength } from "./menu.js";
 import {
-  CHOICE_LEFT_WIDTH,
   promptChoice,
   promptMultiChoice,
   promptMultiChoiceStep,
@@ -127,22 +126,101 @@ async function drivePrompt<T>(
 }
 
 describe("renderChoicePanel wide layout", () => {
-  test("shows the title and only item labels in the left column", () => {
+  test("renders the title above the columns and starts the detail box at the options", () => {
     const plain = render(0).map(strip);
+    expect(plain[0]).toBe("? ¿Qué querés crear?");
+    expect(plain.filter((line) => line.includes("? ¿Qué querés crear?")).length).toBe(1);
+    expect(plain[1]).toBe("");
+    const optionsRow = plain.findIndex((line) => line.includes("❯ Alpha"));
+    const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
+    expect(optionsRow).toBe(2);
+    expect(boxTop).toBe(optionsRow);
+    const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
     const left = plain
-      .slice(0, 5)
-      .map((line) => line.slice(0, CHOICE_LEFT_WIDTH).trim())
+      .slice(optionsRow, optionsRow + 3)
+      .map((line) => line.slice(0, boxCol).trim())
       .filter(Boolean);
-    expect(left).toEqual([
-      "? ¿Qué querés crear?",
-      "❯ Alpha",
-      "Beta",
-      "Gamma",
-    ]);
-    const leftOnly = plain
-      .map((line) => line.slice(0, CHOICE_LEFT_WIDTH))
-      .join("\n");
+    expect(left).toEqual(["❯ Alpha", "Beta", "Gamma"]);
+    const leftOnly = plain.map((line) => line.slice(0, boxCol)).join("\n");
     expect(leftOnly).not.toContain("Primera opción");
+  });
+
+  test("wraps the full-width title above the columns without narrowing it to the left column", () => {
+    const title =
+      "¿Qué querés crear en este proyecto con un título que ocupa buena parte del ancho?";
+    const plain = render(0, { columns: 100, title }).map(strip);
+    expect(plain[0]).toBe(`? ${title}`);
+    expect(plain.filter((line) => line.includes(title)).length).toBe(1);
+    const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
+    expect(boxTop).toBeGreaterThan(1);
+  });
+
+  test("fits a long option label on one line at 100 columns with a single cursor", () => {
+    const items: ChoiceItem<string>[] = [
+      {
+        value: "reopen",
+        label: "Abrir de nuevo en el navegador",
+        detail: ["Vuelve a lanzar el navegador."],
+      },
+      {
+        value: "close",
+        label: "Cerrar el studio",
+        detail: ["Libera el puerto."],
+      },
+    ];
+    const plain = render(0, { columns: 100, items }).map(strip);
+    const optionLines = plain.filter((line) =>
+      line.includes("Abrir de nuevo en el navegador")
+    );
+    expect(optionLines.length).toBe(1);
+    expect(optionLines[0].startsWith("❯ Abrir de nuevo en el navegador")).toBe(true);
+    expect(plain.join("\n").match(/❯/g)?.length ?? 0).toBe(1);
+    const optionsRow = plain.findIndex((line) => line.includes("❯ Abrir"));
+    const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
+    expect(boxTop).toBe(optionsRow);
+    const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
+    expect(boxCol).toBeGreaterThan("❯ Abrir de nuevo en el navegador".length);
+  });
+
+  test("wraps an overlong label with aligned continuations and no repeated cursor or marker", () => {
+    const label =
+      "Opción activa con una etiqueta demasiado larga para entrar en la columna izquierda de opciones";
+    for (const multi of [false, true]) {
+      const items: ChoiceItem<string>[] = [
+        { value: "active", label, detail: ["Detalle breve."] },
+      ];
+      const plain = render(0, {
+        columns: 100,
+        items,
+        multi,
+        selectedValues: multi ? ["active"] : undefined,
+      }).map(strip);
+      const first = plain.findIndex((line) =>
+        line.startsWith(multi ? "❯ ◉ " : "❯ ")
+      );
+      expect(first).toBeGreaterThan(0);
+      const boxCol = plain[first].indexOf("┌─ Detalle ");
+      expect(boxCol).toBeGreaterThan(0);
+      const leftRows: string[] = [];
+      for (let index = first; index < plain.length; index += 1) {
+        const left = plain[index].slice(0, boxCol).trimEnd();
+        if (left === "") break;
+        leftRows.push(left);
+      }
+      expect(leftRows.length).toBeGreaterThan(1);
+      const textCol = multi ? 4 : 2;
+      const texts = leftRows.map((row) => row.slice(textCol));
+      expect(texts.join(" ")).toBe(label);
+      expect(plain.join("\n").match(/❯/g)?.length ?? 0).toBe(1);
+      expect(plain.join("\n").match(/◉/g)?.length ?? 0).toBe(multi ? 1 : 0);
+      expect(plain.join("\n").match(/○/g)?.length ?? 0).toBe(0);
+      expect(leftRows[0].startsWith(multi ? "❯ ◉ " : "❯ ")).toBe(true);
+      for (const row of leftRows.slice(1)) {
+        expect(row.slice(0, textCol)).toBe(" ".repeat(textCol));
+        expect(row[textCol]).not.toBe(" ");
+        expect(row).not.toMatch(/[❯◉○]/);
+      }
+    }
   });
 
   test("draws the detail box for the highlighted item and updates it", () => {
@@ -188,8 +266,9 @@ describe("renderChoicePanel wide layout", () => {
 });
 
 describe("renderChoicePanel narrow layout", () => {
-  test("stacks the list above the detail box below 78 columns", () => {
+  test("stacks the title, list and detail box below 78 columns", () => {
     const plain = render(0, { columns: 60, rows: 30 }).map(strip);
+    expect(plain[0]).toBe("? ¿Qué querés crear?");
     const lastItem = plain.findIndex((line) => line.includes("Gamma"));
     const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
     expect(lastItem).toBeGreaterThanOrEqual(0);
