@@ -1,9 +1,9 @@
 /**
- * Shared contract for the read-only `fwinit studio`: skills, files, specs and assets.
+ * Shared contract for `fwinit studio`: skills, specs, design systems and the
+ * design editor's stored documents, assets and AI actions.
  *
- * The studio is a loopback HTTP server that only reads the local filesystem: the
- * agent skills installed for opencode / pi / gentle-shell and the `specs/` tree
- * of the project the command was run in. Nothing here describes a write.
+ * Read routes report the local filesystem; design editor write routes keep
+ * every mutation confined to `design/<slug>/` under the project root.
  */
 
 /** Agent tools whose installed skills the studio reports. */
@@ -167,6 +167,73 @@ export interface SpecsRoots {
   projectRoot: string;
 }
 
+export type DesignBlockType =
+  | "section"
+  | "container"
+  | "heading"
+  | "text"
+  | "button"
+  | "input"
+  | "card"
+  | "image"
+  | "divider";
+
+export interface BlockNode {
+  id: string;
+  type: DesignBlockType;
+  text?: string;
+  src?: string;
+  alt?: string;
+  children?: BlockNode[];
+  style?: Record<string, string>;
+}
+
+export interface DesignDocument {
+  name: string;
+  designSystem: string | null;
+  createdAt: string;
+  updatedAt: string;
+  blocks: BlockNode[];
+}
+
+export interface DesignSummary {
+  slug: string;
+  name: string;
+  designSystem: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DesignMeta extends DesignSummary {
+  blocks: BlockNode[];
+}
+
+export interface DesignPaletteToken {
+  token: string;
+  hex: string;
+}
+
+export type DesignAiAction =
+  | { type: "set_blocks"; blocks: BlockNode[] }
+  | { type: "insert_block"; parentId: string | null; index?: number; block: BlockNode }
+  | {
+      type: "update_block";
+      id: string;
+      patch: { text?: string; style?: Record<string, string>; src?: string; alt?: string };
+    }
+  | { type: "delete_block"; id: string };
+
+export interface DesignAiHistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface DesignAiResponse {
+  reply: string;
+  actions: DesignAiAction[];
+  provider: string;
+}
+
 export interface DesignSystemEntry {
   id: string;
   name: string;
@@ -176,6 +243,8 @@ export interface DesignSystemEntry {
   galleryAvailable: boolean;
   galleryPath: string | null;
   command: string;
+  palette?: DesignPaletteToken[];
+  fontFamily?: string;
 }
 
 export interface ProjectDesignDashboard {
@@ -193,6 +262,8 @@ export interface ProjectDesignSystem {
   hasGallery: boolean;
   galleryPath: string;
   dashboards: ProjectDesignDashboard[];
+  palette?: DesignPaletteToken[];
+  fontFamily?: string;
 }
 
 export interface ProjectDesignReport {

@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
-import { request as httpRequest } from "node:http";
+import { createServer as createHttpServer, request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type {
@@ -12,6 +12,40 @@ import type {
   StudioServer,
 } from "./types.js";
 import { startStudio } from "./server.js";
+
+
+const AI_ENV_KEYS = [
+  "FWINIT_AI_API_KEY",
+  "FWINIT_AI_BASE_URL",
+  "FWINIT_AI_MODEL",
+  "OPENAI_API_KEY",
+  "OPENAI_BASE_URL",
+  "OPENAI_MODEL",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_MODEL",
+] as const;
+const originalAiEnv = new Map<string, string | undefined>(
+  AI_ENV_KEYS.map((key) => [key, process.env[key]])
+);
+
+function setAiEnv(values: Partial<Record<(typeof AI_ENV_KEYS)[number], string>>): void {
+  for (const key of AI_ENV_KEYS) delete process.env[key];
+  for (const [key, value] of Object.entries(values)) {
+    if (value !== undefined) process.env[key] = value;
+  }
+}
+
+function restoreAiEnv(): void {
+  for (const key of AI_ENV_KEYS) {
+    const original = originalAiEnv.get(key);
+    if (original === undefined) delete process.env[key];
+    else process.env[key] = original;
+  }
+}
+
+afterEach(() => {
+  restoreAiEnv();
+});
 
 const cleaned: string[] = [];
 let studio: StudioServer;
@@ -743,6 +777,445 @@ describe("studio server", () => {
     expect(meta.version).toBe("9.9.9");
     expect(meta.projectRoot).toBe(projectRoot);
     expect(meta.home).toBe(home);
+  });
+
+  function writeJson(
+    path: string,
+    method: string,
+    body?: unknown,
+    headers: Record<string, string> = {}
+  ): Promise<Response> {
+    const init: RequestInit = {
+      method,
+      headers: {
+        "content-type": "application/json",
+        ...headers,
+      },
+    };
+    if (body !== undefined) init.body = JSON.stringify(body);
+    return fetch(`${studio.address.url}${path}`, init);
+  }
+
+  async function startFakeOpenAi(
+    reply: (payload: Record<string, unknown>) => { status: number; body: unknown }
+  ): Promise<{ url: string; close: () => Promise<void>; requests: Array<Record<string, unknown>> }> {
+    const requests: Array<Record<string, unknown>> = [];
+    const server = createHttpServer((request, response) => {
+      let raw = "";
+      request.on("data", (chunk) => {
+        raw += chunk.toString();
+      });
+      request.on("end", () => {
+        const payload = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+        requests.push(payload);
+        const result = reply(payload);
+        response.writeHead(result.status, { "content-type": "application/json" });
+        response.end(JSON.stringify(result.body));
+      });
+    });
+    await new Promise<void>((resolveListen, rejectListen) => {
+      server.once("error", rejectListen);
+      server.listen(0, "127.0.0.1", () => resolveListen());
+    });
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    return {
+      url: `http://127.0.0.1:${port}`,
+      requests,
+      close: () =>
+        new Promise<void>((resolveClose) => {
+          server.close(() => resolveClose());
+          server.closeAllConnections?.();
+        }),
+    };
+  }
+
+  test("creates, lists, duplicates, edits, previews and deletes designs over HTTP", async () => {
+    const createdResponse = await writeJson("/api/designs", "POST", {
+      name: "Mi Landing Studio",
+      designSystem: "md3",
+    });
+    const created = (await createdResponse.json()) as {
+      slug: string;
+      name: string;
+      designSystem: string | null;
+      createdAt: string;
+      updatedAt: string;
+    };
+    expect(createdResponse.status).toBe(201);
+    expect(created.slug).toBe("mi-landing-studio");
+    expect(created.name).toBe("Mi Landing Studio");
+    expect(created.designSystem).toBe("md3");
+
+    const list = (await (await fetch(`${studio.address.url}/api/designs`)).json()) as {
+      designs: Array<{ slug: string; name: string; designSystem: string | null }>;
+    };
+    expect(list.designs.find((entry) => entry.slug === created.slug)).toMatchObject({
+      slug: created.slug,
+      name: "Mi Landing Studio",
+      designSystem: "md3",
+    });
+
+    const duplicateResponse = await writeJson("/api/designs/duplicate", "POST", {
+      slug: created.slug,
+      name: "Mi Landing Copia",
+    });
+    const duplicate = (await duplicateResponse.json()) as { slug: string; name: string };
+    expect(duplicateResponse.status).toBe(201);
+    expect(duplicate.slug).toBe("mi-landing-copia");
+    expect(duplicate.name).toBe("Mi Landing Copia");
+
+    const html = "<!doctype html><html><body><h1>Hola</h1></body></html>";
+    const putResponse = await writeJson("/api/designs/file", "PUT", {
+      slug: created.slug,
+      path: "index.html",
+      content: html,
+    });
+    const putResult = (await putResponse.json()) as {
+      ok: boolean;
+      bytes: number;
+      updatedAt: string;
+    };
+    expect(putResponse.status).toBe(200);
+    expect(putResult.ok).toBe(true);
+    expect(putResult.bytes).toBe(Buffer.byteLength(html));
+    expect(putResult.updatedAt).toBeString();
+
+    const readResponse = await fetch(
+      `${studio.address.url}/api/designs/file?slug=${created.slug}&path=index.html`
+    );
+    const readResult = (await readResponse.json()) as { path: string; content: string };
+    expect(readResponse.status).toBe(200);
+    expect(readResult.path).toBe("index.html");
+    expect(readResult.content).toBe(html);
+
+    const preview = await fetch(
+      `${studio.address.url}/design-preview/${created.slug}/index.html`
+    );
+    const previewHtml = await preview.text();
+    const csp = preview.headers.get("content-security-policy") ?? "";
+    expect(preview.status).toBe(200);
+    expect(preview.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(preview.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("style-src 'self' 'unsafe-inline'");
+    expect(csp).toContain("font-src 'self' data:");
+    expect(csp).toContain("frame-ancestors 'self'");
+    expect(previewHtml).toContain("<h1>Hola</h1>");
+
+    const styles = await fetch(`${studio.address.url}/design-preview/${created.slug}/styles.css`);
+    expect(styles.status).toBe(200);
+    expect(styles.headers.get("content-type")).toBe("text/css; charset=utf-8");
+    expect(await styles.text()).toContain("box-sizing");
+
+    const pngData = Buffer.from(PNG_BYTES).toString("base64");
+    const assetResponse = await writeJson("/api/designs/asset", "POST", {
+      slug: created.slug,
+      name: "Logo Principal.PNG",
+      mime: "image/png",
+      dataBase64: pngData,
+    });
+    const asset = (await assetResponse.json()) as { path: string; url: string };
+    expect(assetResponse.status).toBe(201);
+    expect(asset.path).toBe("assets/logo-principal.png");
+    expect(asset.url).toContain("/api/designs/asset?slug=mi-landing-studio&path=assets%2Flogo-principal.png");
+
+    const assetBytes = await fetch(`${studio.address.url}${asset.url}`);
+    expect(assetBytes.status).toBe(200);
+    expect(assetBytes.headers.get("content-type")).toBe("image/png");
+    expect(assetBytes.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(Array.from(new Uint8Array(await assetBytes.arrayBuffer()))).toEqual(
+      Array.from(PNG_BYTES)
+    );
+
+    const previewAsset = await fetch(
+      `${studio.address.url}/design-preview/${created.slug}/${asset.path}`
+    );
+    expect(previewAsset.status).toBe(200);
+    expect(previewAsset.headers.get("content-type")).toBe("image/png");
+    expect(Array.from(new Uint8Array(await previewAsset.arrayBuffer()))).toEqual(
+      Array.from(PNG_BYTES)
+    );
+
+    const deleteAsset = await writeJson(
+      `/api/designs/asset?slug=${created.slug}&path=${encodeURIComponent(asset.path)}`,
+      "DELETE"
+    );
+    expect(deleteAsset.status).toBe(200);
+    expect((await fetch(`${studio.address.url}${asset.url}`)).status).toBe(404);
+
+    for (const slug of [created.slug, duplicate.slug]) {
+      const deleted = await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+      expect(deleted.status).toBe(200);
+    }
+    const gone = await fetch(
+      `${studio.address.url}/api/designs/file?slug=${created.slug}&path=index.html`
+    );
+    expect(gone.status).toBe(404);
+  });
+
+  test("confines design endpoints and keeps read routes method-restricted", async () => {
+    const created = await writeJson("/api/designs", "POST", { name: "Confined Design" });
+    const { slug } = (await created.json()) as { slug: string };
+    try {
+      const traversal = await fetch(
+        `${studio.address.url}/api/designs/file?slug=${slug}&path=${encodeURIComponent("../design.json")}`
+      );
+      expect([400, 403]).toContain(traversal.status);
+      const absolute = await fetch(
+        `${studio.address.url}/api/designs/file?slug=${slug}&path=${encodeURIComponent("/etc/passwd")}`
+      );
+      expect(absolute.status).toBe(400);
+      const previewTraversal = await fetch(
+        `${studio.address.url}/design-preview/${slug}/%2e%2e%2fdesign.json`
+      );
+      expect([400, 403, 404]).toContain(previewTraversal.status);
+      const previewOutside = await fetch(
+        `${studio.address.url}/design-preview/${slug}/../../etc/passwd`
+      );
+      expect([400, 403, 404]).toContain(previewOutside.status);
+      const assetTraversal = await fetch(
+        `${studio.address.url}/api/designs/asset?slug=${slug}&path=${encodeURIComponent("assets/../design.json")}`
+      );
+      expect([400, 403]).toContain(assetTraversal.status);
+
+      const wrongType = await fetch(`${studio.address.url}/api/designs`, {
+        method: "POST",
+        headers: { "content-type": "text/plain" },
+        body: JSON.stringify({ name: "Nope" }),
+      });
+      expect(wrongType.status).toBe(415);
+
+      const badOrigin = await fetch(`${studio.address.url}/api/designs`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "http://evil.example",
+        },
+        body: JSON.stringify({ name: "Nope" }),
+      });
+      expect(badOrigin.status).toBe(403);
+      expect(badOrigin.headers.get("access-control-allow-origin")).toBeNull();
+
+      const goodOrigin = await fetch(`${studio.address.url}/api/designs`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: `http://localhost:${studio.address.port}`,
+        },
+        body: JSON.stringify({ name: "Origen OK" }),
+      });
+      expect(goodOrigin.status).toBe(201);
+      const good = (await goodOrigin.json()) as { slug: string };
+      await writeJson(`/api/designs?slug=${good.slug}`, "DELETE");
+
+      const invalidJson = await fetch(`${studio.address.url}/api/designs`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{",
+      });
+      expect(invalidJson.status).toBe(400);
+
+      const tooBig = await writeJson("/api/designs/file", "PUT", {
+        slug,
+        path: "styles.css",
+        content: "a".repeat(2 * 1024 * 1024 + 1),
+      });
+      expect([400, 413]).toContain(tooBig.status);
+
+      const readOnlyWrite = await fetch(`${studio.address.url}/api/designs/ai`, {
+        method: "GET",
+      });
+      expect(readOnlyWrite.status).toBe(405);
+      expect(readOnlyWrite.headers.get("allow")).toBe("POST");
+
+      const readRoutePost = await fetch(`${studio.address.url}/api/specs`, { method: "POST" });
+      expect(readRoutePost.status).toBe(405);
+      expect(readRoutePost.headers.get("allow")).toBe("GET, HEAD");
+
+      const previewPost = await fetch(
+        `${studio.address.url}/design-preview/${slug}/index.html`,
+        { method: "POST" }
+      );
+      expect(previewPost.status).toBe(405);
+      expect(previewPost.headers.get("allow")).toBe("GET, HEAD");
+    } finally {
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("extends the design catalog with palette tokens and fontFamily", async () => {
+    const response = await fetch(`${studio.address.url}/api/design`);
+    const report = (await response.json()) as {
+      systems: Array<{
+        id: string;
+        palette?: Array<{ token: string; hex: string }>;
+        fontFamily?: string;
+      }>;
+    };
+    expect(response.status).toBe(200);
+    expect(report.systems).toHaveLength(8);
+    for (const system of report.systems) {
+      expect(Array.isArray(system.palette), system.id).toBe(true);
+      expect((system.palette ?? []).length, system.id).toBeGreaterThanOrEqual(4);
+      for (const entry of system.palette ?? []) {
+        expect(entry.token, system.id).toStartWith("--");
+        expect(entry.hex, system.id).toMatch(/^#[0-9A-Fa-f]{3,8}$/);
+      }
+      expect(typeof system.fontFamily, system.id).toBe("string");
+      expect((system.fontFamily ?? "").length, system.id).toBeGreaterThan(0);
+    }
+  });
+
+  test("answers design AI without configured keys with 503", async () => {
+    setAiEnv({});
+    const response = await writeJson("/api/designs/ai", "POST", {
+      slug: "no-existe",
+      prompt: "Hola",
+    });
+    const body = (await response.json()) as { error: string; code: string };
+    expect(response.status).toBe(503);
+    expect(body).toEqual({
+      error:
+        "Configurá OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY para usar el chat de diseño.",
+      code: "ai_not_configured",
+    });
+  });
+
+  test("calls the configured OpenAI-compatible provider and validates AI actions", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Design",
+      designSystem: "md3",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const modelText = [
+      "```json",
+      JSON.stringify({
+        message: "Agregué un título.",
+        actions: [
+          {
+            type: "insert_block",
+            parentId: null,
+            index: 0,
+            block: {
+              id: "titulo",
+              type: "heading",
+              text: "Hola",
+              style: { color: "var(--primary)" },
+            },
+          },
+          { type: "accion-invalida", id: "x" },
+          {
+            type: "set_blocks",
+            blocks: [{ id: "otro", type: "tipo-invalido" }],
+          },
+        ],
+      }),
+      "```",
+    ].join("\n");
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { role: "assistant", content: modelText } }] },
+    }));
+    try {
+      setAiEnv({
+        FWINIT_AI_API_KEY: "test-key",
+        FWINIT_AI_BASE_URL: `${fake.url}/v1`,
+        FWINIT_AI_MODEL: "fake-model",
+      });
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Agregá un título",
+        history: [{ role: "user", content: "Hola" }],
+        selection: { id: "titulo" },
+      });
+      const body = (await response.json()) as {
+        reply: string;
+        actions: unknown[];
+        provider: string;
+      };
+      expect(response.status).toBe(200);
+      expect(body.reply).toBe("Agregué un título.");
+      expect(body.provider).toBe("openai");
+      expect(body.actions).toEqual([
+        {
+          type: "insert_block",
+          parentId: null,
+          index: 0,
+          block: {
+            id: "titulo",
+            type: "heading",
+            text: "Hola",
+            style: { color: "var(--primary)" },
+          },
+        },
+      ]);
+      expect(fake.requests).toHaveLength(1);
+      expect(fake.requests[0]?.model).toBe("fake-model");
+      const messages = fake.requests[0]?.messages as Array<{ role: string; content: string }>;
+      expect(messages[0]?.role).toBe("system");
+      expect(messages[0]?.content).toContain("var(--primary)");
+      expect(messages[0]?.content).toContain("titulo");
+      expect(messages[0]?.content).toContain("AI Design");
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("keeps raw model text when AI output is not valid JSON", async () => {
+    const created = await writeJson("/api/designs", "POST", { name: "AI Raw" });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "respuesta en texto plano" } }] },
+    }));
+    try {
+      setAiEnv({
+        FWINIT_AI_API_KEY: "test-key",
+        FWINIT_AI_BASE_URL: `${fake.url}/v1`,
+      });
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Haceme algo",
+      });
+      const body = (await response.json()) as { reply: string; actions: unknown[]; provider: string };
+      expect(response.status).toBe(200);
+      expect(body).toEqual({
+        reply: "respuesta en texto plano",
+        actions: [],
+        provider: "openai",
+      });
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("maps AI provider failures to 502", async () => {
+    const created = await writeJson("/api/designs", "POST", { name: "AI Fail" });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 500,
+      body: { error: { message: "fallo" } },
+    }));
+    try {
+      setAiEnv({
+        FWINIT_AI_API_KEY: "test-key",
+        FWINIT_AI_BASE_URL: `${fake.url}/v1`,
+      });
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Haceme algo",
+      });
+      const body = (await response.json()) as { error: string; code: string };
+      expect(response.status).toBe(502);
+      expect(body.code).toBe("ai_provider_error");
+      expect(body.error.length).toBeGreaterThan(0);
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
   });
 
   /** Petición cruda: `fetch` normaliza rutas y no deja falsificar `Host`. */

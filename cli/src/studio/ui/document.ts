@@ -162,9 +162,19 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <div class="rail__head">
         <p class="rail__title">Design</p>
         <p class="rail__hint" data-design-summary>—</p>
+        <div class="segmented design-mode-switch" role="tablist" aria-label="Modo de Design" data-design-mode-switch>
+          <button type="button" role="tab" data-design-mode-button="ver" aria-selected="true" aria-pressed="true">Ver</button>
+          <button type="button" role="tab" data-design-mode-button="editor" aria-selected="false" aria-pressed="false">Editor</button>
+        </div>
       </div>
       <div class="rail__body">
         <div class="rail__group" data-design-project-group hidden></div>
+        <div class="rail__section" data-design-mine-group>
+          <p class="rail__section-title">Mis diseños</p>
+          <div data-list="designs">
+            <p class="loading">Leyendo mis diseños…</p>
+          </div>
+        </div>
         <div class="rail__section">
           <p class="rail__section-title">Sistemas de diseño</p>
           <div data-list="design">
@@ -175,6 +185,14 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
     </aside>
     <section class="pane pane--design" data-detail="design">
       <p class="loading">Leyendo los sistemas de diseño…</p>
+    </section>
+    <section class="design-editor" data-design-editor hidden aria-label="Editor de diseños">
+      <div class="design-editor__toolbar" data-editor-toolbar></div>
+      <div class="design-editor__body">
+        <aside class="design-editor__panel design-editor__left" data-editor-left aria-label="Bloques, capas y assets"></aside>
+        <div class="design-editor__canvas-area" data-editor-canvas-area></div>
+        <aside class="design-editor__panel design-editor__right" data-editor-right aria-label="Estilos e IA"></aside>
+      </div>
     </section>
   </section>
 </main>

@@ -163,6 +163,13 @@ fwinit studio --port 4321     # puerto fijo
 fwinit studio --no-open       # sólo imprime la URL (útil por SSH)
 ```
 
+
+#### Editor de diseños (Design → Editor)
+
+La tab **Design** tiene dos modos: **Ver** (sistema del proyecto + los 8 sistemas + **Mis diseños**) y **Editor**. El editor crea diseños responsive por bloques (`sección`, `contenedor`, `título`, `texto`, `botón`, `campo`, `tarjeta`, `imagen`, `divisor`) con capas, assets (subida de imágenes), inspector atado a los tokens reales del sistema de diseño elegido (paleta y tipografía), viewports escritorio/tablet/móvil, undo/redo y guardado automático en `design/<slug>/` (`design.json`, `index.html`, `styles.css`, `assets/`), más **chat de IA** que devuelve acciones aplicables al documento.
+
+La IA usa una API con clave en variables de entorno: `OPENAI_API_KEY` (opcional `OPENAI_BASE_URL`, `OPENAI_MODEL`), `ANTHROPIC_API_KEY` (opcional `ANTHROPIC_MODEL`) o el override `FWINIT_AI_API_KEY` / `FWINIT_AI_BASE_URL` / `FWINIT_AI_MODEL`. Sin clave, el chat responde con el aviso de configuración. La vista previa/exportación queda en `/design-preview/<slug>/index.html`.
+
 ### Proyecto full stack
 
 ```bash
