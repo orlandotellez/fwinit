@@ -1,0 +1,13 @@
+{
+  "title": "Material Design 3 · Galería de componentes",
+  "brief": "Página HTML y CSS autocontenida que muestra todos los componentes y tokens de Material Design 3, con tema claro y oscuro.",
+  "artboards": [
+    {
+      "file": "01-galeria-material-design-3.html",
+      "title": "Galería completa MD3",
+      "tradeoff": "Referencia exhaustiva y navegable por índice; pedida explícitamente como una sola página de catálogo",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}
