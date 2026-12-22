@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "fwinit-studio": {
-      "command": "/usr/lib/bun/1.4.2/bun",
+      "command": "/home/dev-espada/.bun/bin/bun",
       "args": [
         "/home/dev-espada/work/pub/01-REPOS/FRAMEWORK-INIT-REPO/cli/src/index.ts",
         "studio",
