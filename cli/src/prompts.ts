@@ -607,26 +607,41 @@ export async function selectSkillsAction(
   });
 }
 
-export type StudioMenuAction = "reopen" | "close";
+export type StudioMenuAction = "reopen" | "connect-mcp" | "close";
 
-export function buildStudioActionChoices(): ChoiceItem<StudioMenuAction>[] {
-  return [
+export function buildStudioActionChoices(options: {
+  showConnectMcp?: boolean;
+} = {}): ChoiceItem<StudioMenuAction>[] {
+  const choices: ChoiceItem<StudioMenuAction>[] = [
     {
       value: "reopen",
       label: "Abrir de nuevo en el navegador",
       detail: ["Vuelve a lanzar el navegador con la misma URL."],
     },
-    {
-      value: "close",
-      label: "Cerrar el studio",
-      detail: ["Libera el puerto del studio y sale."],
-    },
   ];
+  if (options.showConnectMcp) {
+    choices.push({
+      value: "connect-mcp",
+      label: "Conectar MCP",
+      detail: [
+        "Configura el MCP fwinit-studio en OpenCode (opencode.json) y Gentle Shell/Pi (.pi/mcp.json).",
+        "",
+        "Después abrí una sesión nueva del agente o recargá MCP para conectarlo.",
+      ],
+    });
+  }
+  choices.push({
+    value: "close",
+    label: "Cerrar el studio",
+    detail: ["Libera el puerto del studio y sale."],
+  });
+  return choices;
 }
 
 export interface StudioActionPromptOptions extends PanelPromptOptions {
   defaultValue?: StudioMenuAction;
   canGoBack?: boolean;
+  showConnectMcp?: boolean;
 }
 
 export async function selectStudioAction(
@@ -635,7 +650,7 @@ export async function selectStudioAction(
 ): Promise<StepResult<StudioMenuAction>> {
   return promptChoice<StudioMenuAction>({
     title: `Studio en ${url}`,
-    items: buildStudioActionChoices(),
+    items: buildStudioActionChoices({ showConnectMcp: options.showConnectMcp }),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
     color: options.color,

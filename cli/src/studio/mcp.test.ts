@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { createDesign } from "./designs.js";
+import { readStudioMcpStatus } from "./mcp-status.js";
 import { runStudioMcp } from "./mcp.js";
 
 const cleaned: string[] = [];
@@ -40,6 +41,7 @@ async function runSession(projectRoot: string, lines: string[]): Promise<JsonRpc
     version: "1.2.3",
     input,
     output,
+    stateRoot: join(projectRoot, ".mcp-state"),
   });
   for (const line of lines) input.write(`${line}\n`);
   input.end();
@@ -206,6 +208,51 @@ describe("studio MCP stdio protocol", () => {
     ]);
     expect(responses).toHaveLength(1);
     expect(responses[0].id).toBe(7);
+  });
+});
+
+describe("studio MCP session status", () => {
+  test("publishes an active session while running and removes it when closed", async () => {
+    const root = await seedProject();
+    const stateRoot = await makeDir("fwinit-mcp-status-");
+    const input = new PassThrough();
+    let notify: (() => void) | null = null;
+    const output = new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+        if (notify) {
+          const current = notify;
+          notify = null;
+          current();
+        }
+      },
+    });
+    const running = runStudioMcp({
+      projectRoot: root,
+      version: "1.2.3",
+      input,
+      output,
+      stateRoot,
+    });
+    const received = new Promise<void>((resolve) => {
+      notify = resolve;
+    });
+    input.write(
+      `${request(1, "initialize", {
+        protocolVersion: "2025-06-18",
+        capabilities: {},
+        clientInfo: { name: "opencode", version: "1.0" },
+      })}\n`
+    );
+    await received;
+    const active = await readStudioMcpStatus({ projectRoot: root, stateRoot });
+    expect(active.opencode.connected).toBe(true);
+    expect(active.gentleShell.connected).toBe(false);
+    input.end();
+    await running;
+    const closed = await readStudioMcpStatus({ projectRoot: root, stateRoot });
+    expect(closed.opencode.connected).toBe(false);
+    expect(closed.unknownConnected).toBe(false);
   });
 });
 

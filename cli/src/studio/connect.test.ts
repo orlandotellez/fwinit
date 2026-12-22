@@ -3,17 +3,28 @@ import { describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildStudioMcpLaunch, connectStudioAgents } from "./connect.js";
+import { buildGlobalStudioMcpLaunch, buildStudioMcpLaunch, connectStudioAgents } from "./connect.js";
 
 async function tempProject(): Promise<string> {
   return mkdtemp(join(tmpdir(), "fwinit-studio-connect-"));
 }
 
+async function tempHome(): Promise<string> {
+  return mkdtemp(join(tmpdir(), "fwinit-studio-home-"));
+}
+
 describe("studio MCP connection config", () => {
   test("writes Gentle Shell/Pi and OpenCode project configs preserving existing settings", async () => {
     const root = await tempProject();
+    const home = await tempHome();
     try {
       await mkdir(join(root, ".pi"), { recursive: true });
+      await mkdir(join(home, ".gentle-shell", "agent"), { recursive: true });
+      await writeFile(
+        join(home, ".gentle-shell", "agent", "mcp.json"),
+        JSON.stringify({ mcpServers: { context7: { command: "npx", args: ["context7"] } } }),
+        "utf8"
+      );
       await writeFile(
         join(root, ".pi", "mcp.json"),
         JSON.stringify({ mcpServers: { other: { command: "other-mcp", args: [] } }, extra: true }),
@@ -27,10 +38,11 @@ describe("studio MCP connection config", () => {
 
       await writeFile(join(root, "AGENTS.md"), "# Proyecto\n\nRegla existente.\n", "utf8");
 
-      const result = await connectStudioAgents({ projectRoot: root, command: "fwinit" });
+      const result = await connectStudioAgents({ projectRoot: root, command: "fwinit", home });
       expect(result.targets).toEqual(["gentle-shell", "opencode"]);
       expect(result.files).toEqual([join(root, ".pi", "mcp.json"), join(root, "opencode.json")]);
       expect(result.agentsFile).toBe(join(root, "AGENTS.md"));
+      expect(result.globalFile).toBe(join(home, ".gentle-shell", "agent", "mcp.json"));
       expect(result.launch).toEqual({
         command: "fwinit",
         args: ["studio", "mcp", "--project", root],
@@ -60,36 +72,59 @@ describe("studio MCP connection config", () => {
         command: ["fwinit", "studio", "mcp", "--project", root],
       });
 
-      await connectStudioAgents({ projectRoot: root, command: "fwinit" });
+      const globalConfig = JSON.parse(
+        await readFile(join(home, ".gentle-shell", "agent", "mcp.json"), "utf8")
+      );
+      expect(globalConfig.mcpServers.context7).toEqual({ command: "npx", args: ["context7"] });
+      expect(globalConfig.mcpServers["fwinit-studio"]).toMatchObject({
+        command: "fwinit",
+        args: ["studio", "mcp"],
+        cwd: ".",
+      });
+
+      await connectStudioAgents({ projectRoot: root, command: "fwinit", home });
       const opencodeAgain = JSON.parse(await readFile(join(root, "opencode.json"), "utf8"));
       expect(Object.keys(opencodeAgain.mcp.servers).sort()).toEqual(["fwinit-studio", "other"]);
       expect(await readFile(join(root, "AGENTS.md"), "utf8")).toBe(agents);
     } finally {
       await rm(root, { recursive: true, force: true });
+      await rm(home, { recursive: true, force: true });
     }
   });
 
   test("supports connecting only one agent at a time", async () => {
     const root = await tempProject();
+    const home = await tempHome();
     try {
       const onlyOpenCode = await connectStudioAgents({
         projectRoot: root,
         agent: "opencode",
         command: "fwinit",
+        home,
       });
       expect(onlyOpenCode.targets).toEqual(["opencode"]);
       expect(JSON.parse(await readFile(join(root, "opencode.json"), "utf8")).mcp.servers["fwinit-studio"]).toBeTruthy();
       await expect(readFile(join(root, ".pi", "mcp.json"), "utf8")).rejects.toThrow();
 
+      await expect(
+        readFile(join(home, ".gentle-shell", "agent", "mcp.json"), "utf8")
+      ).rejects.toThrow();
+
       const onlyPi = await connectStudioAgents({
         projectRoot: root,
         agent: "gentle-shell",
         command: "fwinit",
+        home,
       });
       expect(onlyPi.targets).toEqual(["gentle-shell"]);
       expect(JSON.parse(await readFile(join(root, ".pi", "mcp.json"), "utf8")).mcpServers["fwinit-studio"]).toBeTruthy();
+      expect(
+        JSON.parse(await readFile(join(home, ".gentle-shell", "agent", "mcp.json"), "utf8"))
+          .mcpServers["fwinit-studio"]
+      ).toBeTruthy();
     } finally {
       await rm(root, { recursive: true, force: true });
+      await rm(home, { recursive: true, force: true });
     }
   });
 
@@ -132,6 +167,10 @@ describe("studio MCP connection config", () => {
     expect(fallback).toEqual({
       command: "fwinit",
       args: ["studio", "mcp", "--project", root],
+    });
+    expect(buildGlobalStudioMcpLaunch({ cliEntry: "/opt/fwinit/dist/index.js" })).toEqual({
+      command: process.execPath,
+      args: ["/opt/fwinit/dist/index.js", "studio", "mcp"],
     });
   });
 });

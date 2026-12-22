@@ -14,12 +14,15 @@ export interface ConnectStudioOptions {
   agent?: string;
   command?: string;
   cliEntry?: string;
+  home?: string;
+  gentleShellHome?: string;
 }
 
 export interface ConnectStudioResult {
   targets: Array<"gentle-shell" | "opencode">;
   files: string[];
   agentsFile: string;
+  globalFile: string | null;
   launch: StudioMcpLaunch;
 }
 
@@ -133,13 +136,13 @@ async function writeConfigObject(
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
 }
 
-export function buildStudioMcpLaunch(options: {
-  projectRoot: string;
-  command?: string;
-  cliEntry?: string;
-}): StudioMcpLaunch {
-  const projectRoot = resolve(options.projectRoot);
-  const mcpArgs = ["studio", "mcp", "--project", projectRoot];
+function buildMcpLaunch(
+  options: {
+    command?: string;
+    cliEntry?: string;
+  },
+  mcpArgs: string[]
+): StudioMcpLaunch {
   if (typeof options.command === "string" && options.command.trim() !== "") {
     return { command: options.command.trim(), args: mcpArgs };
   }
@@ -151,6 +154,38 @@ export function buildStudioMcpLaunch(options: {
     }
   }
   return { command: "fwinit", args: mcpArgs };
+}
+
+export function buildStudioMcpLaunch(options: {
+  projectRoot: string;
+  command?: string;
+  cliEntry?: string;
+}): StudioMcpLaunch {
+  return buildMcpLaunch(options, [
+    "studio",
+    "mcp",
+    "--project",
+    resolve(options.projectRoot),
+  ]);
+}
+
+export function buildGlobalStudioMcpLaunch(options: {
+  command?: string;
+  cliEntry?: string;
+}): StudioMcpLaunch {
+  return buildMcpLaunch(options, ["studio", "mcp"]);
+}
+
+export function resolveGentleShellAgentHome(
+  options: Pick<ConnectStudioOptions, "home" | "gentleShellHome">
+): string | null {
+  if (typeof options.gentleShellHome === "string" && options.gentleShellHome.trim() !== "") {
+    return resolve(options.gentleShellHome.trim());
+  }
+  if (typeof options.home === "string" && options.home.trim() !== "") {
+    return join(resolve(options.home.trim()), ".gentle-shell", "agent");
+  }
+  return null;
 }
 
 export async function connectStudioAgents(
@@ -165,6 +200,7 @@ export async function connectStudioAgents(
   });
   const targets: Array<"gentle-shell" | "opencode"> = [];
   const files: string[] = [];
+  let globalFile: string | null = null;
 
   if (target === "gentle-shell" || target === "both") {
     const path = join(projectRoot, ".pi", "mcp.json");
@@ -180,6 +216,27 @@ export async function connectStudioAgents(
     await writeConfigObject(path, config);
     targets.push("gentle-shell");
     files.push(path);
+
+    const agentHome = resolveGentleShellAgentHome(options);
+    if (agentHome !== null) {
+      const globalPath = join(agentHome, "mcp.json");
+      const globalLaunch = buildGlobalStudioMcpLaunch({
+        command: options.command,
+        cliEntry: options.cliEntry,
+      });
+      const globalConfig = await readConfigObject(globalPath);
+      const globalServers = requireObject(globalConfig, "mcpServers", globalPath);
+      globalServers["fwinit-studio"] = {
+        command: globalLaunch.command,
+        args: globalLaunch.args,
+        cwd: ".",
+        description:
+          "Studio local: sistemas de diseño, tokens, diseños y edición validada de design/.",
+      };
+      globalConfig.mcpServers = globalServers;
+      await writeConfigObject(globalPath, globalConfig);
+      globalFile = globalPath;
+    }
   }
 
   if (target === "opencode" || target === "both") {
@@ -200,5 +257,5 @@ export async function connectStudioAgents(
 
   const agentsFile = await ensureStudioAgentInstructions(projectRoot);
 
-  return { targets, files, agentsFile, launch };
+  return { targets, files, agentsFile, globalFile, launch };
 }

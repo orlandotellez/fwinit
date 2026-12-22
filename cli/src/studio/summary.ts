@@ -24,6 +24,8 @@ export interface StudioSummaryInput {
   skillsLine: string;
   /** Fragmento ya formateado, p. ej. "9 archivos en specs/". */
   specsLine: string;
+  /** Estado legible de la conexión MCP de los agentes. */
+  mcpLine?: string;
   /** URL loopback del servidor, p. ej. "http://127.0.0.1:4321". */
   url: string;
 }
@@ -36,16 +38,22 @@ export function renderStudioSummary(input: StudioSummaryInput): string[] {
   // El header se arma de una pieza y se parte en líneas: chalk 5 reabre el
   // bold después de cada `\n`, así que cada línea lleva sus propios escapes y
   // el resultado con color es el mismo que imprimía el comando.
-  return [
+  const lines = [
     ...chalk.bold("\n  fwinit studio\n").split("\n"),
     `  ${chalk.dim("Proyecto")}  ${input.projectRoot}`,
     `  ${chalk.dim("Skills")}    ${input.skillsLine}`,
     `  ${chalk.dim("Specs")}     ${input.specsLine}`,
+  ];
+  if (input.mcpLine !== undefined) {
+    lines.push(`  ${chalk.dim("MCP")}       ${input.mcpLine}`);
+  }
+  lines.push(
     `  ${chalk.dim("URL")}       ${chalk.cyan(input.url)}`,
     "",
     `  ${chalk.dim("Ctrl+C para cerrar")}`,
-    "",
-  ];
+    ""
+  );
+  return lines;
 }
 
 /** Imprime el resumen línea por línea, con el mismo espaciado que hoy. */

@@ -1,10 +1,12 @@
 /** Stdio MCP server that exposes the studio's design systems, designs and validated file editing tools. */
-import { readFile, readdir } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { rmSync } from "node:fs";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, extname, join, resolve } from "node:path";
 import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
 import { getDesignSystemTemplates } from "../templates.js";
 import { ProjectDesignPathError, readProjectDesignFile } from "./design.js";
 import { listDesigns, readDesignDocument, readDesignFile, writeDesignFile } from "./designs.js";
+import { defaultMcpStateRoot, mcpSessionStatusPath } from "./mcp-status.js";
 import {
   generateDesignExportCss,
   renderDesignBlockHtml,
@@ -38,6 +40,7 @@ export interface StudioMcpOptions {
   version?: string;
   input?: NodeJS.ReadableStream;
   output?: NodeJS.WritableStream;
+  stateRoot?: string;
 }
 
 type DesignSystemSource = "project" | "embedded";
@@ -835,7 +838,8 @@ function normalizeId(value: unknown): string | number | null {
 async function handleMessage(
   line: string,
   projectRoot: string,
-  version: string
+  version: string,
+  onRequest?: (method: string, params: Record<string, unknown>) => Promise<void> | void
 ): Promise<JsonRpcResponse | null> {
   let parsed: unknown;
   try {
@@ -854,6 +858,7 @@ async function handleMessage(
   if (typeof method !== "string") {
     return jsonRpcError(id, -32600, "Invalid Request");
   }
+  await onRequest?.(method, isRecord(parsed.params) ? parsed.params : {});
   if (method === "notifications/initialized") {
     return { jsonrpc: "2.0", id, result: {} };
   }
@@ -909,26 +914,88 @@ export async function runStudioMcp(options: StudioMcpOptions = {}): Promise<void
   const version = options.version ?? "0.0.0";
   const input = options.input ?? process.stdin;
   const output = options.output ?? process.stdout;
+  const stateRoot = options.stateRoot ?? defaultMcpStateRoot(process.env.HOME);
+  const resolvedProjectRoot = resolve(projectRoot);
+  const sessionPath = mcpSessionStatusPath(
+    stateRoot,
+    resolvedProjectRoot,
+    process.pid
+  );
+  const now = new Date().toISOString();
+  const session: {
+    pid: number;
+    projectRoot: string;
+    version: string;
+    startedAt: string;
+    lastSeenAt: string;
+    clientName?: string;
+    clientVersion?: string;
+  } = {
+    pid: process.pid,
+    projectRoot: resolvedProjectRoot,
+    version,
+    startedAt: now,
+    lastSeenAt: now,
+  };
+  const writeSession = async (): Promise<void> => {
+    try {
+      await mkdir(dirname(sessionPath), { recursive: true });
+      await writeFile(sessionPath, `${JSON.stringify(session)}\n`, "utf8");
+    } catch {}
+  };
+  const clearSession = (): void => {
+    try {
+      rmSync(sessionPath, { force: true });
+    } catch {}
+  };
+  const trackRequest = async (
+    method: string,
+    params: Record<string, unknown>
+  ): Promise<void> => {
+    session.lastSeenAt = new Date().toISOString();
+    if (method === "initialize" && isRecord(params.clientInfo)) {
+      if (typeof params.clientInfo.name === "string") {
+        session.clientName = params.clientInfo.name;
+      }
+      if (typeof params.clientInfo.version === "string") {
+        session.clientVersion = params.clientInfo.version;
+      }
+    }
+    await writeSession();
+  };
+  const usesProcessStreams = !options.input && !options.output;
+  await writeSession();
+  if (usesProcessStreams) process.once("exit", clearSession);
   let buffer = "";
   const processLine = async (line: string): Promise<void> => {
     const normalized = line.endsWith("\r") ? line.slice(0, -1) : line;
     if (normalized.trim() === "") return;
-    const response = await handleMessage(normalized, projectRoot, version);
+    const response = await handleMessage(
+      normalized,
+      projectRoot,
+      version,
+      trackRequest
+    );
     if (response !== null) await writeResponse(output, response);
   };
-  for await (const chunk of input) {
-    const text =
-      typeof chunk === "string"
-        ? chunk
-        : Buffer.from(chunk as Uint8Array).toString("utf8");
-    buffer += text;
-    let newline = buffer.indexOf("\n");
-    while (newline !== -1) {
-      const line = buffer.slice(0, newline);
-      buffer = buffer.slice(newline + 1);
-      await processLine(line);
-      newline = buffer.indexOf("\n");
+  try {
+    for await (const chunk of input) {
+      const text =
+        typeof chunk === "string"
+          ? chunk
+          : Buffer.from(chunk as Uint8Array).toString("utf8");
+      buffer += text;
+      let newline = buffer.indexOf("\n");
+      while (newline !== -1) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        await processLine(line);
+        newline = buffer.indexOf("\n");
+      }
     }
+    if (buffer.trim() !== "") await processLine(buffer);
+  } finally {
+    if (usesProcessStreams) process.removeListener("exit", clearSession);
+    await rm(sessionPath, { force: true }).catch(() => undefined);
   }
-  if (buffer.trim() !== "") await processLine(buffer);
 }

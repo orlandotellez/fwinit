@@ -34,6 +34,12 @@ import { startStudio } from "./studio/server.js";
 import { openBrowser } from "./studio/open-browser.js";
 import { connectStudioAgents } from "./studio/connect.js";
 import { runStudioMcp } from "./studio/mcp.js";
+import {
+  formatStudioMcpStatus,
+  readStudioMcpStatus,
+  shouldOfferMcpConnect,
+} from "./studio/mcp-status.js";
+import type { StudioMcpStatus } from "./studio/mcp-status.js";
 import { printStudioSummary, renderStudioSummary } from "./studio/summary.js";
 import type { StudioServer } from "./studio/types.js";
 import { buildSpecsTree } from "./studio/specs.js";
@@ -1347,6 +1353,17 @@ program
     }
   });
 
+async function studioMcpStatusLine(
+  projectRoot: string,
+  home?: string
+): Promise<string> {
+  try {
+    return formatStudioMcpStatus(await readStudioMcpStatus({ projectRoot, home }));
+  } catch {
+    return "sin conectar";
+  }
+}
+
 const studioCommand = program
   .command("studio")
   .description(
@@ -1397,6 +1414,7 @@ const studioCommand = program
         projectRoot,
         skillsLine,
         specsLine,
+        mcpLine: await studioMcpStatusLine(projectRoot, home),
         url: studio.address.url,
       });
 
@@ -1444,10 +1462,15 @@ studioCommand
       const result = await connectStudioAgents({
         projectRoot,
         agent: opts.agent,
+        home: process.env.HOME,
+        gentleShellHome: process.env.GENTLE_SHELL_HOME,
       });
       console.log(chalk.bold("\n  fwinit studio connect\n"));
       for (const file of result.files) {
         console.log(`  ${chalk.dim("Config")}  ${file}`);
+      }
+      if (result.globalFile !== null) {
+        console.log(`  ${chalk.dim("Global")}  ${result.globalFile}`);
       }
       console.log(`  ${chalk.dim("Guía")}    ${result.agentsFile}`);
       console.log(
@@ -1551,14 +1574,41 @@ async function runStudioFromMenu(
   }
 
   const url = studio.address.url;
-  const summaryInput = {
+  const baseSummary = {
     version: getCliVersion(),
     projectRoot,
     skillsLine,
     specsLine,
     url,
   };
-  const summaryLines = renderStudioSummary(summaryInput);
+  let mcpStatus: StudioMcpStatus | null = null;
+  let mcpLineOverride: string | null = null;
+  let summaryInput = { ...baseSummary, mcpLine: "sin conectar" };
+  let summaryLines = renderStudioSummary(summaryInput);
+  const refreshSummaryStatus = async (): Promise<void> => {
+    try {
+      mcpStatus = await readStudioMcpStatus({ projectRoot, home });
+    } catch {
+      mcpStatus = null;
+    }
+    const baseLine = mcpStatus
+      ? formatStudioMcpStatus(mcpStatus)
+      : await studioMcpStatusLine(projectRoot, home);
+    if (
+      mcpStatus &&
+      (mcpStatus.opencode.connected ||
+        mcpStatus.gentleShell.connected ||
+        mcpStatus.unknownConnected)
+    ) {
+      mcpLineOverride = null;
+    }
+    summaryInput = {
+      ...baseSummary,
+      mcpLine: mcpLineOverride ? `${baseLine} · ${mcpLineOverride}` : baseLine,
+    };
+    summaryLines = renderStudioSummary(summaryInput);
+  };
+  await refreshSummaryStatus();
   const renderStudioFrame = (body: readonly string[] = []): void => {
     if (frameScreen === undefined) return;
     const lines: string[] = [...headerLines, ...summaryLines];
@@ -1594,12 +1644,15 @@ async function runStudioFromMenu(
   let action: StudioMenuAction = "reopen";
   try {
     for (;;) {
+      await refreshSummaryStatus();
+      if (frameScreen !== undefined) renderStudioFrame();
       let result: StepResult<StudioMenuAction>;
       try {
         result = await selectStudioAction(url, {
           ...studioPanelOptions(),
           defaultValue: action,
           canGoBack: true,
+          showConnectMcp: mcpStatus ? shouldOfferMcpConnect(mcpStatus) : true,
         });
       } catch (error) {
         if (!isExitPromptError(error)) throw error;
@@ -1609,6 +1662,22 @@ async function runStudioFromMenu(
       if (result.kind === "back") {
         returnedToMenu = true;
         break;
+      }
+      if (result.value === "connect-mcp") {
+        try {
+          await connectStudioAgents({
+            projectRoot,
+            home,
+            gentleShellHome: process.env.GENTLE_SHELL_HOME,
+          });
+          mcpLineOverride = "abrí una sesión nueva del agente";
+        } catch {
+          mcpLineOverride = "no se pudo conectar el MCP";
+        }
+        action = "reopen";
+        await refreshSummaryStatus();
+        if (frameScreen === undefined) printStudioSummary(summaryInput);
+        continue;
       }
       action = result.value;
       if (action !== "reopen") break;

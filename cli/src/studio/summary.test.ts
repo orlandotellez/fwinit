@@ -26,6 +26,7 @@ const fullInput: StudioSummaryInput = {
   projectRoot: "/home/x/proyecto",
   skillsLine: "12 (7 globales · 5 del proyecto)",
   specsLine: "9 archivos en specs/",
+  mcpLine: "OpenCode conectado · Gentle Shell/Pi configurado",
   url: "http://127.0.0.1:4321",
 };
 
@@ -39,6 +40,7 @@ describe("renderStudioSummary", () => {
       "  Proyecto  /home/x/proyecto",
       "  Skills    12 (7 globales · 5 del proyecto)",
       "  Specs     9 archivos en specs/",
+      "  MCP       OpenCode conectado · Gentle Shell/Pi configurado",
       "  URL       http://127.0.0.1:4321",
       "",
       "  Ctrl+C para cerrar",
@@ -56,6 +58,8 @@ describe("renderStudioSummary", () => {
     expect(skillsLine).toContain(chalk.dim("Skills"));
     const specsLine = lines.find((line) => line.includes("archivos en specs/"))!;
     expect(specsLine).toContain(chalk.dim("Specs"));
+    const mcpLine = lines.find((line) => line.includes("OpenCode conectado"))!;
+    expect(mcpLine).toContain(chalk.dim("MCP"));
   });
 
   test("keeps the bold header escapes the command printed, line by line", () => {

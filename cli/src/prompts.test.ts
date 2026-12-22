@@ -300,6 +300,19 @@ describe("studio action choices", () => {
     expect(plain(choices[1].detail)).toContain("puerto");
   });
 
+  test("offers connecting the MCP when asked", () => {
+    const choices = buildStudioActionChoices({ showConnectMcp: true });
+    expect(choices.map((choice) => choice.value)).toEqual([
+      "reopen",
+      "connect-mcp",
+      "close",
+    ]);
+    const connect = choices[1];
+    expect(connect.label).toContain("Conectar MCP");
+    expect(plain(connect.detail)).toContain("opencode.json");
+    expect(plain(connect.detail)).toContain(".pi/mcp.json");
+  });
+
   test("renders the studio panel cleanly at 100 columns", () => {
     const lines = renderChoicePanel({
       title: "Studio en http://127.0.0.1:45973",
