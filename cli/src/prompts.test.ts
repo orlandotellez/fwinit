@@ -106,6 +106,27 @@ describe("design system choices", () => {
     }
   });
 
+  test("offline previews still show the real palette and typography detail", async () => {
+    const templates = getDesignSystemTemplates();
+    const previews = await Promise.all(
+      templates.map((template) => readDesignPreview(undefined, template))
+    );
+    const choices = buildProjectDesignSystemChoices(
+      templates.map((template, index) => ({
+        template,
+        preview: previews[index],
+      }))
+    );
+    for (const choice of choices.slice(1)) {
+      const detail = plain(choice.detail);
+      expect(detail, choice.value).toContain("Paleta:");
+      expect(detail, choice.value).toContain("Tipografía:");
+      expect(detail, choice.value).toContain("███");
+      expect(detail, choice.value).not.toContain("sin tokens legibles");
+      expect(detail, choice.value).not.toContain("sin tipografía legible");
+    }
+  });
+
   test("project design system list starts with Ninguno explaining nothing is copied", async () => {
     const templates = getDesignSystemTemplates();
     const previews = await Promise.all(

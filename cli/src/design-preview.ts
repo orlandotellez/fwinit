@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync as readFileSyncSafe } from "node:
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import chalk from "chalk";
+import { EMBEDDED_DESIGN_PREVIEWS } from "./design-preview-data.js";
 import { DASHBOARD_APPS, type DashboardApp, type Template } from "./templates.js";
 
 export interface DesignPaletteToken {
@@ -287,14 +288,15 @@ export async function readDesignPreview(
   template: Template
 ): Promise<DesignPreview> {
   const id = template.folder.toLowerCase();
+  const embedded = EMBEDDED_DESIGN_PREVIEWS[id];
   const source = resolveGallerySource(repoRoot, id);
   const base: DesignPreview = {
     id,
     name: template.name,
-    title: template.name,
-    brief: template.description,
-    palette: [],
-    fontFamily: null,
+    title: embedded?.title ?? template.name,
+    brief: embedded?.brief ?? template.description,
+    palette: embedded?.palette.map((entry) => ({ ...entry })) ?? [],
+    fontFamily: embedded?.fontFamily ?? null,
     apps: buildApps(template),
     source: source?.htmlFile ?? null,
   };
@@ -307,16 +309,23 @@ export async function readDesignPreview(
     return base;
   }
   const json = readDesignJson(source.dir);
-  const title = json?.title ?? htmlTitle(html) ?? template.name;
-  const brief = json?.brief ?? htmlTitle(html) ?? template.description;
+  const liveTitle = json?.title ?? htmlTitle(html);
+  const liveBrief = json?.brief ?? liveTitle;
   const css = extractStyleBlocks(html);
   const props = parseCustomProperties(css);
+  const livePalette = parsePalette(props);
+  const liveFont = parseFont(props, css);
   return {
     ...base,
-    title,
-    brief,
-    palette: parsePalette(props),
-    fontFamily: parseFont(props, css),
+    title:
+      liveTitle !== null && liveTitle.trim() !== "" ? liveTitle : base.title,
+    brief:
+      liveBrief !== null && liveBrief.trim() !== "" ? liveBrief : base.brief,
+    palette: livePalette.length > 0 ? livePalette : base.palette,
+    fontFamily:
+      liveFont !== null && liveFont.trim() !== ""
+        ? liveFont
+        : base.fontFamily,
   };
 }
 
