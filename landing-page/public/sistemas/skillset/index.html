@@ -1130,6 +1130,11 @@ table {
   color: var(--ink);
 }
 .tab__label {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   letter-spacing: -.01em;
   font-size: .6875rem;
   font-weight: 600;
@@ -2247,7 +2252,7 @@ table {
 .gbrand span { display: block; font-size: var(--text-sm); color: var(--text-secondary); }
 .gactions { margin-left: auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .gshell { display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 30px; max-width: 1240px; margin: 0 auto; padding: 24px 24px 90px; }
-.gtoc { position: sticky; top: 82px; align-self: start; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 104px); overflow-y: auto; padding-right: 6px; }
+.gtoc { position: sticky; top: 82px; align-self: start; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
 .gtoc p { padding: 0 10px 8px; font-size: var(--text-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
 .gtoc a { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: var(--r-sm); font-size: var(--text-md); color: var(--text-secondary); text-decoration: none; }
 .gtoc a:hover { background: var(--surface); color: var(--text-primary); }
@@ -2333,6 +2338,53 @@ table {
 html { scroll-behavior: smooth; }
 .gtoc a[aria-current="true"] { background: var(--surface); color: var(--text-primary); font-weight: 700; box-shadow: inset 0 0 0 1px var(--border); }
 @media (max-width: 900px) { html { scroll-behavior: auto; } }
+.grules { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grule { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-sunken); }
+.grule__title { margin-bottom: 8px; font-size: var(--text-md); font-weight: 800; letter-spacing: -.02em; }
+.grule__list { display: flex; flex-direction: column; gap: 6px; padding-left: 18px; list-style: disc; font-size: var(--text-base); line-height: 19px; color: var(--text-secondary); }
+.grule__list code, .gnote code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--text-sm); color: var(--text-primary); overflow-wrap: anywhere; }
+.gnote { display: block; margin-top: 10px; }
+.gdesk { display: grid; grid-template-columns: 200px minmax(0, 1fr); height: 420px; overflow: hidden; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--bg-app); }
+.gdesk .sidebar { position: sticky; top: 0; height: 100%; width: auto; flex-flow: column; flex-direction: column; align-items: stretch; gap: 14px; padding: 16px 12px; border-bottom: 0; border-right: 1px solid var(--border); overflow-y: auto; overscroll-behavior: contain; }
+.gdesk .brand { padding-inline: 4px; font-size: 1.125rem; }
+.gdesk .nav { order: initial; width: auto; overflow-x: visible; }
+.gdesk .nav--footer { order: initial; margin-top: auto; margin-left: 0; }
+.gdesk .nav__list { flex-direction: column; width: auto; gap: 2px; }
+.gdesk .nav__label { display: inline; }
+.gdesk .sidebar .upgrade { display: flex; margin: 0; }
+.gdesk__main { min-height: 0; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain; }
+.gdesk__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gdesk__head h3 { font-size: var(--text-lg); font-weight: 800; letter-spacing: -.02em; }
+.gdesk .list__row { padding: 11px 12px; align-items: center; gap: 10px; }
+.gdesk__num { flex: none; width: 22px; font-size: var(--text-sm); font-weight: 700; color: var(--text-muted); }
+.gdesk__meta { margin-left: auto; font-size: var(--text-sm); color: var(--text-secondary); white-space: nowrap; }
+.gphone { display: flex; flex-direction: column; position: relative; width: min(100%, 360px); height: 520px; margin: 0 auto; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-app); overflow: hidden; box-shadow: 0 18px 40px rgba(0, 0, 0, .14); }
+.gphone__bar { position: static; inset-inline: auto; }
+.gphone .m-menu { width: 44px; height: 44px; }
+.gphone__body { min-height: 0; flex: 1 1 auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; overscroll-behavior: contain; }
+.gphone .tabs { position: static; inset-inline: auto; }
+.gphone__tabs { flex: none; }
+.gphone__card { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); display: flex; flex-direction: column; gap: 4px; }
+.gphone__card strong { font-size: var(--text-md); font-weight: 700; letter-spacing: -.01em; }
+.gphone__card span { font-size: var(--text-sm); color: var(--text-secondary); }
+.gmenubtn, .gmnav, .gmfab { display: none; }
+body.gscroll-lock { overflow: hidden; }
+.gmnav .tab[aria-current] { color: var(--ink); }
+.gmnav .tab[aria-current] .tab__label { font-weight: 700; }
+@media (width<=768px) {
+  .grules { grid-template-columns: minmax(0, 1fr); }
+  .gshell { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .gfooter { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .gmenubtn { flex: none; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-primary); place-items: center; display: grid; transition: background var(--dur) var(--ease); }
+  .gmenubtn:hover, .gmenubtn[aria-expanded="true"] { background: var(--surface-inset); }
+  .gmnav { display: grid; }
+  .gmfab { display: grid; position: fixed; right: 16px; bottom: calc(64px + env(safe-area-inset-bottom) + 16px); z-index: 41; width: 56px; height: 56px; transform: none; }
+  .gmfab:active { transform: scale(.96); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .gmenubtn, .gmfab, .gmnav .tab { transition: none; }
+  .gmfab:active { transform: none; }
+}
 </style>
 <script>
 (function () {
@@ -2412,6 +2464,7 @@ html { scroll-behavior: smooth; }
         <button class="segmented__option" type="button" data-mode-option="dark" aria-pressed="false">Oscuro</button>
         <button class="segmented__option is-active" type="button" data-mode-option="auto" aria-pressed="true">Automático</button>
       </div>
+    <button class="gmenubtn" type="button" data-gm-open aria-label="Abrir navegación" aria-haspopup="dialog" aria-expanded="false" aria-controls="gmdrawer"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-menu"/></svg></button>
   </div>
 </header>
 
@@ -2608,6 +2661,101 @@ html { scroll-behavior: smooth; }
       <div class="gwrap" style="margin-top:12px"><span class="gtoast gtoast-static">Turno guardado</span></div></div>
       <div class="gdemo"><span class="gcap">Encabezado de página</span>
       <div class="page-intro"><div class="page-intro__text"><h2 class="card-title">Ventas de hoy</h2><p class="page-intro__desc">18 tickets · $184.500. Ticket promedio $10.250 con 2,3 ítems.</p></div><div class="page-actions"><button class="btn btn--secondary btn--sm" type="button"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-download"/></svg>Exportar</button><button class="btn btn--primary btn--sm" type="button"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-plus"/></svg>Nueva venta</button></div></div></div>
+      <div class="gdemo">
+        <span class="gcap">Reglas responsive · fuente: templates/SKILLSET/&lt;app&gt;/assets/skillset.css</span>
+        <div class="grules">
+          <div class="grule">
+            <h3 class="grule__title">Escritorio (≥ 768px)</h3>
+            <ul class="grule__list">
+              <li>Barra lateral fija: <code>position: sticky</code> (o <code>fixed</code>), <code>height: 100dvh</code>, <code>overflow-y: auto</code>, <code>overscroll-behavior: contain</code>.</li>
+              <li>Solo scrollea la columna de contenido; la barra lateral queda pegada y no scrollea con la app.</li>
+              <li>El corte sale de <code>@media (width&lt;=768px)</code> en <code>templates/SKILLSET/&lt;app&gt;/assets/skillset.css</code>: la barra lateral queda pegada y <code>.mobile-nav</code> se oculta.</li>
+            </ul>
+          </div>
+          <div class="grule">
+            <h3 class="grule__title">Móvil (≤ 768px)</h3>
+            <ul class="grule__list">
+              <li>Barra superior con botón hamburguesa de 44 × 44 px (<code>aria-expanded</code>, <code>aria-controls</code>) que abre un <code>dialog</code> con la navegación completa: foco atrapado, cierre con <code>Esc</code>, cierre por scrim y scroll del body bloqueado.</li>
+              <li>Navegación inferior fija (<code>.tabs</code>) con hasta 5 ítems, ícono + etiqueta visible, activo con los tokens del sistema y <code>padding-bottom: env(safe-area-inset-bottom)</code>.</li>
+              <li>FAB en el slot central (52 px, <code>translateY(-14px)</code>) y <code>padding-bottom</code> del contenido igual al alto de la barra (64 px + <code>env(safe-area-inset-bottom)</code>) más los 8 px que sobresale el FAB.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Escritorio · barra lateral pegada (≥ 768px)</span>
+        <div class="gdesk">
+          <aside class="sidebar">
+            <a class="brand" href="#navegacion"><span class="brand__mark"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-message"/></svg></span>CRM</a>
+            <nav class="nav" aria-label="Principal"><ul class="nav__list">
+              <li><a class="nav__item is-active" href="#navegacion" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span class="nav__label">Pipeline</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="nav__label">Clientes</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg><span class="nav__label">Campañas</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span class="nav__label">Caja</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span class="nav__label">Agenda</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-box"/></svg><span class="nav__label">Catálogo</span></a></li>
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg><span class="nav__label">Reportes</span></a></li>
+            </ul></nav>
+            <section class="upgrade"><h2 class="upgrade__title">Plan Profesional</h2><p class="upgrade__copy">Campañas automáticas, puntos por nivel y alertas de recompra.</p><button class="upgrade__btn" type="button">Mejorar plan</button></section>
+            <nav class="nav nav--footer" aria-label="Cuenta"><ul class="nav__list">
+              <li><a class="nav__item" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="nav__label">Ajustes</span></a></li>
+            </ul></nav>
+          </aside>
+          <div class="gdesk__main">
+            <div class="gdesk__head"><h3>Pipeline</h3><span class="card-note">20 turnos</span></div>
+            <div class="list">
+              <div class="list__row"><span class="gdesk__num num">01</span><span>Mateo Ríos · Corte + barba</span><span class="gdesk__meta">09:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">02</span><span>Camila Ruiz · Color y flequillo</span><span class="gdesk__meta">09:45</span></div>
+              <div class="list__row"><span class="gdesk__num num">03</span><span>Diego Peralta · Diseño de cejas</span><span class="gdesk__meta">10:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">04</span><span>Martín Ayala · Corte niño</span><span class="gdesk__meta">11:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">05</span><span>Lucía Fernández · Degradado</span><span class="gdesk__meta">11:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">06</span><span>Nicolás Vera · Afeitado a navaja</span><span class="gdesk__meta">12:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">07</span><span>Sofía Molina · Corte clásico</span><span class="gdesk__meta">12:45</span></div>
+              <div class="list__row"><span class="gdesk__num num">08</span><span>Bruno Sosa · Corte + barba</span><span class="gdesk__meta">13:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">09</span><span>Valentina Ruiz · Color</span><span class="gdesk__meta">14:15</span></div>
+              <div class="list__row"><span class="gdesk__num num">10</span><span>Tomás Aguirre · Degradado</span><span class="gdesk__meta">15:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">11</span><span>Julieta Paredes · Peinado</span><span class="gdesk__meta">15:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">12</span><span>Facundo Ledesma · Corte niño</span><span class="gdesk__meta">16:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">13</span><span>Agustina Rivas · Diseño de cejas</span><span class="gdesk__meta">16:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">14</span><span>Ignacio Cabrera · Corte clásico</span><span class="gdesk__meta">17:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">15</span><span>Rocío Medina · Color y flequillo</span><span class="gdesk__meta">17:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">16</span><span>Ezequiel Bravo · Afeitado</span><span class="gdesk__meta">18:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">17</span><span>Micaela Ortiz · Corte + barba</span><span class="gdesk__meta">18:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">18</span><span>Gonzalo Peña · Degradado</span><span class="gdesk__meta">19:00</span></div>
+              <div class="list__row"><span class="gdesk__num num">19</span><span>Antonella Gil · Peinado</span><span class="gdesk__meta">19:30</span></div>
+              <div class="list__row"><span class="gdesk__num num">20</span><span>Pablo Duarte · Corte clásico</span><span class="gdesk__meta">20:00</span></div>
+            </div>
+          </div>
+        </div>
+        <span class="gnote">Solo scrollea la columna de contenido: la barra lateral queda pegada y no se mueve con la app.</span>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Móvil · barra superior, cajón y navegación inferior (≤ 768px)</span>
+        <div class="gphone">
+          <header class="m-header gphone__bar">
+            <a class="m-brand" href="#navegacion"><span class="brand__mark"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-message"/></svg></span>CRM</a>
+            <div class="m-header__actions">
+              <button class="m-theme" type="button" aria-label="Cambiar tema"><svg class="ic theme-icon theme-icon--moon" aria-hidden="true"><use href="#i-moon"/></svg><svg class="ic theme-icon theme-icon--sun" aria-hidden="true"><use href="#i-sun"/></svg></button>
+              <button class="m-menu" type="button" data-gdemo-open aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded="false" aria-controls="gdemo-drawer"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            </div>
+          </header>
+          <div class="gphone__body">
+            <div class="gphone__card"><strong>Turnos de hoy</strong><span>18 reservas · 6 en silla</span></div>
+            <div class="gphone__card"><strong>Facturado</strong><span>$184.500 · +8,4% vs. ayer</span></div>
+            <div class="gphone__card"><strong>Ticket promedio</strong><span>$10.250 · 2,3 ítems</span></div>
+            <div class="gphone__card"><strong>Ocupación</strong><span>64% de la agenda</span></div>
+            <div class="gphone__card"><strong>Próximo turno</strong><span>Mateo Ríos · 09:00 · Corte + barba</span></div>
+          </div>
+          <nav class="tabs gphone__tabs" aria-label="Secciones">
+            <a class="tab is-active" href="#navegacion" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span class="tab__label">Pipeline</span></a>
+            <a class="tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span class="tab__label">Clientes</span></a>
+            <span class="tabs__fab-slot"><button class="fab" type="button" data-open-quick aria-haspopup="dialog" aria-label="Acciones rápidas"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-plus"/></svg></button></span>
+            <a class="tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg><span class="tab__label">Campañas</span></a>
+            <a class="tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span class="tab__label">Ajustes</span></a>
+          </nav>
+        </div>
+        <span class="gnote">En 768 px o menos la barra lateral se reemplaza por la barra superior con hamburguesa, la navegación inferior con FAB central y el cajón modal.</span>
+      </div>
     </section>
     <section class="gsection" id="catalogo">
       <header>
@@ -2761,6 +2909,14 @@ html { scroll-behavior: smooth; }
     </section>
   </main>
 </div>
+<nav class="tabs gmnav" aria-label="Secciones principales">
+  <a class="tab is-active" href="#tokens" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span class="tab__label">Tokens</span></a>
+  <a class="tab" href="#tipografia"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><span class="tab__label">Tipografía</span></a>
+  <a class="tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-nav"/></svg><span class="tab__label">Navegación</span></a>
+  <a class="tab" href="#catalogo"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg><span class="tab__label">Catálogo</span></a>
+  <a class="tab" href="#composiciones"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span class="tab__label">Composiciones</span></a>
+</nav>
+<button class="fab gmfab" type="button" data-gm-top aria-label="Volver al inicio"><svg class="ic ic--lg" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
 <footer class="gfooter">
   <span>Skillset · galería de componentes</span>
   <span>Tokens tomados de los dashboards Skillset · sin dependencias</span>
@@ -2802,6 +2958,52 @@ html { scroll-behavior: smooth; }
   <h3>¿Cancelar el turno?</h3>
   <p>Mateo Ríos · 09:00 con Nicolás. Se avisa al cliente y el hueco queda libre.</p>
   <div class="gmodal-actions"><button class="btn btn--secondary" type="button" data-close>Volver</button><button class="btn btn--danger" type="button" data-close>Cancelar turno</button></div>
+</dialog>
+<dialog class="drawer" id="gmdrawer" aria-label="Todas las secciones de la galería">
+  <div class="drawer__head">
+    <span class="drawer__brand">Skillset</span>
+    <button class="drawer__close" type="button" data-close aria-label="Cerrar menú"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <nav class="drawer__nav" aria-label="Secciones de la galería">
+    <ul class="drawer__list">
+      <li><a class="drawer__item" href="#tokens"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="drawer__label">Tokens y acentos</span></a></li>
+      <li><a class="drawer__item" href="#tipografia"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg></span><span class="drawer__label">Tipografía</span></a></li>
+      <li><a class="drawer__item" href="#layout"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="drawer__label">Espaciado, radios y bordes</span></a></li>
+      <li><a class="drawer__item" href="#botones"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-card"/></svg></span><span class="drawer__label">Botones e iconos</span></a></li>
+      <li><a class="drawer__item" href="#campos"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg></span><span class="drawer__label">Campos y búsqueda</span></a></li>
+      <li><a class="drawer__item" href="#controles"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg></span><span class="drawer__label">Controles</span></a></li>
+      <li><a class="drawer__item" href="#tarjetas"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span><span class="drawer__label">Tarjetas y paneles</span></a></li>
+      <li><a class="drawer__item" href="#metricas"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span><span class="drawer__label">Métricas y progreso</span></a></li>
+      <li><a class="drawer__item" href="#graficos"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg></span><span class="drawer__label">Gráfico de barras</span></a></li>
+      <li><a class="drawer__item" href="#tablas"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-clipboard"/></svg></span><span class="drawer__label">Tablas</span></a></li>
+      <li><a class="drawer__item" href="#navegacion"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-nav"/></svg></span><span class="drawer__label">Navegación, cajón y hoja</span></a></li>
+      <li><a class="drawer__item" href="#catalogo"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-cart"/></svg></span><span class="drawer__label">Catálogo y ticket</span></a></li>
+      <li><a class="drawer__item" href="#calendario"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="drawer__label">Calendario semanal</span></a></li>
+      <li><a class="drawer__item" href="#salon"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-utensils"/></svg></span><span class="drawer__label">Salón y cocina</span></a></li>
+      <li><a class="drawer__item" href="#equipo"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span><span class="drawer__label">Reloj y equipo</span></a></li>
+      <li><a class="drawer__item" href="#composiciones"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span><span class="drawer__label">Composiciones</span></a></li>
+    </ul>
+  </nav>
+</dialog>
+<dialog class="drawer" id="gdemo-drawer" aria-label="Navegación de la app">
+  <div class="drawer__head">
+    <span class="drawer__brand">Barbería</span>
+    <button class="drawer__close" type="button" data-close aria-label="Cerrar menú"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </div>
+  <nav class="drawer__nav" aria-label="Navegación completa">
+    <ul class="drawer__list">
+      <li><a class="drawer__item is-active" href="#navegacion" aria-current="page"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg></span><span class="drawer__label">Pipeline</span></a></li>
+      <li><a class="drawer__item" href="#navegacion"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg></span><span class="drawer__label">Clientes</span></a></li>
+      <li><a class="drawer__item" href="#navegacion"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-message"/></svg></span><span class="drawer__label">Campañas</span></a></li>
+      <li><a class="drawer__item" href="#navegacion"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg></span><span class="drawer__label">Caja</span></a></li>
+      <li><a class="drawer__item" href="#navegacion"><span class="drawer__icon"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="drawer__label">Ajustes</span></a></li>
+    </ul>
+  </nav>
+  <section class="drawer__upgrade">
+    <h2 class="drawer__upgrade-title">Plan Profesional</h2>
+    <p class="drawer__upgrade-copy">Agenda multi-barbero, recordatorios y reservas online.</p>
+    <button class="drawer__upgrade-btn" type="button">Mejorar plan</button>
+  </section>
 </dialog>
 <div class="gtoast" id="gtoast">Turno guardado</div>
 <script>
@@ -2892,6 +3094,55 @@ html { scroll-behavior: smooth; }
       btn.addEventListener('click', function () { dialog.close(); });
     });
   });
+  function openDrawer(id, opener) {
+    var dialog = document.getElementById(id);
+    if (!dialog) { return; }
+    document.querySelectorAll('dialog[open]').forEach(function (other) { other.close(); });
+    dialog.__opener = opener || null;
+    dialog.__skipFocus = false;
+    if (dialog.showModal) { dialog.showModal(); } else { dialog.setAttribute('open', ''); }
+    if (opener) { opener.setAttribute('aria-expanded', 'true'); }
+    document.body.classList.add('gscroll-lock');
+  }
+  function bindDrawer(dialog) {
+    if (!dialog) { return; }
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
+    });
+    dialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      dialog.close();
+    });
+    dialog.addEventListener('close', function () {
+      document.body.classList.remove('gscroll-lock');
+      var opener = dialog.__opener;
+      if (opener) {
+        opener.setAttribute('aria-expanded', 'false');
+        if (!dialog.__skipFocus) { opener.focus(); }
+      }
+      dialog.__skipFocus = false;
+    });
+    dialog.querySelectorAll('a[href^="#"]').forEach(function (link) {
+      link.addEventListener('click', function () {
+        dialog.__skipFocus = true;
+        dialog.close();
+      });
+    });
+  }
+  bindDrawer(document.getElementById('gmdrawer'));
+  bindDrawer(document.getElementById('gdemo-drawer'));
+  document.querySelectorAll('[data-gm-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () { openDrawer('gmdrawer', btn); });
+  });
+  document.querySelectorAll('[data-gdemo-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () { openDrawer('gdemo-drawer', btn); });
+  });
+  var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  document.querySelectorAll('[data-gm-top]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+    });
+  });
   document.querySelectorAll('[data-open-toast]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var toast = document.getElementById('gtoast');
@@ -2915,12 +3166,21 @@ html { scroll-behavior: smooth; }
 
   var spyLinks = Array.prototype.slice.call(document.querySelectorAll('.gtoc a'));
   var spySections = spyLinks.map(function (link) { return document.querySelector(link.getAttribute('href')); });
+  var gmLinks = Array.prototype.slice.call(document.querySelectorAll('.gmnav .tab'));
+  var gmSections = gmLinks.map(function (link) { return document.querySelector(link.getAttribute('href')); });
   function spy() {
     var y = window.scrollY + 150;
     var index = 0;
     spySections.forEach(function (section, i) { if (section && section.offsetTop <= y) { index = i; } });
     spyLinks.forEach(function (link, i) {
       if (i === index) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
+    });
+    var gmIndex = -1;
+    gmSections.forEach(function (section, i) { if (section && section.offsetTop <= y) { gmIndex = i; } });
+    gmLinks.forEach(function (link, i) {
+      var active = i === gmIndex;
+      link.classList.toggle('is-active', active);
+      if (active) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
     });
   }
   window.addEventListener('scroll', spy, { passive: true });

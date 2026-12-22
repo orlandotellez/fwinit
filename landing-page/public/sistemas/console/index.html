@@ -61,9 +61,9 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .ic--lg { width: 20px; height: 20px; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-.shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; background: var(--bg); }
+.shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); height: 100dvh; min-height: 0; background: var(--bg); }
 
-.side { display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 14px; background: var(--side); min-width: 0; }
+.side { position: sticky; top: 0; display: flex; flex-direction: column; gap: 4px; padding: 10px 8px 14px; background: var(--side); min-width: 0; height: 100dvh; overflow-y: auto; overscroll-behavior: contain; }
 .ws { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .ws:hover { background: var(--hover); }
 .ws__mark { width: 22px; height: 22px; border-radius: var(--r-s); display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; flex: none; }
@@ -86,7 +86,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
 .subnav a:hover { background: var(--hover); color: var(--text); }
 .subnav a.is-active { background: var(--card-2); color: var(--text); font-weight: 600; }
 
-.main { position: relative; display: flex; flex-direction: column; min-width: 0; margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-right: 0; border-bottom: 0; border-radius: var(--r-xl) 0 0 0; }
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; margin-top: 10px; background: var(--panel); border: 1px solid var(--line); border-right: 0; border-bottom: 0; border-radius: var(--r-xl) 0 0 0; overflow-y: auto; overscroll-behavior: contain; }
 .crumbs { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 16px; border-bottom: 1px solid var(--line); }
 .crumbbtn { width: 28px; height: 28px; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text-2); display: grid; place-items: center; cursor: pointer; }
 .crumbbtn:hover { background: var(--hover); color: var(--text); }
@@ -307,7 +307,7 @@ body.gallery { background: var(--bg); }
 .gbrand span { display: block; font-size: 12px; color: var(--text-3); }
 .gactions { margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .gshell { display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 28px; max-width: 1240px; margin: 0 auto; padding: 22px 24px 90px; }
-.gtoc { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 1px; max-height: calc(100vh - 100px); overflow-y: auto; padding-right: 6px; }
+.gtoc { position: sticky; top: 76px; align-self: start; display: flex; flex-direction: column; gap: 1px; max-height: calc(100vh - 100px); overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
 .gtoc p { padding: 0 8px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-3); }
 .gtoc a { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: var(--r-m); font-size: 13px; font-weight: 500; color: var(--text-2); text-decoration: none; }
 .gtoc a:hover { background: var(--hover); color: var(--text); }
@@ -354,10 +354,10 @@ body.gallery { background: var(--bg); }
 .gnote { font-size: 12.5px; line-height: 19px; color: var(--text-2); }
 .gnote code { font-family: var(--mono); font-size: 11.5px; }
 .gfooter { max-width: 1240px; margin: 0 auto; padding: 0 24px 40px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; font-size: 12px; color: var(--text-3); }
-.gframe-app { height: 480px; overflow: hidden; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--bg); }
-.gframe-app .shell { height: 100%; min-height: 0; grid-template-columns: 180px minmax(0, 1fr); }
-.gframe-app .side { padding: 8px 6px 10px; }
-.gframe-app .main { margin-top: 8px; }
+.gframe-app { height: 420px; overflow: hidden; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--bg); }
+.gframe-app .shell, .gframe-desk .shell { height: 100%; min-height: 0; grid-template-columns: 180px minmax(0, 1fr); }
+.gframe-app .side, .gframe-desk .side { display: flex; height: 100%; padding: 8px 6px 10px; }
+.gframe-app .main, .gframe-desk .main { margin-top: 8px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .gframe-app .page { padding: 16px 18px; gap: 12px; }
 .gframe-app .page__head h1 { font-size: 16px; }
 .gframe-app .page__head p { font-size: 12px; margin-top: 4px; }
@@ -377,6 +377,83 @@ body.gallery { background: var(--bg); }
 }
 
 @media (max-width: 900px) { html { scroll-behavior: auto; } }
+
+.grules { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.grule { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card-2); }
+.grule h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--text); }
+.grule ul { margin: 0; padding-left: 16px; list-style: disc; display: flex; flex-direction: column; gap: 5px; }
+.grule li { font-size: 12px; line-height: 18px; color: var(--text-2); }
+.grule code { font-family: var(--mono); font-size: 11px; color: var(--text); }
+
+.gframe-desk { height: 420px; overflow: hidden; border-radius: var(--r-l); border: 1px solid var(--line); background: var(--bg); }
+.gframe-desk .shell { height: 100%; min-height: 0; grid-template-columns: 184px minmax(0, 1fr); }
+.gframe-desk .side { display: flex; height: 100%; padding: 10px 8px 14px; }
+.gframe-desk .main { margin-top: 0; border: 0; border-radius: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gframe-desk .crumbs { min-height: 40px; padding: 4px 12px; }
+.gframe-desk .page { padding: 14px 16px 24px; gap: 12px; }
+.gframe-desk .page__head h1 { font-size: 16px; }
+.gframe-desk .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gframe-desk .stat strong { font-size: 17px; }
+.gframe-desk .tbl { min-width: 460px; }
+.gframe-desk .side__search { display: none; }
+
+.gphone { position: relative; width: 100%; max-width: 360px; height: 580px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 22px; background: var(--bg); }
+.gphone__top { display: flex; align-items: center; gap: 9px; padding: 8px 12px; background: var(--side); border-bottom: 1px solid var(--line); }
+.gphone__brand { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; }
+.gphone__btn { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text-2); cursor: pointer; }
+.gphone__btn:hover { background: var(--hover); color: var(--text); }
+.gphone__screen { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px calc(112px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 10px; }
+.gphone__scrim { position: absolute; inset: 0; z-index: 4; background: rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+.gphone.drawer-open .gphone__scrim { opacity: 1; pointer-events: auto; }
+.gphone__tabs { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; height: calc(64px + env(safe-area-inset-bottom, 0px)); padding: 4px 6px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--side) 96%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+.gphone__tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-bottom: 8px; color: var(--text-3); font-size: 10.5px; font-weight: 500; min-width: 0; }
+.gphone__tab .ic { width: 20px; height: 20px; }
+.gphone__tab[aria-current="page"] { color: var(--text); font-weight: 600; }
+.gphone__slot { display: grid; place-items: center; }
+.gphone__fab { width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--accent); color: #0d0f14; display: grid; place-items: center; box-shadow: 0 0 0 5px var(--side), 0 10px 20px rgba(0, 0, 0, 0.5); transform: translateY(-15px); cursor: pointer; }
+.gphone__fab .ic { width: 22px; height: 22px; stroke-width: 2; }
+.gphone .tbl { min-width: 420px; }
+.gphone-drawer { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; max-width: none; max-height: none; background: transparent; overflow: hidden; }
+.gphone-drawer::backdrop { background: transparent; }
+.gphone-drawer__panel { display: flex; flex-direction: column; gap: 4px; width: min(84%, 300px); height: 100%; padding: 10px 10px 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--side); border-right: 1px solid var(--line); box-shadow: 10px 0 30px rgba(0, 0, 0, 0.45); }
+.gdrawer-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 8px; }
+.gdrawer-close { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; border-radius: var(--r-m); background: transparent; color: var(--text-2); cursor: pointer; flex: none; }
+.gdrawer-close:hover { background: var(--hover); color: var(--text); }
+
+.gmenubtn { display: none; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--text); place-items: center; cursor: pointer; }
+.gmenubtn:hover { background: var(--card-2); }
+.gmnav { display: none; }
+.gmfab { display: none; }
+.gnav { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
+.gnav::backdrop { background: rgba(0, 0, 0, 0.6); }
+.gnav__panel { display: flex; flex-direction: column; gap: 2px; width: min(84vw, 320px); height: 100%; padding: 12px 10px 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--side); border-right: 1px solid var(--line); }
+.gdrawer-link { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 10px; border-radius: var(--r-m); color: var(--text-2); font-size: 13px; font-weight: 500; }
+.gdrawer-link:hover { background: var(--hover); color: var(--text); }
+.gdrawer-link[aria-current] { background: var(--card-2); color: var(--text); font-weight: 600; }
+.gdrawer-link .ic { color: currentColor; opacity: 0.85; flex: none; }
+.gmnav__tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-bottom: 8px; color: var(--text-3); font-size: 10.5px; font-weight: 500; min-width: 0; }
+.gmnav__tab .ic { width: 20px; height: 20px; }
+.gmnav__tab[aria-current="page"] { color: var(--text); font-weight: 600; }
+html.gnav-open, html.gnav-open body { overflow: hidden; }
+
+@media (max-width: 820px) {
+  .gappbar { padding: 8px 12px; gap: 10px; }
+  .gappbar .gactions { display: none; }
+  .gmenubtn { display: grid; }
+  .gshell { padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
+  .gfooter { padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px)); }
+  .gmnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; height: calc(64px + env(safe-area-inset-bottom, 0px)); padding: 4px 6px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--side) 96%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-top: 1px solid var(--line); }
+  .gmfab { position: fixed; right: 16px; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); z-index: 51; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--accent); color: #0d0f14; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
+  .gmfab .ic { width: 24px; height: 24px; stroke-width: 2; }
+}
+
+@media (max-width: 720px) {
+  .grules { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 </style>
 </head>
 <body class="gallery">
@@ -476,6 +553,7 @@ body.gallery { background: var(--bg); }
   <div class="gactions">
     <div class="swatch-row" role="group" aria-label="Acento"><button class="swatch-dot" type="button" data-accent-option="azul" aria-pressed="true" aria-label="Azul" title="Azul"><span style="background:#4c8dff"></span></button><button class="swatch-dot" type="button" data-accent-option="rosa" aria-pressed="false" aria-label="Rosa" title="Rosa"><span style="background:#f2a9cf"></span></button><button class="swatch-dot" type="button" data-accent-option="morado" aria-pressed="false" aria-label="Morado" title="Morado"><span style="background:#c4a8ff"></span></button><button class="swatch-dot" type="button" data-accent-option="verde" aria-pressed="false" aria-label="Verde" title="Verde"><span style="background:#7fd39a"></span></button><button class="swatch-dot" type="button" data-accent-option="ambar" aria-pressed="false" aria-label="Ámbar" title="Ámbar"><span style="background:#e8bc6a"></span></button><button class="swatch-dot" type="button" data-accent-option="rojo" aria-pressed="false" aria-label="Rojo" title="Rojo"><span style="background:#ff9d96"></span></button></div>
   </div>
+  <button class="gmenubtn" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="g-nav" data-gnav-open><svg class="ic ic--lg" aria-hidden="true"><use href="#i-menu"/></svg></button>
 </header>
 
 <div class="gshell">
@@ -680,6 +758,136 @@ body.gallery { background: var(--bg); }
               <span class="gnote">En móvil la barra lateral se reemplaza por la cabecera con hamburguesa (abre el cajón con el árbol completo) y las pestañas inferiores con FAB.</span>
             </div>
           </div></div>
+      <div class="gdemo">
+        <span class="gcap">Reglas responsive · fuente: templates/CONSOLE/&lt;app&gt;/assets/console.css</span>
+        <div class="gcols grules">
+          <div class="grule">
+            <h3>Escritorio · ≥ 820px</h3>
+            <ul>
+              <li>Barra lateral fija: <code>position: sticky</code> (o <code>fixed</code>), <code>height: 100dvh</code>, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>.</li>
+              <li>Solo scrollea la columna de contenido.</li>
+              <li>La barra lateral queda pegada y <strong>no scrollea con la app</strong>.</li>
+            </ul>
+          </div>
+          <div class="grule">
+            <h3>Móvil · ≤ 820px</h3>
+            <ul>
+              <li>Barra superior con botón hamburguesa de 44×44 (<code>aria-expanded</code>, <code>aria-controls</code>) que abre un <code>dialog</code> con la navegación completa: focus trap, cierre con <code>Esc</code>, cierre por scrim y scroll del body bloqueado.</li>
+              <li>Navegación inferior fija (<code>.mtabs</code>) con hasta 5 ítems, ícono + etiqueta visible, activo con los tokens del sistema y <code>padding-bottom: env(safe-area-inset-bottom)</code>.</li>
+              <li>FAB en el slot central y <code>padding-bottom</code> del contenido = alto de la barra + lo que sobresale el FAB.</li>
+            </ul>
+          </div>
+        </div>
+        <span class="gnote" style="display:block;margin-top:10px">Valores tomados de <code>templates/CONSOLE/&lt;app&gt;/assets/console.css</code>: <code>@media (max-width: 820px)</code> (líneas 238-262), cajón <code>dialog.drawer-c</code> (línea 219) y cabecera móvil <code>.mhead</code>.</span>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Shell de escritorio · la barra lateral no se mueve al scrollear</span>
+        <div class="gframe-desk">
+          <div class="shell">
+            <aside class="side" aria-label="Barra lateral del panel">
+              <span class="ws"><span class="ws__mark">P</span>Personal<svg class="ic ic--sm" aria-hidden="true"><use href="#i-chevron-down"/></svg></span>
+              <span class="side__label">Panel</span>
+              <a class="navi" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+              <a class="navi is-active" href="#navegacion" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Registros</span><svg class="ic ic--sm navi__chev" aria-hidden="true"><use href="#i-chevron-right"/></svg></a>
+              <div class="subnav"><a class="is-active" href="#navegacion">Requests</a><a href="#navegacion">Batches</a><a href="#navegacion">Errores</a><a href="#navegacion">Auditoría</a></div>
+              <span class="side__label">Operación</span>
+              <a class="navi" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>Turnos</span></a>
+              <a class="navi" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Caja</span></a>
+              <a class="navi" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Clientes</span></a>
+              <span class="side__foot"></span>
+              <a class="navi" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></a>
+            </aside>
+            <div class="main">
+              <div class="crumbs">
+                <span class="crumbs__path"><span>Registros</span><svg class="ic ic--sm" aria-hidden="true"><use href="#i-chevron-right"/></svg><strong>Requests</strong></span>
+                <span class="crumbs__right"><span class="quota"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-trend"/></svg>Go <b>68%</b> usado</span><span class="avatar">E</span></span>
+              </div>
+              <div class="page">
+                <div class="page__head"><div><h1>Requests</h1><p>20 filas para scrollear solo la columna de contenido con la barra lateral fija.</p></div></div>
+                <div class="table-card"><div class="table-scroll"><table class="tbl">
+                  <thead><tr><th>Hora</th><th>Estado</th><th>Modelo</th><th class="num">TTFT</th><th class="num">Tokens</th></tr></thead>
+                  <tbody>
+                    <tr><td class="muted">19 dic, 20:56:49</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,44 s</td><td class="num">671,4 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:56:30</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,06 s</td><td class="num">670,4 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:56:04</td><td><span class="warn"><i></i>429</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,6 s</td><td class="num">669,6 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:55:40</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,92 s</td><td class="num">642,1 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:55:12</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,11 s</td><td class="num">655,8 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:54:48</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,74 s</td><td class="num">610,2 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:54:21</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,03 s</td><td class="num">631,9 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:53:57</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,88 s</td><td class="num">624,5 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:53:33</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,25 s</td><td class="num">664,1 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:53:10</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,67 s</td><td class="num">598,3 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:52:44</td><td><span class="warn"><i></i>429</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,51 s</td><td class="num">587,2 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:52:19</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,79 s</td><td class="num">612,6 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:51:55</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,14 s</td><td class="num">648,7 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:51:28</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,96 s</td><td class="num">622,9 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:51:02</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,72 s</td><td class="num">601,4 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:50:36</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,08 s</td><td class="num">639,5 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:50:11</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,83 s</td><td class="num">615,8 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:49:47</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">6,19 s</td><td class="num">651,3 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:49:20</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,69 s</td><td class="num">596,7 mil</td></tr>
+                    <tr><td class="muted">19 dic, 20:48:54</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td><td class="num muted">5,91 s</td><td class="num">628,4 mil</td></tr>
+                  </tbody>
+                </table></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <span class="gsub">La barra lateral queda pegada con <code>position: sticky</code>, <code>height: 100%</code> del marco, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>; solo scrollea la columna de contenido.</span>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Shell móvil · pantalla de 360 px · cajón, pestañas y FAB</span>
+        <div class="gphone" id="gphone">
+          <div class="gphone__top">
+            <span class="gphone__brand"><span class="ws__mark">P</span>Personal</span>
+            <button class="gphone__btn" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="gphone-drawer" data-phone-open><svg class="ic ic--lg" aria-hidden="true"><use href="#i-menu"/></svg></button>
+          </div>
+          <div class="gphone__screen" data-phone-screen>
+            <div class="crumbs" style="border:1px solid var(--line);border-radius:10px;background:var(--panel)">
+              <span class="crumbs__path"><span>Registros</span><svg class="ic ic--sm" aria-hidden="true"><use href="#i-chevron-right"/></svg><strong>Requests</strong></span>
+              <span class="crumbs__right"><span class="avatar">E</span></span>
+            </div>
+            <div class="stats">
+              <div class="stat"><span>Costo</span><strong>0,15 US$</strong></div>
+              <div class="stat"><span>Solicitudes</span><strong>17</strong></div>
+              <div class="stat"><span>Tokens</span><strong>11,1 M</strong></div>
+            </div>
+            <div class="table-card"><div class="table-scroll"><table class="tbl">
+              <thead><tr><th>Hora</th><th>Estado</th><th>Modelo</th></tr></thead>
+              <tbody>
+                <tr><td class="muted">19 dic, 20:56:49</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td></tr>
+                <tr><td class="muted">19 dic, 20:56:30</td><td><span class="ok"><i></i>200</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td></tr>
+                <tr><td class="muted">19 dic, 20:56:04</td><td><span class="warn"><i></i>429</span></td><td><div class="modelcell"><span class="modelcell__ico"><svg class="ic ic--sm" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>DeepSeek V4</strong><span>OpenCode</span></span></div></td></tr>
+              </tbody>
+            </table></div></div>
+            <span class="gnote">El cajón se abre con la hamburguesa, cierra con <code>Esc</code>, tocando el scrim o el botón de cerrar, y devuelve el foco al botón. Las pestañas inferiores quedan fijas con el FAB en el slot central.</span>
+          </div>
+          <div class="gphone__scrim" aria-hidden="true"></div>
+          <nav class="gphone__tabs" aria-label="Navegación inferior móvil">
+            <a class="gphone__tab" href="#navegacion" aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+            <a class="gphone__tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>Turnos</span></a>
+            <span class="gphone__slot"><button class="gphone__fab" type="button" aria-label="Nuevo turno" data-toast="Turno nuevo listo para cargar"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button></span>
+            <a class="gphone__tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Caja</span></a>
+            <a class="gphone__tab" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></a>
+          </nav>
+        </div>
+        <span class="gsub">En móvil (≤ 820px) la barra lateral se reemplaza por la cabecera con hamburguesa de 44×44, el cajón modal, las pestañas inferiores con <code>env(safe-area-inset-bottom)</code> y el FAB central.</span>
+      </div>
+      <dialog class="gphone-drawer" id="gphone-drawer" aria-label="Navegación completa del panel móvil" data-modal-managed>
+        <div class="gphone-drawer__panel">
+          <div class="gdrawer-head">
+            <span class="ws"><span class="ws__mark">P</span>Personal</span>
+            <button class="gdrawer-close" type="button" aria-label="Cerrar navegación" data-dialog-close><svg class="ic ic--lg" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <a class="gdrawer-link" href="#navegacion" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+          <a class="gdrawer-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Registros</span></a>
+          <div class="subnav"><a class="is-active" href="#navegacion">Requests</a><a href="#navegacion">Batches</a><a href="#navegacion">Errores</a><a href="#navegacion">Auditoría</a></div>
+          <a class="gdrawer-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg><span>Turnos</span></a>
+          <a class="gdrawer-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Caja</span></a>
+          <a class="gdrawer-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg><span>Clientes</span></a>
+          <a class="gdrawer-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></a>
+        </div>
+      </dialog>
     </section>
     <section class="gsection" id="composicion">
       <header>
@@ -719,6 +927,37 @@ body.gallery { background: var(--bg); }
   <span>Console · galería de componentes</span>
   <span>Tokens tomados de los dashboards Console · sin dependencias</span>
 </footer>
+
+<button class="gmfab" type="button" aria-label="Volver al inicio" data-gtop><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
+<nav class="gmnav" aria-label="Navegación inferior de la galería">
+  <a class="gmnav__tab" href="#tokens" data-gmnav-tab aria-current="page"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Tokens</span></a>
+  <a class="gmnav__tab" href="#botones" data-gmnav-tab><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Botones</span></a>
+  <a class="gmnav__tab" href="#tablas" data-gmnav-tab><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Tablas</span></a>
+  <a class="gmnav__tab" href="#navegacion" data-gmnav-tab><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Navegación</span></a>
+  <a class="gmnav__tab" href="#composicion" data-gmnav-tab><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Patrones</span></a>
+</nav>
+<dialog class="gnav" id="g-nav" aria-label="Navegación de la galería" data-modal-managed>
+  <div class="gnav__panel">
+    <div class="gdrawer-head">
+      <span class="gbrand" style="min-width:0"><span class="gmark" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-command"/></svg></span><span><strong>Console</strong><span>Índice de la galería</span></span></span>
+      <button class="gdrawer-close" type="button" aria-label="Cerrar navegación" data-dialog-close><svg class="ic ic--lg" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <span class="side__label">En esta página</span>
+    <a class="gdrawer-link" href="#tokens" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Tokens y acento</span></a>
+    <a class="gdrawer-link" href="#tipografia" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg><span>Tipografía</span></a>
+    <a class="gdrawer-link" href="#layout" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Espaciado, radios y superficies</span></a>
+    <a class="gdrawer-link" href="#botones" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Botones y controles de barra</span></a>
+    <a class="gdrawer-link" href="#campos" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-edit"/></svg><span>Campos y búsqueda</span></a>
+    <a class="gdrawer-link" href="#controles" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Toggles y puntos de acento</span></a>
+    <a class="gdrawer-link" href="#tarjetas" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-card"/></svg><span>Tarjetas</span></a>
+    <a class="gdrawer-link" href="#tablas" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Tablas de datos</span></a>
+    <a class="gdrawer-link" href="#metricas" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-chart"/></svg><span>Estadísticas y progreso</span></a>
+    <a class="gdrawer-link" href="#listas" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-trend"/></svg><span>Listas y filas</span></a>
+    <a class="gdrawer-link" href="#graficos" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-nav"/></svg><span>Gráfico de línea y barras</span></a>
+    <a class="gdrawer-link" href="#navegacion" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Barra lateral, breadcrumb y móvil</span></a>
+    <a class="gdrawer-link" href="#composicion" data-gnav-link><svg class="ic" aria-hidden="true"><use href="#i-check-circle"/></svg><span>Composición completa</span></a>
+  </div>
+</dialog>
 
 <dialog class="drawer-c" id="drawer" aria-label="Todas las secciones">
   <div class="drawer-c__inner">
@@ -808,6 +1047,7 @@ body.gallery { background: var(--bg); }
     btn.addEventListener('click', function () { openDialog('sheet'); });
   });
   document.querySelectorAll('dialog').forEach(function (dialog) {
+    if (dialog.hasAttribute('data-modal-managed')) { return; }
     dialog.addEventListener('click', function (event) {
       if (event.target === dialog) { dialog.close(); }
     });
@@ -821,6 +1061,27 @@ body.gallery { background: var(--bg); }
 
   var links = Array.prototype.slice.call(document.querySelectorAll('.gtoc a'));
   var sections = links.map(function (link) { return document.querySelector(link.getAttribute('href')); });
+  var sectionByHref = {};
+  links.forEach(function (link, i) { sectionByHref[link.getAttribute('href')] = i; });
+  var drawerLinks = Array.prototype.slice.call(document.querySelectorAll('[data-gnav-link]'));
+  var bottomTabs = Array.prototype.slice.call(document.querySelectorAll('[data-gmnav-tab]'));
+
+  function syncNav(index) {
+    drawerLinks.forEach(function (link) {
+      if (sectionByHref[link.getAttribute('href')] === index) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
+    });
+    var best = null;
+    var bestIndex = -1;
+    bottomTabs.forEach(function (tab) {
+      var i = sectionByHref[tab.getAttribute('href')];
+      if (typeof i === 'number' && i <= index && i > bestIndex) { bestIndex = i; best = tab; }
+    });
+    if (!best && bottomTabs.length) { best = bottomTabs[0]; }
+    bottomTabs.forEach(function (tab) {
+      if (tab === best) { tab.setAttribute('aria-current', 'page'); } else { tab.removeAttribute('aria-current'); }
+    });
+  }
+
   function spy() {
     var y = window.scrollY + 140;
     var index = 0;
@@ -828,7 +1089,106 @@ body.gallery { background: var(--bg); }
     links.forEach(function (link, i) {
       if (i === index) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
     });
+    syncNav(index);
   }
+
+  function bindModal(dialog, trigger, onOpen, onClose) {
+    if (!dialog || !trigger) { return; }
+    var closeBtn = dialog.querySelector('[data-dialog-close]');
+    function finish(refocus) {
+      trigger.setAttribute('aria-expanded', 'false');
+      if (onClose) { onClose(); }
+      if (refocus) { trigger.focus(); }
+    }
+    function closeModal(refocus) {
+      if (dialog.open) {
+        if (typeof dialog.close === 'function') {
+          dialog.close();
+          if (refocus) { trigger.focus(); }
+          return;
+        }
+        dialog.removeAttribute('open');
+      }
+      finish(refocus);
+    }
+    trigger.addEventListener('click', function () {
+      if (dialog.open) { return; }
+      if (onOpen) { onOpen(); }
+      if (typeof dialog.showModal === 'function') { dialog.showModal(); } else { dialog.setAttribute('open', ''); }
+      trigger.setAttribute('aria-expanded', 'true');
+      var first = closeBtn || dialog.querySelector('button, a[href]');
+      if (first) { first.focus(); }
+    });
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal(true);
+        return;
+      }
+      if (event.key !== 'Tab') { return; }
+      var items = Array.prototype.slice.call(dialog.querySelectorAll('a[href], button:not([disabled])')).filter(function (el) { return el.offsetParent !== null; });
+      if (!items.length) { return; }
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) { closeModal(true); }
+    });
+    if (closeBtn) { closeBtn.addEventListener('click', function () { closeModal(true); }); }
+    dialog.querySelectorAll('a[href]').forEach(function (link) {
+      link.addEventListener('click', function () { closeModal(true); });
+    });
+    dialog.addEventListener('close', function () {
+      finish(false);
+    });
+  }
+
+  var pageDrawer = document.getElementById('g-nav');
+  var pageTrigger = document.querySelector('[data-gnav-open]');
+  bindModal(pageDrawer, pageTrigger,
+    function () { root.classList.add('gnav-open'); },
+    function () { root.classList.remove('gnav-open'); });
+
+  var phone = document.getElementById('gphone');
+  var phoneScreen = phone ? phone.querySelector('[data-phone-screen]') : null;
+  var phoneDrawer = document.getElementById('gphone-drawer');
+  var phoneTrigger = document.querySelector('[data-phone-open]');
+  function positionPhoneDrawer() {
+    if (!phone || !phoneDrawer) { return; }
+    var rect = phone.getBoundingClientRect();
+    phoneDrawer.style.top = rect.top + 'px';
+    phoneDrawer.style.left = rect.left + 'px';
+    phoneDrawer.style.width = rect.width + 'px';
+    phoneDrawer.style.height = rect.height + 'px';
+  }
+  bindModal(phoneDrawer, phoneTrigger,
+    function () {
+      positionPhoneDrawer();
+      root.classList.add('gnav-open');
+      if (phone) { phone.classList.add('drawer-open'); }
+      if (phoneScreen) { phoneScreen.style.overflow = 'hidden'; }
+    },
+    function () {
+      root.classList.remove('gnav-open');
+      if (phone) { phone.classList.remove('drawer-open'); }
+      if (phoneScreen) { phoneScreen.style.overflow = ''; }
+    });
+  window.addEventListener('resize', function () {
+    if (phoneDrawer && phoneDrawer.open) { positionPhoneDrawer(); }
+  });
+  window.addEventListener('scroll', function () {
+    if (phoneDrawer && phoneDrawer.open) { positionPhoneDrawer(); }
+  }, { passive: true });
+
+  document.querySelectorAll('[data-gtop]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  });
+
   window.addEventListener('scroll', spy, { passive: true });
   window.addEventListener('resize', spy);
 

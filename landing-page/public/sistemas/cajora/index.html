@@ -235,7 +235,7 @@ a { color: var(--accent); }
 .gthemes button[aria-checked="true"]::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid var(--accent-line); }
 .gthemes-label { font-size: 12px; color: var(--text-3); margin-right: 4px; }
 .glayout { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 36px; max-width: 1480px; margin: 0 auto; padding: 28px 28px 96px; }
-.gtoc { position: sticky; top: 78px; align-self: start; max-height: calc(100vh - 104px); overflow: auto; padding-right: 8px; }
+.gtoc { position: sticky; top: 78px; align-self: start; max-height: calc(100vh - 104px); overflow: auto; overscroll-behavior: contain; padding-right: 8px; }
 .gtoc p { margin: 0 0 10px; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); font-weight: 700; }
 .gtoc a {
   display: flex;
@@ -533,13 +533,13 @@ a { color: var(--accent); }
 .store-logo { width: 32px; height: 32px; border-radius: var(--radius-sm); background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 15px; }
 .storeblock strong { display: block; font-size: 13.5px; }
 .storeblock small { display: block; font-size: 11.5px; color: var(--text-3); }
-.posframe { display: grid; grid-template-columns: 200px minmax(0, 1fr) 300px; border: 1px solid var(--line); border-radius: var(--radius-2xl); overflow: hidden; background: var(--bg-2); box-shadow: var(--shadow-panel); }
-.posside { background: var(--side); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 10px; }
+.posframe { display: grid; grid-template-columns: 200px minmax(0, 1fr) 300px; height: 420px; border: 1px solid var(--line); border-radius: var(--radius-2xl); overflow: hidden; background: var(--bg-2); box-shadow: var(--shadow-panel); }
+.posside { position: sticky; top: 0; height: 100%; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--side); border-right: 1px solid var(--line); padding: 16px 10px; display: flex; flex-direction: column; gap: 10px; }
 .posside .gbrand { padding: 2px 8px 6px; }
-.posmain { padding: 18px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.posmain { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
 .pos-canvas { flex: 1; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel-2); display: grid; place-items: center; min-height: 220px; color: var(--text-3); text-align: center; gap: 8px; }
 .pos-canvas .ic { width: 34px; height: 34px; }
-.posticket { padding: 18px; display: flex; flex-direction: column; gap: 13px; background: var(--panel); }
+.posticket { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px; display: flex; flex-direction: column; gap: 13px; background: var(--panel); }
 .tk-line { display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: var(--text-2); }
 .tk-total { display: flex; justify-content: space-between; align-items: baseline; }
 .tk-total span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3); font-weight: 700; }
@@ -564,12 +564,67 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
 .measure-bar { display: grid; gap: 6px; }
 .measure-bar .mb { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 12px; color: var(--text-3); }
 .measure-bar .mb span.b { height: 10px; border-radius: 4px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
-@media (max-width: 1160px) {
-  .glayout { grid-template-columns: minmax(0, 1fr); padding: 20px 18px 80px; }
+.cj-menu-btn { display: none; width: 44px; height: 44px; padding: 0; border-radius: var(--radius-md); border: 1px solid var(--line-2); background: var(--card); color: var(--text); place-items: center; cursor: pointer; flex: 0 0 auto; }
+.cj-menu-btn:hover { background: var(--hover); }
+.cj-menu-btn .ic { width: 22px; height: 22px; }
+.cj-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.cj-rule { border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); padding: 16px; }
+.cj-rule h3 { margin: 0 0 8px; font-size: 15px; }
+.cj-rule ul { margin: 0; padding-left: 18px; display: grid; gap: 7px; color: var(--text-2); font-size: 13px; }
+.cj-rule code { color: var(--text); }
+.cj-source { margin: 12px 0 0; font-size: 12px; color: var(--text-3); }
+.cj-source code { color: var(--text-2); }
+.cj-shell { display: grid; grid-template-columns: 212px minmax(0, 1fr); height: 420px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-2xl); background: var(--bg-2); box-shadow: var(--shadow-panel); }
+.cj-side { position: sticky; top: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--side); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 14px; }
+.cj-shell-main { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px 24px; background: var(--bg-2); }
+.cj-caption { margin: 12px 0 0; font-size: 12px; color: var(--text-3); }
+.cj-caption code { color: var(--text-2); }
+.cj-phone { position: relative; width: min(360px, 100%); height: 640px; margin: 0 auto; border: 1px solid var(--line-2); border-radius: 34px; background: var(--bg); box-shadow: var(--shadow-panel); overflow: hidden; display: flex; flex-direction: column; }
+.cj-mhead { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+.cj-mbrand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.cj-mbrand svg { width: 24px; height: 24px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.cj-mavatar { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; background: var(--tile-green); color: var(--accent-strong); display: grid; place-items: center; font-size: 11px; font-weight: 700; }
+.cj-phone-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 12px calc(96px + env(safe-area-inset-bottom)); display: grid; gap: 12px; align-content: start; }
+.cj-mtabs { display: none; position: fixed; }
+.cj-mtabs a, .cj-mtabs button { display: grid; justify-items: center; gap: 2px; font-size: 10px; color: var(--text-2); text-decoration: none; background: transparent; border: 0; padding: 4px 10px; cursor: pointer; border-radius: var(--radius-md); min-height: 44px; align-content: center; }
+.cj-mtabs a[aria-current="true"] { color: var(--accent-strong); font-weight: 600; }
+.cj-mtabs .ic { width: 20px; height: 20px; }
+.cj-mtabs .cj-mfab { width: 46px; height: 46px; min-height: 0; border-radius: 50%; background: var(--accent-grad); color: var(--accent-ink); display: grid; place-items: center; margin-top: -24px; box-shadow: var(--shadow-pop); border: 3px solid var(--side); padding: 0; }
+.cj-mtabs .cj-mfab .ic { width: 22px; height: 22px; stroke-width: 2.2; }
+.cj-phone .cj-mtabs { display: flex; position: absolute; bottom: 0; left: 0; right: 0; z-index: 20; background: var(--side); border-top: 1px solid var(--line); padding: 6px 10px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; align-items: center; }
+.cj-page-tabs { display: none; }
+.cj-top-fab { display: none; }
+.cj-drawer { border: 0; border-right: 1px solid var(--line); background: var(--side); color: var(--text); padding: 18px 12px 12px; width: min(290px, 86vw); height: 100dvh; max-height: 100dvh; margin: 0; position: fixed; left: 0; top: 0; }
+.cj-drawer::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur(3px); }
+.cj-drawer[open] { display: flex; flex-direction: column; gap: 4px; }
+.cj-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 4px 8px; }
+.cj-drawer-brand { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
+.cj-drawer-brand svg { width: 22px; height: 22px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.cj-drawer-close { width: 44px; height: 44px; padding: 0; border-radius: 50%; display: inline-grid; place-items: center; background: var(--card); border: 1px solid var(--line); color: var(--text-2); cursor: pointer; }
+.cj-drawer-close:hover { color: var(--text); background: var(--hover); }
+.cj-drawer-nav { display: grid; gap: 3px; align-content: start; overflow-y: auto; overscroll-behavior: contain; flex: 1; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+.cj-drawer-title { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); padding: 8px 10px 4px; }
+.cj-drawer-nav a { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 11px; border-radius: var(--radius-pill); color: var(--text-2); text-decoration: none; font-size: 13.5px; }
+.cj-drawer-nav a:hover { background: var(--hover); color: var(--text); }
+.cj-drawer-nav a[aria-current="true"] { background: var(--card-2); color: var(--text); font-weight: 600; }
+.cj-drawer-nav a[aria-current="true"] .ic { color: var(--accent-strong); }
+.cj-drawer-nav a .ic { color: var(--text-2); }
+.cj-drawer-n { font-family: var(--mono); font-size: 11px; color: var(--text-3); width: 18px; }
+@media (max-width: 960px) {
+  .glayout { grid-template-columns: minmax(0, 1fr); padding: 20px 18px calc(150px + env(safe-area-inset-bottom)); }
   .gtoc { display: none; }
+  .gappbar { padding: 10px 16px; flex-wrap: wrap; gap: 10px; }
+  .gthemes { margin-left: 0; }
+  .cj-menu-btn { display: inline-grid; }
+  .cj-page-tabs { display: flex; position: fixed; bottom: 0; left: 0; right: 0; z-index: 30; background: var(--side); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); justify-content: space-around; align-items: center; }
+  .cj-top-fab { display: grid; position: fixed; right: 16px; bottom: calc(58px + 16px + env(safe-area-inset-bottom)); z-index: 31; width: 56px; height: 56px; place-items: center; border-radius: 50%; background: var(--accent-grad); color: var(--accent-ink); border: 1px solid var(--accent-line); box-shadow: var(--shadow-pop); text-decoration: none; }
+  .cj-top-fab .ic { width: 24px; height: 24px; stroke-width: 2.2; }
+  .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 900px) {
   .shell, .posframe { grid-template-columns: minmax(0, 1fr); }
+  .posframe { height: auto; overflow: visible; }
+  .cj-shell { grid-template-columns: 168px minmax(0, 1fr); }
   .shell-side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 10px; align-items: center; }
   .snav-group { display: flex; gap: 4px; }
   .snav-title { display: none; }
@@ -614,6 +669,8 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
 <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 7h16M7 12h10M10 17h4"/></symbol>
 <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17Z"/><path d="m14 8 3 3"/></symbol>
 <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></symbol>
 <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/></symbol>
 <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 9 5.5 4h13L20 9M4 9a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0M5 11v9h14v-9M10 20v-5h4v5"/></symbol>
 <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-.8 2-1.8 0-1.5-1-2.2-1-3.2a2 2 0 0 1 2-2h2.5A3.5 3.5 0 0 0 21 10.5C21 6.2 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></symbol>
@@ -624,7 +681,8 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
 <symbol id="i-cookie" viewBox="0 0 100 100"><path d="M50 12a38 38 0 1 0 38 38c-14 0-22-8-22-22 0-9-7-16-16-16Z"/><circle cx="38" cy="44" r="4"/><circle cx="54" cy="62" r="4"/><circle cx="62" cy="42" r="3"/></symbol>
 </defs></svg>
 
-<header class="gappbar">
+<header class="gappbar" id="top">
+  <button class="cj-menu-btn" type="button" data-cj-open="cj-nav-drawer" aria-label="Abrir menú de secciones" aria-controls="cj-nav-drawer" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <div class="gbrand">
     <svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg>
     <span>Cajora<small>Galería de componentes</small></span>
@@ -1118,8 +1176,158 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
 
 <section class="gsection" id="navegacion">
   <p class="eyebrow">12 · Navegación</p>
-  <h2>Cabecera de página y grupos</h2>
-  <p class="lead">La cabecera de cada sección es un icono circular tintado, el título y el subtítulo, con las acciones alineadas a la derecha. En la barra lateral los grupos se rotulan en mayúsculas y el ítem activo combina relleno <code>--card-2</code> con icono en acento.</p>
+  <h2>Contrato responsive y navegación</h2>
+  <p class="lead">El shell responsive de Cajora sale del CSS real de los dashboards: en escritorio la barra lateral queda fija y solo scrollea el contenido; en móvil aparecen la barra superior con hamburguesa, el <code>dialog</code> con la navegación completa, la navegación inferior fija y el FAB central.</p>
+  <div class="demo">
+    <p class="demo-title">Reglas</p>
+    <div class="cj-rules">
+      <article class="cj-rule">
+        <h3>Escritorio (≥ 960px)</h3>
+        <ul>
+          <li>Barra lateral fija: <code>position: sticky</code> (o <code>fixed</code>), <code>top: 0</code>, <code>height: 100dvh</code>, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>.</li>
+          <li>Solo scrollea la columna de contenido; la barra lateral queda pegada y NO scrollea con la app.</li>
+          <li>La barra se oculta en móvil y se mantiene visible en escritorio con el <code>breakpoint</code> de 960 px.</li>
+        </ul>
+      </article>
+      <article class="cj-rule">
+        <h3>Móvil (≤ 960px)</h3>
+        <ul>
+          <li>Barra superior con botón hamburguesa de 44×44 (<code>aria-expanded</code>, <code>aria-controls</code>) que abre un <code>dialog</code> con la navegación completa: focus trap, cierre con <code>Esc</code>, cierre por scrim y scroll del body bloqueado.</li>
+          <li>Navegación inferior fija (<code>.mtabs</code>) con hasta 5 ítems, ícono + etiqueta visible y activo con los tokens del sistema (<code>--accent-strong</code>), <code>padding-bottom: env(safe-area-inset-bottom)</code> y FAB en el slot central.</li>
+          <li>El <code>padding-bottom</code> del contenido es igual al alto de la barra más lo que sobresale el FAB.</li>
+        </ul>
+      </article>
+    </div>
+    <p class="cj-source">Fuente: <code>templates/CAJORA/&lt;app&gt;/assets/cajora.css</code> — <code>.side</code> (línea 194), <code>.mtabs</code> y <code>.fab</code> (líneas 416-419), <code>dialog.drawer</code> (líneas 420-422) y <code>@media (max-width: 960px)</code> (líneas 435-450).</p>
+  </div>
+  <div class="demo">
+    <p class="demo-title">Demo en vivo · escritorio (≥ 960 px)</p>
+    <div class="cj-shell" role="group" aria-label="Demo de shell de escritorio con barra lateral fija">
+      <aside class="cj-side" aria-label="Barra lateral fija de ejemplo">
+        <div class="gbrand"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:22px;height:22px;color:var(--accent)"><use href="#i-cookie"/></svg><span style="font-size:14px">CajoraPOS</span></div>
+        <div class="snav-group">
+          <span class="snav-title">Punto de venta</span>
+          <a class="snav-item is-active" href="#navegacion"><svg class="ic"><use href="#i-pos"/></svg> Venta</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-receipt"/></svg> Ventas</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-wallet"/></svg> Caja</a>
+        </div>
+        <div class="snav-group">
+          <span class="snav-title">Catálogo</span>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-catalog"/></svg> Catálogo</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-truck"/></svg> Proveedores</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-tag"/></svg> Categorías</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-users"/></svg> Clientes</a>
+        </div>
+        <div class="snav-group">
+          <span class="snav-title">Operaciones</span>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-boxes"/></svg> Inventario</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-dollar"/></svg> Gastos</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-chart"/></svg> Reportes</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-trend"/></svg> Consolidado</a>
+        </div>
+        <div class="snav-group">
+          <span class="snav-title">Administración</span>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-users"/></svg> Usuarios</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-audit"/></svg> Auditoría</a>
+          <a class="snav-item" href="#navegacion"><svg class="ic"><use href="#i-gear"/></svg> Ajustes</a>
+        </div>
+        <div class="storeblock">
+          <span class="store-logo">E</span>
+          <span><strong>Example Storee</strong><small>Sucursal principal</small></span>
+        </div>
+      </aside>
+      <div class="cj-shell-main" tabindex="0" aria-label="Columna de contenido con scroll propio">
+        <div class="shell-head">
+          <span class="ghicon"><svg class="ic"><use href="#i-boxes"/></svg></span>
+          <div>
+            <h3>Inventario</h3>
+            <p>20 productos · solo scrollea esta columna</p>
+          </div>
+        </div>
+        <div class="rows">
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>01 · Aceite de olivaa</strong><small>SKU 7501234560119 · 0 botellas</small></span><span class="badge badge-danger">Sin stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>02 · Aceite de oliva - Caja x12 botellas</strong><small>SKU 7501234561638 · 0 cajas</small></span><span class="badge badge-danger">Sin stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>03 · Aceite vegetal sellado - Caja x12</strong><small>SKU 7501234560105 · 15 cajas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>04 · Achiote en polvo - Caja x10 sobres</strong><small>SKU 7501234560212 · 7 cajas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>05 · Arroz blanco - Saco 50 lb</strong><small>SKU 7501234560304 · 24 sacos</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>06 · Azúcar morena - Libra</strong><small>SKU 7501234560410 · 4 libras</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>07 · Café molido - Bolsa 500 g</strong><small>SKU 7501234560528 · 18 bolsas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>08 · Frijol rojo - Libra</strong><small>SKU 7501234560635 · 32 libras</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>09 · Leche en polvo - Lata 400 g</strong><small>SKU 7501234560741 · 6 latas</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>10 · Maíz molido - Bolsa 1 kg</strong><small>SKU 7501234560858 · 21 bolsas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon blue"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>11 · Pasta dental - Tubo 75 ml</strong><small>SKU 7501234560964 · 12 tubos</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon blue"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>12 · Jabón de baño - Barra</strong><small>SKU 7501234561070 · 40 barras</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon blue"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>13 · Detergente en polvo - Bolsa 1 kg</strong><small>SKU 7501234561186 · 9 bolsas</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon blue"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>14 · Papel higiénico - Paquete x4</strong><small>SKU 7501234561292 · 16 paquetes</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>15 · Atún en lata - 140 g</strong><small>SKU 7501234561308 · 28 latas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>16 · Sardina en tomate - 155 g</strong><small>SKU 7501234561414 · 14 latas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>17 · Sal refinada - Bolsa 1 kg</strong><small>SKU 7501234561520 · 3 bolsas</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>18 · Harina de trigo - Bolsa 1 kg</strong><small>SKU 7501234561636 · 22 bolsas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>19 · Salsa de tomate - Frasco 400 g</strong><small>SKU 7501234561742 · 11 frascos</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>20 · Galletas de soda - Paquete</strong><small>SKU 7501234561858 · 35 paquetes</small></span><span class="badge badge-ok">En stock</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="cj-caption">La barra lateral no se mueve: queda fija con <code>sticky</code>, <code>height: 100%</code>, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>; solo scrollea la columna de contenido (<code>overflow-y: auto</code>).</p>
+  </div>
+  <div class="demo">
+    <p class="demo-title">Demo en vivo · móvil (≤ 960 px)</p>
+    <div class="cj-phone" role="group" aria-label="Demo de teléfono con barra superior, drawer y navegación inferior">
+      <header class="cj-mhead">
+        <button class="cj-menu-btn" type="button" data-cj-open="cj-phone-drawer" aria-label="Abrir menú" aria-controls="cj-phone-drawer" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+        <span class="cj-mbrand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>CajoraPOS</span></span>
+        <span class="cj-mavatar" aria-hidden="true">NS</span>
+      </header>
+      <div class="cj-phone-body">
+        <div class="shell-head">
+          <span class="ghicon"><svg class="ic"><use href="#i-pos"/></svg></span>
+          <div>
+            <h3>Vender</h3>
+            <p>Viernes 14 de marzo · turno mañana</p>
+          </div>
+        </div>
+        <div class="rows">
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Aceite de olivaa</strong><small>C$ 210.00 · 0 botellas</small></span><span class="badge badge-danger">Sin stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Aceite vegetal sellado</strong><small>C$ 1,189.37 · 15 cajas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Achiote en polvo</strong><small>C$ 114.04 · 7 cajas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Arroz blanco</strong><small>C$ 320.00 · 24 sacos</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Azúcar morena</strong><small>C$ 38.50 · 4 libras</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Café molido</strong><small>C$ 185.00 · 18 bolsas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Frijol rojo</strong><small>C$ 42.00 · 32 libras</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon amber"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Leche en polvo</strong><small>C$ 155.00 · 6 latas</small></span><span class="badge badge-warn">Stock bajo</span></div>
+          <div class="srow"><span class="sicon green"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Maíz molido</strong><small>C$ 64.00 · 21 bolsas</small></span><span class="badge badge-ok">En stock</span></div>
+          <div class="srow"><span class="sicon blue"><svg class="ic"><use href="#i-catalog"/></svg></span><span class="srow-text"><strong>Pasta dental</strong><small>C$ 48.00 · 12 tubos</small></span><span class="badge badge-ok">En stock</span></div>
+        </div>
+      </div>
+      <nav class="cj-mtabs" aria-label="Navegación inferior de la demo">
+        <a href="#navegacion" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pos"/></svg><span>Vender</span></a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg><span>Ventas</span></a>
+        <button class="cj-mfab" type="button" data-cj-fab-demo aria-label="Acciones rápidas"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg><span>Caja</span></a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>Ajustes</span></a>
+      </nav>
+    </div>
+    <dialog class="cj-drawer" id="cj-phone-drawer" aria-label="Navegación completa de la demo móvil">
+      <div class="cj-drawer-head">
+        <span class="cj-drawer-brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>CajoraPOS</span></span>
+        <button class="cj-drawer-close" type="button" data-cj-close aria-label="Cerrar menú"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+      </div>
+      <nav class="cj-drawer-nav" aria-label="Secciones de la demo">
+        <span class="cj-drawer-title">Punto de venta</span>
+        <a href="#navegacion" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-pos"/></svg>Vender</a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>Ventas</a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-wallet"/></svg>Caja</a>
+        <span class="cj-drawer-title">Catálogo</span>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-catalog"/></svg>Catálogo</a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-truck"/></svg>Proveedores</a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-boxes"/></svg>Inventario</a>
+        <span class="cj-drawer-title">Administración</span>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-audit"/></svg>Auditoría</a>
+        <a href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg>Ajustes</a>
+      </nav>
+    </dialog>
+    <p class="cj-caption">Botón hamburguesa de 44×44 con <code>aria-expanded</code> y <code>aria-controls</code>: abre el <code>dialog</code> con la navegación completa, atrapa el foco, cierra con <code>Esc</code> o al tocar el scrim, bloquea el scroll del body y devuelve el foco al botón. La barra inferior fija suma <code>env(safe-area-inset-bottom)</code> y el FAB sobresale del slot central.</p>
+  </div>
   <div class="demo">
     <p class="demo-title">Cabecera de página</p>
     <div class="shell-head" style="margin:0;flex-wrap:wrap">
@@ -1260,11 +1468,46 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
   </footer>
 </dialog>
 
+<dialog class="cj-drawer" id="cj-nav-drawer" aria-label="Todas las secciones de la galería">
+  <div class="cj-drawer-head">
+    <span class="cj-drawer-brand"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#i-cookie"/></svg><span>Cajora</span></span>
+    <button class="cj-drawer-close" type="button" data-cj-close aria-label="Cerrar menú"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+  </div>
+  <nav class="cj-drawer-nav" aria-label="Secciones de la galería">
+    <span class="cj-drawer-title">En esta página</span>
+    <a class="cj-nav-link" href="#sistema"><span class="cj-drawer-n">01</span> Sistema y tokens</a>
+    <a class="cj-nav-link" href="#tipografia"><span class="cj-drawer-n">02</span> Tipografía</a>
+    <a class="cj-nav-link" href="#layout"><span class="cj-drawer-n">03</span> Retícula y shell</a>
+    <a class="cj-nav-link" href="#botones"><span class="cj-drawer-n">04</span> Botones</a>
+    <a class="cj-nav-link" href="#campos"><span class="cj-drawer-n">05</span> Campos</a>
+    <a class="cj-nav-link" href="#controles"><span class="cj-drawer-n">06</span> Controles</a>
+    <a class="cj-nav-link" href="#tarjetas"><span class="cj-drawer-n">07</span> Tarjetas de producto</a>
+    <a class="cj-nav-link" href="#tablas"><span class="cj-drawer-n">08</span> Tablas</a>
+    <a class="cj-nav-link" href="#metricas"><span class="cj-drawer-n">09</span> Métricas</a>
+    <a class="cj-nav-link" href="#graficos"><span class="cj-drawer-n">10</span> Gráficos</a>
+    <a class="cj-nav-link" href="#listas"><span class="cj-drawer-n">11</span> Listas y ajustes</a>
+    <a class="cj-nav-link" href="#navegacion"><span class="cj-drawer-n">12</span> Navegación</a>
+    <a class="cj-nav-link" href="#composicion"><span class="cj-drawer-n">13</span> Composición POS</a>
+    <a class="cj-nav-link" href="#temas"><span class="cj-drawer-n">14</span> Temas</a>
+  </nav>
+</dialog>
+
+<nav class="cj-mtabs cj-page-tabs" aria-label="Navegación principal">
+  <a class="cj-nav-link" href="#sistema" aria-current="true"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg><span>Sistema</span></a>
+  <a class="cj-nav-link" href="#layout"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg><span>Shell</span></a>
+  <a class="cj-nav-link" href="#navegacion"><svg class="ic" aria-hidden="true"><use href="#i-command"/></svg><span>Navegación</span></a>
+  <a class="cj-nav-link" href="#composicion"><svg class="ic" aria-hidden="true"><use href="#i-pos"/></svg><span>POS</span></a>
+  <a class="cj-nav-link" href="#temas"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg><span>Temas</span></a>
+</nav>
+
+<a class="cj-top-fab" href="#top" aria-label="Volver al inicio"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg></a>
+
 <div class="toast" role="status" aria-live="polite" data-toast-box></div>
 
 <script>
 (function () {
   var root = document.documentElement;
+  var body = document.body;
   var accentNames = {
     verde: 'Verde', zafiro: 'Zafiro', turquesa: 'Turquesa', ambar: 'Ámbar',
     purpura: 'Púrpura', carmesi: 'Carmesí', grafito: 'Grafito'
@@ -1370,6 +1613,7 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
   });
 
   var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.gtoc a'));
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.cj-nav-link'));
   var sections = tocLinks.map(function (a) { return document.querySelector(a.getAttribute('href')); });
   function spy() {
     var y = window.scrollY + 140;
@@ -1379,9 +1623,100 @@ dialog.gdialog::backdrop { background: rgba(3, 7, 5, .68); backdrop-filter: blur
       if (i === current) a.setAttribute('aria-current', 'true');
       else a.removeAttribute('aria-current');
     });
+    var activeHref = tocLinks[current] ? tocLinks[current].getAttribute('href') : '';
+    navLinks.forEach(function (a) {
+      if (a.getAttribute('href') === activeHref) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
   }
   window.addEventListener('scroll', spy, { passive: true });
   window.addEventListener('resize', spy);
+
+  var cjLockHtml = '';
+  var cjLockBody = '';
+  function cjLockScroll(on) {
+    if (on) {
+      cjLockHtml = root.style.overflow;
+      cjLockBody = body.style.overflow;
+      root.style.overflow = 'hidden';
+      body.style.overflow = 'hidden';
+    } else {
+      root.style.overflow = cjLockHtml;
+      body.style.overflow = cjLockBody;
+    }
+  }
+  function cjOpenDrawer(dialog, opener) {
+    if (!dialog) return;
+    dialog._cjOpener = opener || null;
+    dialog._cjReleased = false;
+    if (opener) opener.setAttribute('aria-expanded', 'true');
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.setAttribute('open', '');
+    }
+    cjLockScroll(true);
+    var first = dialog.querySelector('a[href], button:not([disabled])');
+    if (first) first.focus();
+  }
+  function cjReleaseDrawer(dialog) {
+    if (!dialog || dialog._cjReleased) return;
+    dialog._cjReleased = true;
+    cjLockScroll(false);
+    var opener = dialog._cjOpener;
+    dialog._cjOpener = null;
+    if (opener) {
+      opener.setAttribute('aria-expanded', 'false');
+      opener.focus();
+    }
+  }
+  function cjCloseDrawer(dialog) {
+    if (!dialog) return;
+    if (dialog.open) {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+    }
+    cjReleaseDrawer(dialog);
+  }
+  document.querySelectorAll('[data-cj-open]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      cjOpenDrawer(document.getElementById(btn.getAttribute('data-cj-open')), btn);
+    });
+  });
+  document.querySelectorAll('dialog.cj-drawer').forEach(function (dialog) {
+    dialog.addEventListener('click', function (ev) {
+      if (ev.target === dialog) cjCloseDrawer(dialog);
+    });
+    dialog.addEventListener('close', function () { cjReleaseDrawer(dialog); });
+    dialog.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        cjCloseDrawer(dialog);
+        return;
+      }
+      if (ev.key !== 'Tab') return;
+      var items = Array.prototype.slice.call(dialog.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'));
+      if (!items.length) return;
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (ev.shiftKey && document.activeElement === first) {
+        ev.preventDefault();
+        last.focus();
+      } else if (!ev.shiftKey && document.activeElement === last) {
+        ev.preventDefault();
+        first.focus();
+      }
+    });
+    dialog.querySelectorAll('[data-cj-close]').forEach(function (btn) {
+      btn.addEventListener('click', function () { cjCloseDrawer(dialog); });
+    });
+    dialog.querySelectorAll('a[href]').forEach(function (link) {
+      link.addEventListener('click', function () { cjCloseDrawer(dialog); });
+    });
+  });
+  document.querySelectorAll('[data-cj-fab-demo]').forEach(function (btn) {
+    btn.addEventListener('click', function () { showToast('Acciones rápidas de CajoraPOS'); });
+  });
 
   var stored = 'verde';
   try { stored = localStorage.getItem('cajora-accent') || 'verde'; } catch (e) {}

@@ -117,7 +117,8 @@ button { font-family: inherit; }
 .sidebar {
   position: sticky; top: 0; align-self: flex-start;
   display: flex; flex-direction: column; gap: 2px;
-  width: 248px; height: 100vh; padding: 22px 12px 18px;
+  width: 248px; height: 100vh; height: 100dvh; padding: 22px 12px 18px;
+  overflow-y: auto; overscroll-behavior: contain;
   background: color-mix(in srgb, var(--bg-elevated) 72%, transparent);
   backdrop-filter: var(--nav-blur); -webkit-backdrop-filter: var(--nav-blur);
   border-right: 1px solid var(--separator);
@@ -435,7 +436,7 @@ button { font-family: inherit; }
 .gtheme button[aria-pressed="true"] { background: var(--seg-selected); font-weight: 600; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04); }
 .gtheme button .ic { width: 15px; height: 15px; }
 .gshell { display: grid; grid-template-columns: 226px minmax(0, 1fr); gap: 30px; max-width: 1240px; margin: 0 auto; padding: 24px 22px 90px; }
-.gtoc { position: sticky; top: 80px; align-self: start; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 104px); overflow-y: auto; padding-right: 6px; }
+.gtoc { position: sticky; top: 80px; align-self: start; display: flex; flex-direction: column; gap: 2px; max-height: calc(100vh - 104px); overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; }
 .gtoc p { padding: 0 10px 8px; font-size: 12px; font-weight: 600; letter-spacing: 0.2px; text-transform: uppercase; color: var(--label-2); }
 .gtoc a { display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 9px; font-size: 14px; line-height: 18px; letter-spacing: -0.15px; color: var(--label-2); text-decoration: none; }
 .gtoc a:hover { background: var(--bg-fill); color: var(--label); }
@@ -512,7 +513,7 @@ button { font-family: inherit; }
 .gtoast-demo { position: static; transform: none; opacity: 1; display: inline-block; }
 .gfooter { max-width: 1240px; margin: 0 auto; padding: 0 22px 40px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; font-size: 13px; line-height: 18px; color: var(--label-2); }
 .gsub { display: block; padding: 12px 16px 0; font-size: 13px; color: var(--label-2); }
-@media (max-width: 900px) {
+@media (max-width: 860px) {
   .gshell { grid-template-columns: minmax(0, 1fr); padding: 18px 16px 76px; }
   .gtoc { display: none; }
   .gcols { grid-template-columns: minmax(0, 1fr); }
@@ -542,7 +543,66 @@ html { scroll-behavior: smooth; }
 .toast { pointer-events: none; }
 .gtoc a[aria-current="true"] { background: var(--bg-fill); color: var(--label); font-weight: 600; }
 .gtoc a[aria-current="true"] .ic { color: var(--tint); }
-@media (max-width: 900px) { html { scroll-behavior: auto; } }
+@media (max-width: 860px) { html { scroll-behavior: auto; } }
+
+.grule h3 { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.24px; }
+.grule { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--separator); }
+.grule ul { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.grule li { position: relative; padding-left: 14px; font-size: 13px; line-height: 19px; letter-spacing: -0.08px; color: var(--label-2); }
+.grule li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--tint); }
+.grule code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--label); }
+.grule strong { color: var(--label); }
+
+.gshellframe { display: grid; grid-template-columns: 176px minmax(0, 1fr); height: 420px; border-radius: 18px; border: 1px solid var(--separator); background: var(--bg); overflow: hidden; }
+.gshellframe .sidebar { position: sticky; top: 0; align-self: stretch; width: 100%; height: 100%; padding: 14px 10px 16px; overflow-y: auto; overscroll-behavior: contain; border-right: 1px solid var(--separator); }
+.gshellframe .sidebar .side-item { height: 36px; font-size: 14px; letter-spacing: -0.15px; }
+.gshellframe-main { height: 100%; min-width: 0; overflow-y: auto; overscroll-behavior: contain; }
+.gshellframe-top { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 12px 16px; background: color-mix(in srgb, var(--bg-elevated) 82%, transparent); backdrop-filter: var(--nav-blur); -webkit-backdrop-filter: var(--nav-blur); border-bottom: 1px solid var(--separator); }
+.gshellframe-top strong { font-size: 15px; font-weight: 600; letter-spacing: -0.24px; }
+.gshellframe-top .footnote { margin-left: auto; }
+.gshellframe-rows { padding: 12px 16px 18px; }
+.gshellframe-rows .card { border: 1px solid var(--separator); }
+
+.gphone-wrap { display: flex; flex-direction: column; align-items: center; }
+.gphone { position: relative; display: flex; flex-direction: column; width: min(100%, 360px); height: 560px; border-radius: 28px; border: 1px solid var(--separator); background: var(--bg); overflow: hidden; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14); }
+.gphone-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: var(--nav-blur); -webkit-backdrop-filter: var(--nav-blur); border-bottom: 1px solid color-mix(in srgb, var(--separator) 55%, transparent); }
+.gphone-top strong { flex: 1 1 auto; min-width: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.41px; }
+.gphone-menu { width: 44px; height: 44px; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--bg-fill); color: var(--tint); cursor: pointer; flex: 0 0 auto; }
+.gphone-menu:hover { background: var(--bg-fill-strong); }
+.gphone-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px 92px; display: flex; flex-direction: column; gap: 12px; }
+.gphone.drawer-open .gphone-body { overflow: hidden; }
+.gphone .tabbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: flex; justify-content: space-around; align-items: center; padding: 4px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg-elevated) 80%, transparent); backdrop-filter: var(--nav-blur); -webkit-backdrop-filter: var(--nav-blur); border-top: 1px solid var(--separator); }
+.gphone .tab { display: grid; justify-items: center; gap: 2px; min-width: 58px; min-height: 44px; align-content: center; text-decoration: none; color: var(--label-2); font-size: 10px; line-height: 12px; letter-spacing: 0.12px; font-weight: 500; }
+.gphone .tab .ic { width: 24px; height: 24px; }
+.gphone .tab[aria-current="page"] { color: var(--tint); }
+.gphone .tab-gap { display: flex; flex: 0 0 68px; justify-content: center; }
+.gphone-scrim { position: absolute; inset: 0; z-index: 3; background: rgba(0, 0, 0, 0.32); opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+.gphone.drawer-open .gphone-scrim { opacity: 1; }
+.gphone-drawer { position: fixed; inset: auto; margin: 0; padding: 0; border: 0; max-width: none; max-height: none; background: transparent; overflow: hidden; }
+.gphone-drawer::backdrop { background: transparent; }
+.gphone-drawer-panel { display: flex; flex-direction: column; gap: 2px; width: min(84%, 320px); height: 100%; padding: 14px 12px 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 0 16px 16px 0; box-shadow: 10px 0 30px rgba(0, 0, 0, 0.2); }
+
+.gmenubtn { display: none; width: 44px; height: 44px; border: 0; border-radius: 50%; place-items: center; background: var(--bg-fill); color: var(--tint); cursor: pointer; flex: 0 0 auto; }
+.gmenubtn:hover { background: var(--bg-fill-strong); }
+.gtabbar { display: none; }
+.gtab { display: grid; justify-items: center; gap: 2px; min-width: 58px; min-height: 44px; align-content: center; text-decoration: none; color: var(--label-2); font-size: 10px; line-height: 12px; letter-spacing: 0.12px; font-weight: 500; }
+.gtab .ic { width: 24px; height: 24px; }
+.gtab[aria-current="page"] { color: var(--tint); }
+.gtop-fab { display: none; }
+.gnav { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: transparent; overflow: hidden; }
+.gnav::backdrop { background: rgba(0, 0, 0, 0.32); }
+.gnav-panel { display: flex; flex-direction: column; gap: 2px; width: min(84vw, 320px); height: 100%; padding: 14px 12px 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border-radius: 0 16px 16px 0; box-shadow: 10px 0 30px rgba(0, 0, 0, 0.2); }
+html.gnav-open, html.gnav-open body { overflow: hidden; }
+@media (max-width: 860px) {
+  .gappbar { padding: 9px 14px; }
+  .gmenubtn { display: grid; }
+  .gtabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; display: flex; justify-content: space-around; align-items: center; padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--bg-elevated) 80%, transparent); backdrop-filter: var(--nav-blur); -webkit-backdrop-filter: var(--nav-blur); border-top: 1px solid var(--separator); }
+  .gtop-fab { position: fixed; right: 16px; bottom: calc(72px + env(safe-area-inset-bottom, 0px)); z-index: 36; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 0; border-radius: 50%; background: var(--tint); color: #FFFFFF; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.12); }
+  .gtop-fab .ic { width: 26px; height: 26px; stroke-width: 2.1; }
+  .gshell { padding-bottom: 132px; }
+  .gfooter { padding-bottom: 132px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
 </head>
 <body>
@@ -597,6 +657,7 @@ html { scroll-behavior: smooth; }
 <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/></symbol>
 </defs></svg>
 <header class="gappbar">
+  <button class="gmenubtn" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="gnav" data-gnav-open><svg class="ic"><use href="#i-menu"/></svg></button>
   <div class="gbrand">
     <span class="gbrand-mark" aria-hidden="true"><svg class="ic"><use href="#i-command"/></svg></span>
     <span><strong>Human Interface Guidelines</strong><span>Catálogo de componentes y tokens</span></span>
@@ -816,6 +877,122 @@ html { scroll-behavior: smooth; }
             <div class="gtabpanel" data-panel="silla" hidden><span class="gpill-badge green">2 en silla</span><span class="footnote">Julián Vega y Bruno Salas</span></div>
             <div class="gtabpanel" data-panel="pendientes" hidden><span class="gpill-badge">3 por confirmar</span></div>
           </div></div>
+      <div class="gdemo">
+        <span class="gcap">Reglas responsive · fuente: templates/HIG/&lt;app&gt;/assets/hig.css</span>
+        <div class="gcols grules">
+          <div class="grule">
+            <h3>Escritorio · ≥ 860px</h3>
+            <ul>
+              <li>Barra lateral fija: <code>position: sticky</code> (o <code>fixed</code>), <code>height: 100dvh</code>, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>.</li>
+              <li>Solo scrollea la columna de contenido.</li>
+              <li>La barra lateral queda pegada y <strong>no scrollea con la app</strong>.</li>
+            </ul>
+          </div>
+          <div class="grule">
+            <h3>Móvil · ≤ 860px</h3>
+            <ul>
+              <li>Barra superior con botón hamburguesa de 44×44 (<code>aria-expanded</code>, <code>aria-controls</code>) que abre un <code>dialog</code> con la navegación completa: focus trap, cierre con <code>Esc</code>, cierre por scrim y scroll del body bloqueado.</li>
+              <li>Navegación inferior fija (<code>.tabbar</code>) con hasta 5 ítems, ícono + etiqueta visible, activo con los tokens del sistema y <code>padding-bottom: env(safe-area-inset-bottom)</code>.</li>
+              <li>FAB en el slot central.</li>
+              <li><code>padding-bottom</code> del contenido = alto de la barra + lo que sobresale el FAB.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Shell de escritorio · la barra lateral no se mueve al scrollear</span>
+        <div class="gshellframe">
+          <nav class="sidebar" aria-label="Barra lateral del panel">
+            <div class="sidebar-brand"><span class="sidebar-brand-mark"><svg class="ic"><use href="#i-scissors"/></svg></span><span><strong>Barbería</strong><span>Panel de gestión</span></span></div>
+            <span class="sidebar-label">Panel</span>
+            <a class="side-item" href="#navegacion" aria-current="page"><svg class="ic"><use href="#i-calendar"/></svg>Hoy</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-clock"/></svg>Turnos</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-users"/></svg>Clientes</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-chart"/></svg>Caja</a>
+            <span class="sidebar-label">Sistema</span>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-tag"/></svg>Servicios</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-box"/></svg>Productos</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-layers"/></svg>Inventario</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-trend"/></svg>Reportes</a>
+            <a class="side-item" href="#navegacion"><svg class="ic"><use href="#i-settings"/></svg>Ajustes</a>
+          </nav>
+          <div class="gshellframe-main">
+            <div class="gshellframe-top"><strong>Turnos de hoy</strong><span class="footnote">La barra lateral queda fija</span></div>
+            <div class="gshellframe-rows">
+              <div class="card">
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">09:00 · Nicolás Suárez</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon purple"><svg class="ic"><use href="#i-tag"/></svg></span><span class="row-text"><span class="row-title">Color y flequillo</span><span class="row-sub">09:30 · Lucía Ferrer</span></span><span class="row-value pos">$14.000</span></div>
+                <div class="row has-icon"><span class="row-icon green"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Degradado</span><span class="row-sub">10:00 · Ezequiel Sosa</span></span><span class="row-value pos">$9.800</span></div>
+                <div class="row has-icon"><span class="row-icon orange"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Barba completa</span><span class="row-sub">10:30 · Ramiro Paz</span></span><span class="row-value pos">$6.500</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte clásico</span><span class="row-sub">11:00 · Mateo Ríos</span></span><span class="row-value pos">$11.000</span></div>
+                <div class="row has-icon"><span class="row-icon orange"><svg class="ic"><use href="#i-box"/></svg></span><span class="row-text"><span class="row-title">Cera mate 32 g</span><span class="row-sub">Producto · 3 unidades</span></span><span class="row-value strong">$7.200</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">11:30 · Camila Ruiz</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon teal"><svg class="ic"><use href="#i-star"/></svg></span><span class="row-text"><span class="row-title">Peinado</span><span class="row-sub">12:00 · Sofía Duarte</span></span><span class="row-value pos">$5.400</span></div>
+                <div class="row has-icon"><span class="row-icon green"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Degradado</span><span class="row-sub">12:30 · Julián Vega</span></span><span class="row-value pos">$9.800</span></div>
+                <div class="row has-icon"><span class="row-icon indigo"><svg class="ic"><use href="#i-users"/></svg></span><span class="row-text"><span class="row-title">Corte niño</span><span class="row-sub">13:00 · Bruno Salas</span></span><span class="row-value pos">$8.000</span></div>
+                <div class="row has-icon"><span class="row-icon purple"><svg class="ic"><use href="#i-palette"/></svg></span><span class="row-text"><span class="row-title">Color</span><span class="row-sub">14:00 · Valentina Ruiz</span></span><span class="row-value pos">$18.000</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">14:30 · Tomás Aguirre</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon orange"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Barba completa</span><span class="row-sub">15:00 · Iván Molina</span></span><span class="row-value pos">$6.500</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte clásico</span><span class="row-sub">15:30 · Damián Sosa</span></span><span class="row-value pos">$11.000</span></div>
+                <div class="row has-icon"><span class="row-icon teal"><svg class="ic"><use href="#i-star"/></svg></span><span class="row-text"><span class="row-title">Peinado</span><span class="row-sub">16:00 · Paula Gómez</span></span><span class="row-value pos">$5.400</span></div>
+                <div class="row has-icon"><span class="row-icon green"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Degradado</span><span class="row-sub">16:30 · Federico Paz</span></span><span class="row-value pos">$9.800</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">17:00 · Nicolás Suárez</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon purple"><svg class="ic"><use href="#i-tag"/></svg></span><span class="row-text"><span class="row-title">Color y flequillo</span><span class="row-sub">17:30 · Lucía Ferrer</span></span><span class="row-value pos">$14.000</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte clásico</span><span class="row-sub">18:00 · Mateo Ríos</span></span><span class="row-value pos">$11.000</span></div>
+                <div class="row has-icon"><span class="row-icon orange"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Barba completa</span><span class="row-sub">18:30 · Ramiro Paz</span></span><span class="row-value pos">$6.500</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="gnote">Scrolleá la columna derecha: la barra lateral mantiene <code>position: sticky</code>, <code>height: 100%</code>, <code>overflow-y: auto</code> y <code>overscroll-behavior: contain</code>, así que queda pegada y no scrollea con la app.</p>
+      </div>
+      <div class="gdemo">
+        <span class="gcap">Shell móvil · hamburguesa + dialog, tabbar con FAB y área segura</span>
+        <div class="gphone-wrap">
+          <div class="gphone" id="gphone">
+            <div class="gphone-top">
+              <button class="gphone-menu" type="button" aria-label="Abrir navegación" aria-expanded="false" aria-controls="gphone-drawer" data-phone-open><svg class="ic"><use href="#i-menu"/></svg></button>
+              <strong>Barbería</strong>
+              <button class="nav-icon" type="button" aria-label="Notificaciones"><svg class="ic"><use href="#i-bell"/></svg></button>
+            </div>
+            <div class="gphone-body">
+              <div class="card">
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">09:00 · Nicolás Suárez</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon purple"><svg class="ic"><use href="#i-tag"/></svg></span><span class="row-text"><span class="row-title">Color y flequillo</span><span class="row-sub">09:30 · Lucía Ferrer</span></span><span class="row-value pos">$14.000</span></div>
+                <div class="row has-icon"><span class="row-icon green"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Degradado</span><span class="row-sub">10:00 · Ezequiel Sosa</span></span><span class="row-value pos">$9.800</span></div>
+                <div class="row has-icon"><span class="row-icon orange"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Barba completa</span><span class="row-sub">10:30 · Ramiro Paz</span></span><span class="row-value pos">$6.500</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte clásico</span><span class="row-sub">11:00 · Mateo Ríos</span></span><span class="row-value pos">$11.000</span></div>
+                <div class="row has-icon"><span class="row-icon teal"><svg class="ic"><use href="#i-star"/></svg></span><span class="row-text"><span class="row-title">Peinado</span><span class="row-sub">11:30 · Camila Ruiz</span></span><span class="row-value pos">$5.400</span></div>
+                <div class="row has-icon"><span class="row-icon"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Corte + barba</span><span class="row-sub">12:00 · Julián Vega</span></span><span class="row-value pos">$12.500</span></div>
+                <div class="row has-icon"><span class="row-icon green"><svg class="ic"><use href="#i-scissors"/></svg></span><span class="row-text"><span class="row-title">Degradado</span><span class="row-sub">12:30 · Bruno Salas</span></span><span class="row-value pos">$9.800</span></div>
+              </div>
+            </div>
+            <nav class="tabbar" aria-label="Navegación inferior del panel">
+              <a class="tab" href="#navegacion" aria-current="page"><svg class="ic"><use href="#i-calendar"/></svg>Hoy</a>
+              <a class="tab" href="#navegacion"><svg class="ic"><use href="#i-clock"/></svg>Turnos</a>
+              <span class="tab-gap" aria-hidden="true"><span class="gtab-fab"><svg class="ic"><use href="#i-plus"/></svg></span></span>
+              <a class="tab" href="#navegacion"><svg class="ic"><use href="#i-users"/></svg>Clientes</a>
+              <a class="tab" href="#navegacion"><svg class="ic"><use href="#i-chart"/></svg>Caja</a>
+            </nav>
+            <span class="gphone-scrim" aria-hidden="true"></span>
+          </div>
+          <dialog class="gphone-drawer" id="gphone-drawer" aria-label="Navegación completa del panel">
+            <div class="gphone-drawer-panel">
+              <div class="drawer-head"><span class="sidebar-brand-mark"><svg class="ic"><use href="#i-scissors"/></svg></span><span><strong>Barbería</strong><span class="footnote">Viernes 14 de marzo</span></span><button class="nav-icon" type="button" data-phone-close aria-label="Cerrar navegación" style="margin-left:auto"><svg class="ic"><use href="#i-close"/></svg></button></div>
+              <span class="drawer-label">Panel</span>
+              <a class="drawer-item" href="#navegacion" aria-current="page"><svg class="ic"><use href="#i-calendar"/></svg>Hoy</a>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-clock"/></svg>Turnos</a>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-users"/></svg>Clientes</a>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-chart"/></svg>Caja</a>
+              <span class="drawer-label">Sistema</span>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-tag"/></svg>Servicios</a>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-box"/></svg>Productos</a>
+              <a class="drawer-item" href="#navegacion"><svg class="ic"><use href="#i-settings"/></svg>Ajustes</a>
+            </div>
+          </dialog>
+        </div>
+        <p class="gnote">El botón hamburguesa mide 44×44 y abre un <code>dialog</code> con foco atrapado, cierre con <code>Esc</code> o scrim y scroll bloqueado; la <code>.tabbar</code> respeta <code>env(safe-area-inset-bottom)</code> y el contenido reserva el alto de la barra más lo que sobresale el FAB.</p>
+      </div>
     </section>
     <section class="gsection" id="calendario">
       <header>
@@ -971,6 +1148,15 @@ html { scroll-behavior: smooth; }
   <span>Tokens tomados de los dashboards HIG · sin dependencias</span>
 </footer>
 
+<nav class="gtabbar" aria-label="Navegación inferior de la galería">
+  <a class="gtab" href="#color" data-gtab><svg class="ic"><use href="#i-palette"/></svg>Color</a>
+  <a class="gtab" href="#tipografia" data-gtab><svg class="ic"><use href="#i-type"/></svg>Tipos</a>
+  <a class="gtab" href="#controles" data-gtab><svg class="ic"><use href="#i-sliders"/></svg>Controles</a>
+  <a class="gtab" href="#navegacion" data-gtab><svg class="ic"><use href="#i-nav"/></svg>Navegación</a>
+  <a class="gtab" href="#calendario" data-gtab><svg class="ic"><use href="#i-calendar"/></svg>Calendario</a>
+</nav>
+<button class="gtop-fab" type="button" aria-label="Volver al inicio" data-gtop><svg class="ic"><use href="#i-arrow-up"/></svg></button>
+
 <div class="scrim" id="gscrim"></div>
 <nav class="drawer" id="gdrawer" aria-label="Menú lateral">
   <div class="drawer-head"><span class="sidebar-brand-mark"><svg class="ic"><use href="#i-scissors"/></svg></span><span><strong>Barbería</strong><span class="footnote">Viernes 14 de marzo</span></span></div>
@@ -1004,6 +1190,27 @@ html { scroll-behavior: smooth; }
   <div class="galert-actions"><button class="cancel" type="button" data-close>Volver</button><button class="destructive" type="button" data-close>Cancelar turno</button></div>
 </div>
 <div class="toast" id="gtoast">Turno guardado</div>
+<dialog class="gnav" id="gnav" aria-label="Navegación de la galería">
+  <div class="gnav-panel">
+    <div class="drawer-head"><span class="gbrand-mark" aria-hidden="true"><svg class="ic"><use href="#i-command"/></svg></span><span><strong>Human Interface Guidelines</strong><span class="footnote">Índice de la galería</span></span><button class="nav-icon" type="button" data-gnav-close aria-label="Cerrar navegación" style="margin-left:auto"><svg class="ic"><use href="#i-close"/></svg></button></div>
+    <span class="drawer-label">En esta página</span>
+    <a class="drawer-item" href="#color" data-gnav-link><svg class="ic"><use href="#i-palette"/></svg>Color y acentos</a>
+    <a class="drawer-item" href="#tipografia" data-gnav-link><svg class="ic"><use href="#i-type"/></svg>Escala de tipos</a>
+    <a class="drawer-item" href="#materiales" data-gnav-link><svg class="ic"><use href="#i-layers"/></svg>Espaciado, radios y materiales</a>
+    <a class="drawer-item" href="#listas" data-gnav-link><svg class="ic"><use href="#i-list"/></svg>Listas agrupadas</a>
+    <a class="drawer-item" href="#botones" data-gnav-link><svg class="ic"><use href="#i-card"/></svg>Botones</a>
+    <a class="drawer-item" href="#campos" data-gnav-link><svg class="ic"><use href="#i-edit"/></svg>Campos y búsqueda</a>
+    <a class="drawer-item" href="#controles" data-gnav-link><svg class="ic"><use href="#i-sliders"/></svg>Controles</a>
+    <a class="drawer-item" href="#tarjetas" data-gnav-link><svg class="ic"><use href="#i-star"/></svg>Tarjetas, avatares e insignias</a>
+    <a class="drawer-item" href="#graficos" data-gnav-link><svg class="ic"><use href="#i-chart"/></svg>Gráficos y medidores</a>
+    <a class="drawer-item" href="#navegacion" data-gnav-link><svg class="ic"><use href="#i-nav"/></svg>Navegación, hojas y avisos</a>
+    <a class="drawer-item" href="#calendario" data-gnav-link><svg class="ic"><use href="#i-calendar"/></svg>Calendario semanal</a>
+    <a class="drawer-item" href="#mesas" data-gnav-link><svg class="ic"><use href="#i-box"/></svg>Mapa de mesas</a>
+    <a class="drawer-item" href="#cocina" data-gnav-link><svg class="ic"><use href="#i-flame"/></svg>Pantalla de cocina</a>
+    <a class="drawer-item" href="#reloj" data-gnav-link><svg class="ic"><use href="#i-clock"/></svg>Reloj y ticket</a>
+    <a class="drawer-item" href="#composiciones" data-gnav-link><svg class="ic"><use href="#i-check"/></svg>Composiciones</a>
+  </div>
+</dialog>
 <script>
 (function () {
   var root = document.documentElement;
@@ -1122,6 +1329,24 @@ html { scroll-behavior: smooth; }
 
   var spyLinks = Array.prototype.slice.call(document.querySelectorAll('.gtoc a'));
   var spySections = spyLinks.map(function (link) { return document.querySelector(link.getAttribute('href')); });
+  var sectionIndex = {};
+  spyLinks.forEach(function (link, i) { sectionIndex[link.getAttribute('href')] = i; });
+  var tabLinks = Array.prototype.slice.call(document.querySelectorAll('[data-gtab]'));
+  var drawerLinks = Array.prototype.slice.call(document.querySelectorAll('[data-gnav-link]'));
+  function markTabs(index) {
+    var best = null;
+    var bestIndex = -1;
+    tabLinks.forEach(function (link) {
+      var i = sectionIndex[link.getAttribute('href')];
+      if (typeof i === 'number' && i <= index && i > bestIndex) { bestIndex = i; best = link; }
+    });
+    tabLinks.forEach(function (link) {
+      if (link === best) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+    });
+    drawerLinks.forEach(function (link) {
+      if (sectionIndex[link.getAttribute('href')] === index) { link.setAttribute('aria-current', 'page'); } else { link.removeAttribute('aria-current'); }
+    });
+  }
   function spy() {
     var y = window.scrollY + 150;
     var index = 0;
@@ -1129,7 +1354,88 @@ html { scroll-behavior: smooth; }
     spyLinks.forEach(function (link, i) {
       if (i === index) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
     });
+    markTabs(index);
   }
+  function trapFocus(dialog) {
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key !== 'Tab') { return; }
+      var items = dialog.querySelectorAll('a[href], button:not([disabled])');
+      if (!items.length) { return; }
+      var first = items[0];
+      var last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+  }
+  function openModal(dialog, trigger) {
+    if (typeof dialog.showModal === 'function') { dialog.showModal(); } else { dialog.setAttribute('open', ''); }
+    if (trigger) { trigger.setAttribute('aria-expanded', 'true'); }
+  }
+  function closeModal(dialog, trigger) {
+    if (typeof dialog.close === 'function' && dialog.open) { dialog.close(); } else { dialog.removeAttribute('open'); }
+    if (trigger) { trigger.setAttribute('aria-expanded', 'false'); }
+  }
+  function bindDialog(dialog, trigger, onOpen, onClose) {
+    if (!dialog || !trigger) { return; }
+    trapFocus(dialog);
+    trigger.addEventListener('click', function () {
+      if (onOpen) { onOpen(); }
+      openModal(dialog, trigger);
+      var first = dialog.querySelector('a[href], button');
+      if (first) { first.focus(); }
+    });
+    dialog.addEventListener('click', function (event) {
+      var closer = event.target.closest ? event.target.closest('[data-dialog-close]') : null;
+      if (event.target === dialog || closer) { closeModal(dialog, trigger); }
+    });
+    dialog.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { event.preventDefault(); closeModal(dialog, trigger); }
+    });
+    dialog.addEventListener('cancel', function (event) {
+      event.preventDefault();
+      closeModal(dialog, trigger);
+    });
+    dialog.addEventListener('close', function () {
+      if (onClose) { onClose(); }
+      trigger.setAttribute('aria-expanded', 'false');
+      trigger.focus();
+    });
+    dialog.querySelectorAll('a[href]').forEach(function (link) {
+      link.addEventListener('click', function () { closeModal(dialog, trigger); });
+    });
+  }
+  var pageDrawer = document.getElementById('gnav');
+  var pageTrigger = document.querySelector('[data-gnav-open]');
+  var pageClose = pageDrawer ? pageDrawer.querySelector('[data-gnav-close]') : null;
+  if (pageClose) { pageClose.setAttribute('data-dialog-close', ''); }
+  bindDialog(pageDrawer, pageTrigger,
+    function () { root.classList.add('gnav-open'); },
+    function () { root.classList.remove('gnav-open'); });
+  var phone = document.getElementById('gphone');
+  var phoneDrawer = document.getElementById('gphone-drawer');
+  var phoneTrigger = document.querySelector('[data-phone-open]');
+  var phoneClose = phoneDrawer ? phoneDrawer.querySelector('[data-phone-close]') : null;
+  if (phoneClose) { phoneClose.setAttribute('data-dialog-close', ''); }
+  function positionPhoneDrawer() {
+    if (!phone || !phoneDrawer) { return; }
+    var rect = phone.getBoundingClientRect();
+    phoneDrawer.style.top = rect.top + 'px';
+    phoneDrawer.style.left = rect.left + 'px';
+    phoneDrawer.style.width = rect.width + 'px';
+    phoneDrawer.style.height = rect.height + 'px';
+  }
+  bindDialog(phoneDrawer, phoneTrigger,
+    function () { positionPhoneDrawer(); if (phone) { phone.classList.add('drawer-open'); } },
+    function () { if (phone) { phone.classList.remove('drawer-open'); } });
+  window.addEventListener('resize', function () {
+    if (phoneDrawer && phoneDrawer.open) { positionPhoneDrawer(); }
+  });
+  document.querySelectorAll('[data-gtop]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  });
   window.addEventListener('scroll', spy, { passive: true });
   window.addEventListener('resize', spy);
   spy();

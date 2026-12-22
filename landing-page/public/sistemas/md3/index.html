@@ -538,7 +538,8 @@ code, .tok { font-family: var(--font-mono); }
 
 .toc {
   position: sticky; top: 72px;
-  height: calc(100vh - 72px); overflow-y: auto;
+  height: calc(100vh - 72px); height: calc(100dvh - 72px); overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 28px 16px 40px 24px;
   border-right: 1px solid var(--outline-variant);
   scrollbar-width: thin;
@@ -839,7 +840,10 @@ main { min-width: 0; padding: 36px 40px 80px; max-width: 1180px; }
 .list-item.three-line .list-supporting { font-size: 12px; line-height: 16px; letter-spacing: .4px; }
 
 /* ---------- Navigation ---------- */
-.phone { width: 100%; max-width: 300px; border-radius: 32px; border: 1px solid var(--outline-variant); background: var(--surface); box-shadow: var(--elev-2); overflow: hidden; }
+.phone { position: relative; width: 100%; max-width: 300px; border-radius: 32px; border: 1px solid var(--outline-variant); background: var(--surface); box-shadow: var(--elev-2); overflow: hidden; }
+.phone-top { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px; background: var(--surface-container); border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+.phone-top .icon-btn { width: 44px; height: 44px; }
+.phone-top-title { font-size: 14px; font-weight: 500; letter-spacing: .1px; }
 .phone-body { height: 168px; padding: 16px; display: flex; flex-direction: column; gap: 10px; background: var(--surface-container-low); }
 .phone-line { height: 10px; border-radius: 5px; background: var(--surface-container-highest); }
 .phone-line.w60 { width: 60%; }
@@ -1143,6 +1147,80 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
   .tp-dial { width: 224px; height: 224px; }
   .tp-dial .num { width: 34px; height: 34px; font-size: 13px; }
 }
+.m3-menu-btn { display: none; }
+
+html.m3-scroll-lock, html.m3-scroll-lock body { overflow: hidden; }
+
+.m3-drawer { position: fixed; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; background: transparent; width: min(88vw, 320px); max-width: 88vw; height: 100dvh; max-height: none; overflow: visible; }
+.m3-drawer:not([open]) { display: none; }
+.m3-drawer::backdrop { background: color-mix(in srgb, var(--scrim) 40%, transparent); }
+.m3-drawer-panel { display: flex; flex-direction: column; height: 100%; padding: 16px 12px 20px; overflow-y: auto; overscroll-behavior: contain; background: var(--surface-container-low); color: var(--on-surface); border-radius: 0 var(--shape-l) var(--shape-l) 0; box-shadow: var(--elev-3); }
+.m3-drawer-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px 16px; }
+.m3-drawer-logo { width: 44px; height: 44px; border-radius: var(--shape-m); display: grid; place-items: center; flex: 0 0 auto; background: var(--primary-container); color: var(--on-primary-container); }
+.m3-drawer-head h2 { font-size: 16px; line-height: 22px; font-weight: 500; letter-spacing: .1px; }
+.m3-drawer-head p { font-size: 12px; line-height: 16px; letter-spacing: .4px; color: var(--on-surface-variant); }
+.m3-drawer-close { margin-left: auto; }
+.m3-drawer-nav, .m3-drawer-list { display: flex; flex-direction: column; gap: 2px; }
+.m3-drawer-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 0 16px; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--on-surface-variant); text-align: left; text-decoration: none; cursor: pointer; font: 500 14px/20px var(--font-sans); letter-spacing: .1px; transition: background-color var(--dur-short) var(--ease-standard), color var(--dur-short); }
+.m3-drawer-item:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.m3-drawer-item[aria-current="page"], .m3-drawer-item[aria-current="true"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+
+.m3-bottom-nav, .m3-fab-top { display: none; }
+.m3-bottom-item { display: grid; justify-items: center; gap: 2px; flex: 1 1 0; min-width: 0; border: 0; background: none; padding: 0; cursor: pointer; color: var(--on-surface-variant); text-decoration: none; font: 500 11px/16px var(--font-sans); letter-spacing: .3px; }
+.m3-bottom-ind { width: 52px; height: 30px; border-radius: var(--shape-full); display: grid; place-items: center; }
+.m3-bottom-label { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m3-bottom-gap { flex: 0 0 76px; }
+.m3-bottom-item[aria-current="page"] .m3-bottom-ind { background: var(--secondary-container); color: var(--on-secondary-container); }
+.m3-bottom-item[aria-current="page"] .m3-bottom-label { color: var(--on-surface); }
+
+.rd-rules { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.rd-rule { padding: 20px; border-radius: var(--shape-m); background: var(--surface-container); border: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent); }
+.rd-rule h3 { font-size: 15px; line-height: 22px; font-weight: 500; letter-spacing: .1px; }
+.rd-rule p { margin-top: 6px; font-size: 13px; line-height: 20px; letter-spacing: .2px; color: var(--on-surface-variant); }
+.rd-rule ul { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.rd-rule li { position: relative; padding-left: 16px; font-size: 13px; line-height: 20px; letter-spacing: .2px; color: var(--on-surface-variant); }
+.rd-rule li::before { content: ""; position: absolute; left: 0; top: 7px; width: 6px; height: 6px; border-radius: var(--shape-full); background: var(--primary); }
+.rd-rule code, .rd-hint code { font-size: 12px; color: var(--on-surface); }
+.rd-source { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 6px 12px; border-radius: var(--shape-full); background: var(--surface-container-high); font-size: 12px; line-height: 16px; letter-spacing: .3px; color: var(--on-surface-variant); }
+.rd-frames { display: grid; gap: 28px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.rd-shell { height: 420px; overflow: hidden; display: grid; grid-template-columns: 172px minmax(0, 1fr); border: 1px solid var(--outline-variant); border-radius: var(--shape-l); background: var(--surface); }
+.rd-side { position: sticky; top: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 12px; background: var(--surface-container-low); border-right: 1px solid var(--outline-variant); scrollbar-width: thin; scrollbar-color: var(--outline-variant) transparent; }
+.rd-side-title { font-size: 11px; font-weight: 500; letter-spacing: .8px; text-transform: uppercase; color: var(--on-surface-variant); padding: 4px 10px 10px; }
+.rd-side-item { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 10px; border-radius: var(--shape-full); color: var(--on-surface-variant); font: 500 13px/18px var(--font-sans); letter-spacing: .1px; }
+.rd-side-item[aria-current="page"] { background: var(--secondary-container); color: var(--on-secondary-container); }
+.rd-main { overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: var(--outline-variant) transparent; }
+.rd-row { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; padding: 10px 12px; border-radius: var(--shape-s); background: var(--surface-container); }
+.rd-row-av { width: 32px; height: 32px; border-radius: var(--shape-full); display: grid; place-items: center; flex: 0 0 auto; background: var(--primary-container); color: var(--on-primary-container); font-size: 11px; font-weight: 500; letter-spacing: .2px; }
+.rd-row-text { display: flex; flex-direction: column; min-width: 0; }
+.rd-row-text strong { font-size: 13px; font-weight: 500; letter-spacing: .1px; }
+.rd-row-text small { font-size: 12px; letter-spacing: .3px; color: var(--on-surface-variant); }
+.rd-row-meta { margin-left: auto; font-size: 12px; letter-spacing: .3px; color: var(--on-surface-variant); }
+.rd-phone-wrap { display: flex; flex-direction: column; align-items: center; }
+.rd-phone { position: relative; width: 100%; max-width: 360px; height: 560px; display: flex; flex-direction: column; overflow: hidden; border-radius: 32px; border: 1px solid var(--outline-variant); background: var(--surface); box-shadow: var(--elev-2); }
+.rd-topbar { display: flex; align-items: center; gap: 4px; height: 64px; padding: 0 8px 0 4px; flex: 0 0 auto; background: var(--surface-container); border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+.rd-topbar h4 { font-size: 15px; font-weight: 500; letter-spacing: .1px; }
+.rd-menu-btn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--shape-full); background: transparent; color: var(--on-surface-variant); cursor: pointer; flex: 0 0 auto; transition: background-color var(--dur-short) var(--ease-standard); }
+.rd-menu-btn:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
+.rd-screen { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 14px 14px calc(170px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; background: var(--surface-container-low); scrollbar-width: thin; scrollbar-color: var(--outline-variant) transparent; }
+.rd-scrim { position: absolute; inset: 0; z-index: 20; background: color-mix(in srgb, var(--scrim) 40%, transparent); }
+.rd-drawer { position: absolute; inset: 0 auto 0 0; margin: 0; padding: 0; border: 0; background: transparent; width: min(80%, 280px); max-width: 80%; height: 100%; max-height: none; overflow: visible; z-index: 25; }
+.rd-drawer:not([open]) { display: none; }
+.rd-bottom { position: absolute; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: flex-start; justify-content: space-around; height: calc(76px + env(safe-area-inset-bottom)); padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-container); border-top: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+.rd-fab { position: absolute; left: 50%; bottom: calc(32px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 12; display: grid; place-items: center; width: 58px; height: 58px; border: 0; border-radius: var(--shape-l); background: var(--primary-container); color: var(--on-primary-container); box-shadow: var(--elev-3); cursor: pointer; transition: transform var(--dur-short) var(--ease-standard), box-shadow var(--dur-short) var(--ease-standard); }
+.rd-fab:hover { box-shadow: var(--elev-4); }
+.rd-fab:active { transform: translateX(-50%) scale(.94); }
+.rd-hint { margin-top: 14px; max-width: 360px; font-size: 12px; line-height: 18px; letter-spacing: .3px; color: var(--on-surface-variant); text-align: center; }
+
+@media (max-width: 900px) {
+  .toc { display: none; }
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  main { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+  .m3-menu-btn { display: inline-grid; width: 44px; height: 44px; }
+  .m3-bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: flex-start; justify-content: space-around; height: calc(76px + env(safe-area-inset-bottom)); padding: 8px 6px calc(10px + env(safe-area-inset-bottom)); background: var(--surface-container); border-top: 1px solid color-mix(in srgb, var(--outline-variant) 60%, transparent); }
+  .m3-fab-top { position: fixed; left: 50%; bottom: calc(92px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 32; display: grid; place-items: center; width: 56px; height: 56px; border: 0; border-radius: var(--shape-l); background: var(--primary-container); color: var(--on-primary-container); box-shadow: var(--elev-3); cursor: pointer; transition: transform var(--dur-short) var(--ease-standard), box-shadow var(--dur-short) var(--ease-standard); }
+  .m3-fab-top:hover { box-shadow: var(--elev-4); }
+  .m3-fab-top:active { transform: translateX(-50%) scale(.94); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
   .motion-dot { transform: translateX(calc(100% + 172px)); }
@@ -1195,6 +1273,7 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
 <symbol id="i-nav" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 15h18"/></symbol>
 <symbol id="i-tune" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+<symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
 <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a6 6 0 0 1 0 12h-4"/></symbol>
 <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9h-9a6 6 0 0 0 0 12h4"/></symbol>
 <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8M20 4v4h-4"/></symbol>
@@ -1209,6 +1288,7 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
 </defs></svg>
 
 <header class="appbar">
+  <button class="icon-btn m3-menu-btn" type="button" id="gallery-menu-toggle" aria-label="Abrir menú de secciones" aria-controls="gallery-drawer" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
   <div class="brand">
     <span class="brand-mark"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span>
     <span class="brand-text">
@@ -1817,10 +1897,40 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
         <p class="lead">Barra de navegación inferior para destinos principales, riel para pantallas anchas y pestañas para cambiar de vista dentro de un mismo destino.</p>
       </header>
       <div class="demo">
+        <p class="demo-cap">Reglas responsive del sistema</p>
+        <div class="rd-rules">
+          <article class="rd-rule">
+            <h3>Escritorio · ≥ 900px</h3>
+            <p>La barra lateral queda pegada al viewport y no scrollea con la app: solo scrollea la columna de contenido.</p>
+            <ul>
+              <li><code>position: sticky</code> con <code>top: 0</code></li>
+              <li><code>height: 100dvh</code> y <code>overflow-y: auto</code></li>
+              <li><code>overscroll-behavior: contain</code></li>
+            </ul>
+          </article>
+          <article class="rd-rule">
+            <h3>Móvil · ≤ 900px</h3>
+            <p>Barra superior con hamburguesa 44×44 que abre un <code>dialog</code> con la navegación completa, más navegación inferior fija y FAB en el slot central.</p>
+            <ul>
+              <li>Hamburguesa con <code>aria-expanded</code> y <code>aria-controls</code>: focus trap, cierre con <code>Esc</code>, cierre por scrim y scroll del body bloqueado</li>
+              <li><code>.bottom-nav</code> fija de 76px, hasta 5 ítems con ícono y etiqueta visible</li>
+              <li>Ítem activo con <code>--secondary-container</code> y <code>--on-secondary-container</code></li>
+              <li><code>padding-bottom: env(safe-area-inset-bottom)</code></li>
+              <li><code>padding-bottom</code> del contenido = alto de la barra + lo que sobresale el FAB (170px)</li>
+            </ul>
+          </article>
+        </div>
+        <p class="rd-source"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-doc"/></svg>Fuente: templates/MD3/&lt;app&gt;/assets/styles.css · @media (max-width: 900px)</p>
+      </div>
+      <div class="demo" style="margin-top:28px">
         <div class="demo-grid">
           <div>
             <p class="demo-cap">Barra de navegación</p>
             <div class="phone">
+              <div class="phone-top">
+                <button class="icon-btn" type="button" id="nav-demo-toggle" aria-label="Abrir menú de destinos" aria-controls="nav-demo-drawer" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+                <span class="phone-top-title" id="nav-demo-title">Inicio</span>
+              </div>
               <div class="phone-body">
                 <span class="phone-line w60"></span>
                 <span class="phone-line w80"></span>
@@ -1828,11 +1938,26 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
                 <span class="phone-line w60"></span>
               </div>
               <div class="nav-bar" role="tablist" aria-label="Destinos principales">
-                <button class="nav-item" type="button" role="tab" aria-selected="true"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="nav-label">Inicio</span></button>
-                <button class="nav-item" type="button" role="tab" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><span class="nav-label">Buscar</span></button>
-                <button class="nav-item" type="button" role="tab" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="nav-label">Favoritos</span></button>
-                <button class="nav-item" type="button" role="tab" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span class="nav-label">Perfil</span></button>
+                <button class="nav-item" type="button" role="tab" data-tab="inicio" aria-selected="true"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="nav-label">Inicio</span></button>
+                <button class="nav-item" type="button" role="tab" data-tab="buscar" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span><span class="nav-label">Buscar</span></button>
+                <button class="nav-item" type="button" role="tab" data-tab="favoritos" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span><span class="nav-label">Favoritos</span></button>
+                <button class="nav-item" type="button" role="tab" data-tab="perfil" aria-selected="false"><span class="nav-indicator"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span class="nav-label">Perfil</span></button>
               </div>
+              <dialog class="rd-drawer" id="nav-demo-drawer" aria-label="Destinos de la app">
+                <div class="m3-drawer-panel">
+                  <div class="m3-drawer-head">
+                    <span class="m3-drawer-logo" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>
+                    <div><h2>Destinos</h2><p>Navegación completa</p></div>
+                    <button class="icon-btn m3-drawer-close" type="button" data-drawer-close aria-label="Cerrar menú de destinos"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                  </div>
+                  <nav class="m3-drawer-nav" aria-label="Todos los destinos">
+                    <button class="m3-drawer-item" type="button" data-tab="inicio" data-label="Inicio" aria-current="page"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></button>
+                    <button class="m3-drawer-item" type="button" data-tab="buscar" data-label="Buscar"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-search"/></svg><span>Buscar</span></button>
+                    <button class="m3-drawer-item" type="button" data-tab="favoritos" data-label="Favoritos"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-star"/></svg><span>Favoritos</span></button>
+                    <button class="m3-drawer-item" type="button" data-tab="perfil" data-label="Perfil"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-user"/></svg><span>Perfil</span></button>
+                  </nav>
+                </div>
+              </dialog>
             </div>
           </div>
           <div>
@@ -1867,6 +1992,97 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
             <label class="tab"><input type="radio" name="tabs-secondary" checked><span>Todo</span></label>
             <label class="tab"><input type="radio" name="tabs-secondary"><span>Pendiente</span></label>
             <label class="tab"><input type="radio" name="tabs-secondary"><span>Resuelto</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="demo" style="margin-top:28px">
+        <p class="demo-cap">Shell responsive en vivo</p>
+        <div class="rd-frames">
+          <div>
+            <p class="demo-cap">Escritorio · la barra lateral no se mueve</p>
+            <div class="rd-shell" aria-label="Marco de escritorio con barra lateral fija">
+              <aside class="rd-side" aria-label="Navegación lateral fija">
+                <p class="rd-side-title">Panel</p>
+                <div class="rd-side-item" aria-current="page"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-calendar"/></svg><span>Agenda</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-user"/></svg><span>Clientes</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-folder"/></svg><span>Servicios</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-card"/></svg><span>Caja</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-layers"/></svg><span>Inventario</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-doc"/></svg><span>Reportes</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-message"/></svg><span>Mensajes</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></div>
+                <div class="rd-side-item"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-info"/></svg><span>Ayuda</span></div>
+              </aside>
+              <div class="rd-main" tabindex="0" aria-label="Columna de contenido con scroll propio">
+                <div class="rd-row"><span class="rd-row-av">NS</span><span class="rd-row-text"><strong>Nicolás Suárez</strong><small>Corte y barba · 09:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">FM</span><span class="rd-row-text"><strong>Facundo Molina</strong><small>Corte clásico · 09:45</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">TI</span><span class="rd-row-text"><strong>Tomás Ibarra</strong><small>Barba · 10:30</small></span><span class="rd-row-meta">En silla</span></div>
+                <div class="rd-row"><span class="rd-row-av">LR</span><span class="rd-row-text"><strong>Lucía Ramos</strong><small>Corte + peinado · 11:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">JP</span><span class="rd-row-text"><strong>Julián Pérez</strong><small>Corte · 11:30</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">MC</span><span class="rd-row-text"><strong>Micaela Castro</strong><small>Color · 12:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">DS</span><span class="rd-row-text"><strong>Diego Sosa</strong><small>Corte · 12:30</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">AV</span><span class="rd-row-text"><strong>Ana Vera</strong><small>Barba · 13:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">RG</span><span class="rd-row-text"><strong>Ramiro Gil</strong><small>Corte · 14:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">SB</span><span class="rd-row-text"><strong>Sofía Bravo</strong><small>Peinado · 14:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">PL</span><span class="rd-row-text"><strong>Pablo Ledesma</strong><small>Corte · 15:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">CM</span><span class="rd-row-text"><strong>Carla Medina</strong><small>Color · 15:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">EN</span><span class="rd-row-text"><strong>Ezequiel Navarro</strong><small>Corte · 16:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">VT</span><span class="rd-row-text"><strong>Valeria Toledo</strong><small>Barba · 16:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">MF</span><span class="rd-row-text"><strong>Martín Ferreyra</strong><small>Corte · 17:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">NF</span><span class="rd-row-text"><strong>Noelia Funes</strong><small>Peinado · 17:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">GA</span><span class="rd-row-text"><strong>Gonzalo Arce</strong><small>Corte · 18:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">IC</span><span class="rd-row-text"><strong>Irene Campos</strong><small>Color · 18:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">HR</span><span class="rd-row-text"><strong>Hernán Ríos</strong><small>Corte · 19:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">TS</span><span class="rd-row-text"><strong>Teresa Salas</strong><small>Barba · 19:30</small></span><span class="rd-row-meta">Confirmado</span></div>
+              </div>
+            </div>
+            <p class="rd-hint">Scrolleá la columna de contenido: la barra lateral queda pegada y no se mueve.</p>
+          </div>
+          <div class="rd-phone-wrap">
+            <p class="demo-cap">Móvil · hamburguesa, drawer, barra inferior y FAB</p>
+            <div class="rd-phone" aria-label="Marco de móvil con drawer y navegación inferior">
+              <header class="rd-topbar">
+                <button class="rd-menu-btn" type="button" id="rd-menu-toggle" aria-label="Abrir navegación" aria-controls="rd-drawer" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+                <h4 id="rd-topbar-title">Inicio</h4>
+              </header>
+              <div class="rd-screen" id="rd-screen">
+                <div class="rd-row"><span class="rd-row-av">NS</span><span class="rd-row-text"><strong>Nicolás Suárez</strong><small>Corte y barba · 09:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">FM</span><span class="rd-row-text"><strong>Facundo Molina</strong><small>Corte clásico · 09:45</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">TI</span><span class="rd-row-text"><strong>Tomás Ibarra</strong><small>Barba · 10:30</small></span><span class="rd-row-meta">En silla</span></div>
+                <div class="rd-row"><span class="rd-row-av">LR</span><span class="rd-row-text"><strong>Lucía Ramos</strong><small>Corte + peinado · 11:00</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">JP</span><span class="rd-row-text"><strong>Julián Pérez</strong><small>Corte · 11:30</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">MC</span><span class="rd-row-text"><strong>Micaela Castro</strong><small>Color · 12:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+                <div class="rd-row"><span class="rd-row-av">DS</span><span class="rd-row-text"><strong>Diego Sosa</strong><small>Corte · 12:30</small></span><span class="rd-row-meta">Pendiente</span></div>
+                <div class="rd-row"><span class="rd-row-av">AV</span><span class="rd-row-text"><strong>Ana Vera</strong><small>Barba · 13:00</small></span><span class="rd-row-meta">Confirmado</span></div>
+              </div>
+              <div class="rd-scrim" id="rd-scrim" hidden></div>
+              <dialog class="rd-drawer" id="rd-drawer" aria-label="Navegación completa de la app">
+                <div class="m3-drawer-panel">
+                  <div class="m3-drawer-head">
+                    <span class="m3-drawer-logo" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span>
+                    <div><h2>Barbería La Navaja</h2><p>Navegación completa</p></div>
+                    <button class="icon-btn m3-drawer-close" type="button" data-drawer-close aria-label="Cerrar navegación"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+                  </div>
+                  <nav class="m3-drawer-nav" aria-label="Todos los destinos">
+                    <button class="m3-drawer-item" type="button" data-dest="inicio" data-label="Inicio" aria-current="page"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-home"/></svg><span>Inicio</span></button>
+                    <button class="m3-drawer-item" type="button" data-dest="agenda" data-label="Agenda"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-calendar"/></svg><span>Agenda</span></button>
+                    <button class="m3-drawer-item" type="button" data-dest="clientes" data-label="Clientes"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-user"/></svg><span>Clientes</span></button>
+                    <button class="m3-drawer-item" type="button" data-dest="reportes" data-label="Reportes"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-doc"/></svg><span>Reportes</span></button>
+                    <button class="m3-drawer-item" type="button" data-dest="ajustes" data-label="Ajustes"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-settings"/></svg><span>Ajustes</span></button>
+                  </nav>
+                </div>
+              </dialog>
+              <nav class="rd-bottom" aria-label="Destinos principales">
+                <button class="m3-bottom-item" type="button" data-dest="inicio" data-label="Inicio" aria-current="page"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span><span class="m3-bottom-label">Inicio</span></button>
+                <button class="m3-bottom-item" type="button" data-dest="agenda" data-label="Agenda"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-calendar"/></svg></span><span class="m3-bottom-label">Agenda</span></button>
+                <span class="m3-bottom-gap" aria-hidden="true"></span>
+                <button class="m3-bottom-item" type="button" data-dest="clientes" data-label="Clientes"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></span><span class="m3-bottom-label">Clientes</span></button>
+                <button class="m3-bottom-item" type="button" data-dest="ajustes" data-label="Ajustes"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg></span><span class="m3-bottom-label">Ajustes</span></button>
+              </nav>
+              <button class="rd-fab" type="button" aria-label="Nuevo turno"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            </div>
+            <p class="rd-hint">Barra inferior fija de 76px con <code>env(safe-area-inset-bottom)</code>, FAB en el slot central y <code>padding-bottom</code> de 170px en el contenido.</p>
           </div>
         </div>
       </div>
@@ -2247,6 +2463,28 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
   </main>
 </div>
 
+<dialog class="m3-drawer" id="gallery-drawer" aria-label="Secciones de la galería">
+  <div class="m3-drawer-panel">
+    <div class="m3-drawer-head">
+      <span class="m3-drawer-logo" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span>
+      <div><h2>Material Design 3</h2><p>25 secciones de la galería</p></div>
+      <button class="icon-btn m3-drawer-close" type="button" data-drawer-close aria-label="Cerrar menú de secciones"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <nav class="m3-drawer-nav" aria-label="Todas las secciones">
+      <ol class="m3-drawer-list" id="gallery-drawer-list"></ol>
+    </nav>
+  </div>
+</dialog>
+
+<nav class="m3-bottom-nav" aria-label="Secciones principales">
+  <a class="m3-bottom-item" href="#color" data-bottom-link="color" aria-current="page"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg></span><span class="m3-bottom-label">Color</span></a>
+  <a class="m3-bottom-item" href="#tipografia" data-bottom-link="tipografia"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-type"/></svg></span><span class="m3-bottom-label">Tipografía</span></a>
+  <a class="m3-bottom-item" href="#forma" data-bottom-link="forma"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg></span><span class="m3-bottom-label">Forma</span></a>
+  <a class="m3-bottom-item" href="#botones" data-bottom-link="botones"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-dot"/></svg></span><span class="m3-bottom-label">Botones</span></a>
+  <a class="m3-bottom-item" href="#navegacion" data-bottom-link="navegacion"><span class="m3-bottom-ind"><svg class="ic" aria-hidden="true"><use href="#i-nav"/></svg></span><span class="m3-bottom-label">Navegación</span></a>
+</nav>
+<button class="m3-fab-top" type="button" id="gallery-fab-top" aria-label="Volver al inicio"><svg class="ic" aria-hidden="true"><use href="#i-arrow-up"/></svg></button>
+
 <div class="overlay" id="dialog-overlay" hidden>
   <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-desc">
     <span class="dialog-icon"><svg class="ic" aria-hidden="true"><use href="#i-warning"/></svg></span>
@@ -2332,6 +2570,146 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
     });
   });
 
+  function trapFocus(container, event) {
+    if (event.key !== 'Tab' || !container) { return; }
+    var focusables = Array.prototype.filter.call(
+      container.querySelectorAll('a[href], button, input, select, textarea, [tabindex]'),
+      function (el) { return !el.disabled && el.tabIndex >= 0 && el.offsetParent !== null; }
+    );
+    if (!focusables.length) { return; }
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function setupDrawer(config) {
+    var drawer = document.getElementById(config.drawer);
+    var toggle = document.getElementById(config.toggle);
+    var scrim = config.scrim ? document.getElementById(config.scrim) : null;
+    var modal = config.modal !== false;
+    if (!drawer || !toggle) { return null; }
+
+    function isOpen() { return drawer.hasAttribute('open'); }
+
+    function restore() {
+      toggle.setAttribute('aria-expanded', 'false');
+      if (scrim) { scrim.hidden = true; }
+      document.documentElement.classList.remove('m3-scroll-lock');
+      toggle.focus();
+    }
+
+    function open() {
+      if (isOpen()) { return; }
+      toggle.setAttribute('aria-expanded', 'true');
+      if (scrim) { scrim.hidden = false; }
+      if (modal) { drawer.showModal(); } else { drawer.show(); }
+      document.documentElement.classList.add('m3-scroll-lock');
+      var target = drawer.querySelector(config.initialFocus || '.m3-drawer-item');
+      if (target) { target.focus(); }
+    }
+
+    function close() {
+      if (!isOpen()) { return; }
+      drawer.close();
+      restore();
+    }
+
+    toggle.addEventListener('click', function () { if (isOpen()) { close(); } else { open(); } });
+    if (scrim) { scrim.addEventListener('click', close); }
+    drawer.addEventListener('keydown', function (event) { trapFocus(drawer, event); });
+    drawer.addEventListener('click', function (event) {
+      if (modal && event.target === drawer) { close(); return; }
+      if (event.target.closest && event.target.closest('[data-drawer-close]')) { close(); }
+    });
+    drawer.addEventListener('cancel', function (event) { event.preventDefault(); close(); });
+    drawer.addEventListener('close', restore);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && isOpen()) { close(); }
+    });
+    window.matchMedia('(min-width: 901px)').addEventListener('change', function (event) {
+      if (event.matches && modal && isOpen()) { close(); }
+    });
+    return { open: open, close: close, isOpen: isOpen };
+  }
+
+  var tocLinks = Array.prototype.slice.call(document.querySelectorAll('.toc-list a'));
+  var galleryDrawerList = document.getElementById('gallery-drawer-list');
+  if (galleryDrawerList) {
+    tocLinks.forEach(function (link) {
+      var cell = document.createElement('li');
+      var item = document.createElement('a');
+      item.className = 'm3-drawer-item';
+      item.setAttribute('href', link.getAttribute('href'));
+      item.innerHTML = link.innerHTML;
+      cell.appendChild(item);
+      galleryDrawerList.appendChild(cell);
+    });
+  }
+
+  var pageDrawer = setupDrawer({ drawer: 'gallery-drawer', toggle: 'gallery-menu-toggle' });
+  if (pageDrawer && galleryDrawerList) {
+    galleryDrawerList.querySelectorAll('.m3-drawer-item').forEach(function (item) {
+      item.addEventListener('click', function () { pageDrawer.close(); });
+    });
+  }
+
+  var navDemoDrawer = setupDrawer({ drawer: 'nav-demo-drawer', toggle: 'nav-demo-toggle', modal: false });
+  var navDemoTitle = document.getElementById('nav-demo-title');
+  function selectNavDemoTab(tab, label) {
+    document.querySelectorAll('#nav-demo-drawer [data-tab]').forEach(function (node) {
+      if (node.getAttribute('data-tab') === tab) { node.setAttribute('aria-current', 'page'); } else { node.removeAttribute('aria-current'); }
+    });
+    document.querySelectorAll('.nav-bar .nav-item').forEach(function (node) {
+      node.setAttribute('aria-selected', String(node.getAttribute('data-tab') === tab));
+    });
+    if (navDemoTitle && label) { navDemoTitle.textContent = label; }
+  }
+  document.querySelectorAll('#nav-demo-drawer [data-tab]').forEach(function (item) {
+    item.addEventListener('click', function () {
+      selectNavDemoTab(item.getAttribute('data-tab'), item.getAttribute('data-label'));
+      if (navDemoDrawer) { navDemoDrawer.close(); }
+    });
+  });
+  document.querySelectorAll('.nav-bar .nav-item').forEach(function (item) {
+    item.addEventListener('click', function () {
+      selectNavDemoTab(item.getAttribute('data-tab'), item.textContent.trim());
+    });
+  });
+
+  var rdDrawer = setupDrawer({ drawer: 'rd-drawer', toggle: 'rd-menu-toggle', scrim: 'rd-scrim', modal: false });
+  var rdTitle = document.getElementById('rd-topbar-title');
+  function selectRdDest(dest, label) {
+    document.querySelectorAll('#rd-drawer [data-dest], .rd-bottom [data-dest]').forEach(function (node) {
+      if (node.getAttribute('data-dest') === dest) { node.setAttribute('aria-current', 'page'); } else { node.removeAttribute('aria-current'); }
+    });
+    if (rdTitle && label) { rdTitle.textContent = label; }
+  }
+  document.querySelectorAll('#rd-drawer [data-dest]').forEach(function (item) {
+    item.addEventListener('click', function () {
+      selectRdDest(item.getAttribute('data-dest'), item.getAttribute('data-label'));
+      if (rdDrawer) { rdDrawer.close(); }
+    });
+  });
+  document.querySelectorAll('.rd-bottom [data-dest]').forEach(function (item) {
+    item.addEventListener('click', function () {
+      selectRdDest(item.getAttribute('data-dest'), item.getAttribute('data-label'));
+    });
+  });
+
+  var fabTop = document.getElementById('gallery-fab-top');
+  if (fabTop) {
+    fabTop.addEventListener('click', function () {
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    });
+  }
+
   var overlay = document.getElementById('dialog-overlay');
   var openButton = document.getElementById('dialog-open');
   var cancelButton = document.getElementById('modal-cancel');
@@ -2377,14 +2755,32 @@ footer { margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--outlin
     }
   }
 
-  var links = Array.prototype.slice.call(document.querySelectorAll('.toc-list a'));
+  var links = tocLinks;
   var sections = links.map(function (link) { return document.getElementById(link.getAttribute('href').slice(1)); });
+  var drawerItems = Array.prototype.slice.call(document.querySelectorAll('#gallery-drawer-list .m3-drawer-item'));
+  var bottomItems = Array.prototype.slice.call(document.querySelectorAll('[data-bottom-link]'));
+  var bottomIndexes = bottomItems.map(function (item) {
+    var id = item.getAttribute('data-bottom-link');
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].getAttribute('href') === '#' + id) { return i; }
+    }
+    return -1;
+  });
   function spy() {
     var y = window.scrollY + 150;
     var index = 0;
     sections.forEach(function (section, i) { if (section && section.offsetTop <= y) { index = i; } });
+    var href = links[index] ? links[index].getAttribute('href') : '';
     links.forEach(function (link, i) {
       if (i === index) { link.setAttribute('aria-current', 'true'); } else { link.removeAttribute('aria-current'); }
+    });
+    drawerItems.forEach(function (item) {
+      if (item.getAttribute('href') === href) { item.setAttribute('aria-current', 'true'); } else { item.removeAttribute('aria-current'); }
+    });
+    var activeBottom = 0;
+    bottomIndexes.forEach(function (target, i) { if (target >= 0 && target <= index) { activeBottom = i; } });
+    bottomItems.forEach(function (item, i) {
+      if (i === activeBottom) { item.setAttribute('aria-current', 'page'); } else { item.removeAttribute('aria-current'); }
     });
   }
   window.addEventListener('scroll', spy, { passive: true });
