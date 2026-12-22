@@ -20,6 +20,7 @@ import {
   moveDesignBlock,
   parseDesignJson,
   renderDesignBlockHtml,
+  resolveDesignRoles,
   updateDesignBlock,
   type DesignBlock,
   type DesignSystemInfo,
@@ -31,6 +32,9 @@ const system: DesignSystemInfo = {
   palette: [
     { token: "--primary", hex: "#6750A4" },
     { token: "--surface", hex: "#FEF7FF" },
+    { token: "--surface-container", hex: "#F3EDF7" },
+    { token: "--on-surface", hex: "#1D1B20" },
+    { token: "--error", hex: "#B3261E" },
     { token: "tint", hex: "#007AFF" },
   ],
   fontFamily: 'system-ui, "Segoe UI", sans-serif',
@@ -54,6 +58,75 @@ describe("design blocks model", () => {
     expect(createDesignBlock("button", "b").text).toBeTruthy();
     expect(createDesignBlock("image", "i").alt).toBeTruthy();
     expect(createDesignBlock("heading", "h").style?.["font-size"]).toBeTruthy();
+  });
+
+  test("resolves palette roles and applies them to new block defaults", () => {
+    const roles = resolveDesignRoles(system);
+    expect(roles.brand).toBe("var(--primary)");
+    expect(roles.surface).toBe("var(--surface)");
+    expect(roles.surfaceAlt).toBe("var(--surface-container)");
+    expect(roles.text).toBe("var(--on-surface)");
+    expect(roles.danger).toBe("var(--error)");
+
+    const heading = createDesignBlock("heading", "blk-1", system);
+    expect(heading.text).toBe("Título");
+    expect(heading.style?.["font-size"]).toBe("36px");
+    expect(heading.style?.["font-weight"]).toBe("700");
+    expect(heading.style?.color).toBe("var(--on-surface)");
+    const button = createDesignBlock("button", "blk-2", system);
+    expect(button.style?.background).toBe("var(--primary)");
+    expect(button.style?.color).toBe("var(--surface)");
+    expect(button.style?.["border-radius"]).toBe("999px");
+    const card = createDesignBlock("card", "blk-3", system);
+    expect(card.style?.background).toBe("var(--surface-container)");
+    expect(card.style?.["border-radius"]).toBe("16px");
+    const section = createDesignBlock("section", "blk-4", system);
+    expect(section.style?.gap).toBe("24px");
+    expect(section.style?.padding).toBe("32px");
+    expect(section.style?.["flex-direction"]).toBe("column");
+    const text = createDesignBlock("text", "blk-5", system);
+    expect(text.text).toContain("párrafo");
+  });
+
+  test("resolves roles for systems with different token names and fallbacks", () => {
+    const appleLike: DesignSystemInfo = {
+      palette: [
+        { token: "--tint", hex: "#007AFF" },
+        { token: "--bg", hex: "#F2F2F7" },
+        { token: "--bg-elevated", hex: "#FFFFFF" },
+        { token: "--label", hex: "#000000" },
+        { token: "--red", hex: "#FF3B30" },
+      ],
+    };
+    const apple = resolveDesignRoles(appleLike);
+    expect(apple.brand).toBe("var(--tint)");
+    expect(apple.surface).toBe("var(--bg)");
+    expect(apple.surfaceAlt).toBe("var(--bg-elevated)");
+    expect(apple.text).toBe("var(--label)");
+    expect(apple.danger).toBe("var(--red)");
+
+    const fluentLike: DesignSystemInfo = {
+      palette: [
+        { token: "--colorBrandBackground", hex: "#0f6cbd" },
+        { token: "--colorBrandBackground2", hex: "#ebf3fc" },
+        { token: "--colorNeutralForeground1", hex: "#242424" },
+        { token: "--colorNeutralBackground1", hex: "#ffffff" },
+        { token: "--colorStatusDangerForeground1", hex: "#b10e1c" },
+      ],
+    };
+    const fluent = resolveDesignRoles(fluentLike);
+    expect(fluent.brand).toBe("var(--colorBrandBackground)");
+    expect(fluent.surface).toBe("var(--colorNeutralBackground1)");
+    expect(fluent.text).toBe("var(--colorNeutralForeground1)");
+    expect(fluent.danger).toBe("var(--colorStatusDangerForeground1)");
+
+    const plain = resolveDesignRoles(null);
+    expect(plain.brand).toBe("#6750A4");
+    expect(plain.surface).toBe("#FFFFFF");
+    expect(plain.text).toBe("#1D1B20");
+    const button = createDesignBlock("button", "blk-1", null);
+    expect(button.style?.background).toBe("#6750A4");
+    expect(button.style?.color).toBe("#FFFFFF");
   });
 
   test("generates sequential ids from existing blocks without collisions", () => {

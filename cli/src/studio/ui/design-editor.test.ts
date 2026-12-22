@@ -54,39 +54,71 @@ describe("design view modes and routes (S1)", () => {
 });
 
 describe("Mis diseños in Ver (S1)", () => {
-  test("lists designs from GET /api/designs with badges, dates and actions", () => {
+  test("lists designs from GET /api/designs with preview, system chip, dates and actions", () => {
     const list = sourceOf("loadDesigns");
     expect(list).toContain("'/api/designs'");
     expect(CLIENT_JS).toContain("'/api/designs/duplicate'");
     expect(CLIENT_JS).toContain("'/api/designs?slug='");
     const card = sourceOf("designMineCard");
-    expect(card).toContain("designSystemName(design.designSystem)");
-    expect(card).toContain("fmtDate(design.updatedAt)");
+    expect(card).toContain("designPreviewUrl(design.slug)");
+    expect(sourceOf("designPreviewUrl")).toContain("'/design-preview/'");
+    expect(card).toContain("loading: 'lazy'");
+    expect(card).toContain("tabindex: '-1'");
+    expect(card).toContain("designSystemChip(design.designSystem)");
+    expect(card).toContain("fmtDesignDate(design.updatedAt)");
+    expect(card).toContain("design-card__fallback");
+    expect(card).toContain("'design/' + design.slug + '/'");
     expect(card).toContain("Abrir en editor");
     expect(card).toContain("Duplicar");
     expect(card).toContain("Borrar");
     expect(card).toContain("'#/design/editor/'");
+    const date = sourceOf("fmtDesignDate");
+    expect(date).toContain("toLocaleDateString('es-AR'");
+    expect(date).toContain("fmtDate(iso)");
+    const chip = sourceOf("designSystemChip");
+    expect(chip).toContain("Sin sistema");
+    expect(chip).toContain("design-chip__dot");
+    expect(chip).toContain("designSystemSwatchColor(systemId)");
+    const option = sourceOf("designSystemOptionLabel");
+    expect(option).toContain("label.toLowerCase() === String(id).toLowerCase()");
+    expect(cssBlock(".design-card__media")).toContain("aspect-ratio: 16 / 10");
+    expect(cssBlock(".design-card__media")).toContain("pointer-events: none");
+    expect(cssBlock(".design-mine__grid")).toContain("minmax(min(100%, 260px), 1fr)");
   });
 
-  test("offers Nuevo diseño with an inline name and design-system form", () => {
+  test("offers Nuevo diseño with an inline card, swatch and design-system form", () => {
     const form = sourceOf("renderDesignNewForm");
+    expect(form).toContain("Sin sistema");
     expect(form).toContain("Sin sistema de diseño");
     expect(form).toContain("designSystemChoices()");
+    expect(form).toContain("designSystemOptionLabel(system)");
+    expect(form).toContain("design-swatch");
+    expect(form).toContain("designSystemSwatchColor(value)");
     expect(form).toContain("Nombre");
     expect(form).toContain("Sistema de diseño");
     expect(form).toContain("Crear diseño");
+    expect(form).toContain("Cancelar");
     expect(form).toContain("projectSystems[0].id");
     const submit = sourceOf("submitDesignNewForm");
     expect(submit).toContain("requestJson('/api/designs'");
     expect(submit).toContain("method: 'POST'");
     expect(submit).toContain("designSystem: systemId ? systemId : null");
     expect(submit).toContain("'#/design/editor/'");
+    expect(cssBlock(".design-new-form")).toContain("border:");
+    expect(cssBlock(".design-new-form")).toContain("background:");
   });
 
-  test("shows a Mis diseños hint when empty", () => {
-    expect(CLIENT_JS).toContain("Mis diseños: todavía no creaste ninguno");
+  test("shows a Mis diseños empty state and section hierarchy", () => {
+    const block = sourceOf("renderDesignMineBlock");
+    expect(block).toContain("Todavía no tenés diseños");
+    expect(block).toContain("Crear el primero");
+    expect(block).toContain("design-mine__count");
+    expect(block).toContain("Viven en design/<slug>/ con index.html, styles.css, design.json y assets/.");
+    expect(block).toContain("Nuevo diseño");
     expect(CLIENT_JS).toContain("renderDesignMineBlock()");
     expect(STUDIO_CSS).toContain(".design-mine__empty");
+    expect(cssBlock(".design-mine__empty")).toContain("border: 1px dashed");
+    expect(cssBlock(".design-gallery")).toContain("max-width: 1200px");
   });
 });
 
@@ -109,6 +141,24 @@ describe("editor toolbar and layout (S2)", () => {
     expect(CLIENT_JS).toContain("Error al guardar");
     expect(toolbar).toContain("editorUndo");
     expect(toolbar).toContain("editorRedo");
+  });
+
+  test("groups the toolbar in three zones with token-based system labels and icon controls", () => {
+    const toolbar = sourceOf("renderEditorToolbar");
+    expect(toolbar).toContain("design-editor__toolbar-group--left");
+    expect(toolbar).toContain("design-editor__toolbar-group--center");
+    expect(toolbar).toContain("design-editor__toolbar-group--right");
+    expect(toolbar).toContain("designSystemOptionLabel(entry)");
+    expect(toolbar).toContain("design-editor__system-chip");
+    expect(toolbar).toContain("design-editor__viewport-btn");
+    expect(toolbar).toContain("design-editor__icon-btn");
+    expect(toolbar).toContain("<svg");
+    expect(cssBlock(".design-editor__toolbar")).toContain("grid-template-columns:");
+    expect(cssBlock(".design-editor__viewport-btn[aria-pressed='true']")).toContain("background:");
+    expect(cssBlock(".design-editor__save")).toContain("border-radius:");
+    expect(STUDIO_CSS).toContain(".design-editor__save::before");
+    expect(cssBlock(".design-editor__save[data-state='error']")).toContain("color: var(--error)");
+    expect(cssBlock(".design-editor__icon-btn")).toContain("width: 34px");
   });
 
   test("viewport toggles drive the canvas widths", () => {
@@ -144,9 +194,18 @@ describe("left panel: blocks, layers and assets (S2/S4)", () => {
       expect(types).toContain(`label: '${label}'`);
     }
     const add = sourceOf("addEditorBlock");
-    expect(add).toContain("createDesignBlock(type, generateDesignId(ed.blocks))");
+    expect(add).toContain("createDesignBlock(type, generateDesignId(ed.blocks), editorCurrentSystem(ed))");
     expect(add).toContain("isDesignContainer(selected.type)");
     expect(add).toContain("insertDesignBlock(ed.blocks, block, parentId)");
+
+    const panel = sourceOf("renderEditorBlocksPanel");
+    expect(panel).toContain("Estructura");
+    expect(panel).toContain("Contenido");
+    expect(panel).toContain("design-add-group");
+    expect(panel).toContain("designBlockIcon(item.type)");
+    expect(CLIENT_JS).toContain("function designBlockIcon(");
+    expect(cssBlock(".design-add-btn")).toContain("border-radius:");
+    expect(cssBlock(".design-add-btn:hover")).toContain("border-color: var(--primary)");
   });
 
   test("layers show indented blocks and move, duplicate and delete controls", () => {
@@ -158,6 +217,11 @@ describe("left panel: blocks, layers and assets (S2/S4)", () => {
     expect(layers).toContain("duplicateEditorBlock(block.id)");
     expect(layers).toContain("deleteEditorBlock(block.id)");
     expect(layers).toContain("aria-label");
+    expect(layers).toContain("disabled:");
+    expect(layers).toContain("design-layer--nested");
+    expect(layers).toContain("design-icon-btn");
+    expect(cssBlock(".design-layer[data-active='true']")).toContain("background: var(--secondary-container)");
+    expect(cssBlock(".design-layer--nested")).toContain("border-left:");
   });
 
   test("assets upload via /api/designs/asset and support insert and delete", () => {
@@ -166,6 +230,10 @@ describe("left panel: blocks, layers and assets (S2/S4)", () => {
     expect(assets).toContain("Insertar");
     expect(assets).toContain("Borrar");
     expect(assets).toContain("No hay assets todavía");
+    expect(assets).toContain("design-assets__dropzone");
+    expect(assets).toContain("design-assets__empty-icon");
+    expect(cssBlock(".design-assets__dropzone")).toContain("border: 1px dashed");
+    expect(cssBlock(".design-assets__dropzone")).toContain("cursor: pointer");
     const upload = sourceOf("uploadEditorAsset");
     expect(upload).toContain("FileReader");
     expect(upload).toContain("requestJson('/api/designs/asset'");
@@ -195,6 +263,14 @@ describe("canvas rendering and inspector (S2)", () => {
     expect(render).toContain("fw-canvas-scope");
     expect(render).toContain("closest('[data-fw-id]')");
     expect(render).toContain("selectEditorBlock(null)");
+    expect(render).toContain("Tu diseño está vacío");
+    expect(render).toContain("design-canvas__empty");
+    expect(render).toContain("addEditorBlock('heading')");
+    expect(render).toContain("addEditorBlock('text')");
+    expect(render).toContain("addEditorBlock('button')");
+    expect(cssBlock(".design-canvas__empty")).toContain("border: 1px dashed");
+    expect(cssBlock(".design-editor__canvas-area")).toContain("background: var(--surface-container-high)");
+    expect(cssBlock(".design-canvas__frame .fw-canvas-scope")).toContain("padding:");
   });
 
   test("inspector exposes token-bound style controls with labels", () => {
@@ -234,6 +310,13 @@ describe("canvas rendering and inspector (S2)", () => {
     expect(inspector).toContain("'box-shadow'");
     expect(inspector).toContain("'max-width'");
     expect(CLIENT_JS).toContain("var(--fw-font)");
+    for (const group of ["Contenido", "Color y fondo", "Tipografía", "Espaciado", "Borde y sombra", "Layout"]) {
+      expect(inspector).toContain(group);
+    }
+    expect(inspector).toContain("design-inspector__group");
+    expect(inspector).toContain("design-inspector--empty");
+    expect(cssBlock(".design-inspector__group")).toContain("border-radius:");
+    expect(cssBlock(".design-inspector")).toContain("overflow-y: auto");
     const color = sourceOf("editorColorField");
     expect(color).toContain("Heredar");
     expect(color).toContain("design-swatch");
@@ -242,20 +325,33 @@ describe("canvas rendering and inspector (S2)", () => {
 });
 
 describe("AI chat panel (S3)", () => {
-  test("shows context, messages, quick chips, loading state and clear action", () => {
+  test("shows context chips, compact messages, quick chips, loading state and clear action", () => {
     const panel = sourceOf("renderEditorAiPanel");
-    expect(panel).toContain("Contexto: ");
-    expect(panel).toContain("documento completo");
+    expect(panel).toContain("Sistema: ");
+    expect(panel).toContain("Documento completo");
+    expect(panel).toContain("Selección: ");
     expect(panel).toContain("Hero con título, texto y botón");
     expect(panel).toContain("Tres tarjetas de features");
     expect(panel).toContain("Mejorá la tipografía");
     expect(panel).toContain("Pensando…");
+    expect(panel).toContain("design-chat__dots");
     expect(panel).toContain("Limpiar chat");
     expect(panel).toContain("Enviar");
     expect(panel).toContain("ai_not_configured");
+    expect(panel).toContain("IA no configurada");
     expect(panel).toContain("OPENAI_API_KEY");
     expect(panel).toContain("ANTHROPIC_API_KEY");
     expect(panel).toContain("FWINIT_AI_API_KEY");
+    expect(panel).toContain("design-chat__notice");
+    expect(panel).toContain("messages.scrollTop = messages.scrollHeight");
+    expect((panel.match(/OPENAI_API_KEY/g) || []).length).toBe(1);
+    expect((panel.match(/IA no configurada/g) || []).length).toBe(1);
+    expect(cssBlock(".design-chat__msg--user")).toContain("align-self: flex-end");
+    expect(cssBlock(".design-chat__msg--assistant")).toContain("align-self: flex-start");
+    expect(cssBlock(".design-chat__notice")).toContain("border-left-width: 3px");
+    expect(cssBlock(".design-chat")).toContain("overflow: hidden");
+    expect(cssBlock(".design-chat__messages")).toContain("overflow-y: auto");
+    expect(cssBlock(".design-chat__form")).toContain("margin-top: auto");
   });
 
   test("posts slug, prompt, history and selection and applies returned actions", () => {

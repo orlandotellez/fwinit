@@ -71,25 +71,165 @@ export const DESIGN_BLOCK_LABELS: Record<DesignBlockType, string> = {
   divider: "Divisor",
 };
 
-const BLOCK_DEFAULTS: Record<DesignBlockType, Partial<DesignBlock>> = {
-  section: { children: [], style: { padding: "32px", gap: "16px", "flex-direction": "column" } },
-  container: { children: [], style: { padding: "16px", gap: "12px", "flex-direction": "column" } },
-  heading: { text: "Título", style: { "font-size": "32px", "font-weight": "700" } },
-  text: { text: "Escribe tu texto aquí.", style: { "font-size": "16px" } },
-  button: { text: "Botón", style: { "font-size": "16px", "font-weight": "600" } },
-  input: { text: "Escribe acá", style: { padding: "12px", "border-radius": "8px" } },
-  card: {
-    children: [],
-    style: {
-      padding: "24px",
-      gap: "12px",
-      "flex-direction": "column",
-      "border-radius": "16px",
-    },
-  },
-  image: { src: "", alt: "Imagen", style: { "max-width": "100%" } },
-  divider: { style: { margin: "16px 0" } },
-};
+export interface DesignRoles {
+  brand: string;
+  onBrand: string;
+  surface: string;
+  surfaceAlt: string;
+  text: string;
+  muted: string;
+  danger: string;
+}
+
+interface PaletteEntry {
+  token: string;
+  value: string;
+}
+
+function paletteEntries(system?: DesignSystemInfo | null): PaletteEntry[] {
+  const entries: PaletteEntry[] = [];
+  for (const entry of system?.palette || []) {
+    if (!entry || typeof entry.token !== "string" || typeof entry.hex !== "string") continue;
+    const rawToken = entry.token.trim();
+    const token = rawToken.indexOf("--") === 0 ? rawToken : `--${rawToken.replace(/^-+/, "")}`;
+    if (!/^--[a-zA-Z0-9-]+$/.test(token)) continue;
+    const value = safeCssValue(entry.hex);
+    if (!value) continue;
+    entries.push({ token, value });
+  }
+  return entries;
+}
+
+function pickRoleEntry(
+  entries: PaletteEntry[],
+  include: RegExp,
+  exclude?: RegExp
+): PaletteEntry | null {
+  for (const entry of entries) {
+    if (!include.test(entry.token)) continue;
+    if (exclude && exclude.test(entry.token)) continue;
+    return entry;
+  }
+  if (exclude) {
+    for (const entry of entries) {
+      if (include.test(entry.token)) return entry;
+    }
+  }
+  return null;
+}
+
+function roleRef(entry: PaletteEntry | null): string {
+  return entry ? `var(${entry.token})` : "";
+}
+
+export function resolveDesignRoles(system?: DesignSystemInfo | null): DesignRoles {
+  const entries = paletteEntries(system);
+  const brandEntry = pickRoleEntry(entries, /primary|brand|accent|tint/i);
+  const surfaceEntry = pickRoleEntry(
+    entries,
+    /surface|bg|background|page|panel/i,
+    /container|elevated|variant|sunken|high|low|dim|bright|brand|accent|tint|primary|danger|error/i
+  );
+  const surfaceAltEntry = pickRoleEntry(entries, /container|elevated|panel|screen|side/i);
+  const textEntry = pickRoleEntry(
+    entries,
+    /on-surface|text|label|foreground/i,
+    /variant|secondary|muted|text-2|inverse/i
+  );
+  const mutedEntry = pickRoleEntry(entries, /text-secondary|muted|text-2|outline/i);
+  const dangerEntry = pickRoleEntry(entries, /error|danger|red/i);
+  const onBrandEntry = pickRoleEntry(entries, /on-primary|on-brand|onaccent|inverse/i);
+
+  const brand = roleRef(brandEntry) || "#6750A4";
+  const surface = roleRef(surfaceEntry) || roleRef(entries[1] || null) || roleRef(entries[0] || null) || "#FFFFFF";
+  const surfaceAlt =
+    roleRef(surfaceAltEntry) || roleRef(entries[1] || null) || surface;
+  const text = roleRef(textEntry) || roleRef(entries[2] || null) || "#1D1B20";
+  const muted = roleRef(mutedEntry) || text || "#6B7280";
+  const danger = roleRef(dangerEntry) || "#B3261E";
+  let onBrand = roleRef(onBrandEntry) || surface;
+  if (onBrand === brand) onBrand = "#FFFFFF";
+
+  return { brand, onBrand, surface, surfaceAlt, text, muted, danger };
+}
+
+function blockDefaults(type: DesignBlockType, roles: DesignRoles): Partial<DesignBlock> {
+  switch (type) {
+    case "section":
+      return {
+        children: [],
+        style: { display: "flex", "flex-direction": "column", gap: "24px", padding: "32px" },
+      };
+    case "container":
+      return {
+        children: [],
+        style: { display: "flex", "flex-direction": "column", gap: "12px", padding: "24px" },
+      };
+    case "heading":
+      return { text: "Título", style: { "font-size": "36px", "font-weight": "700", color: roles.text } };
+    case "text":
+      return { text: "Escribí un párrafo breve…", style: { "font-size": "16px", color: roles.muted } };
+    case "button":
+      return {
+        text: "Botón",
+        style: {
+          "font-size": "16px",
+          "font-weight": "600",
+          background: roles.brand,
+          color: roles.onBrand,
+          padding: "10px 20px",
+          "border-radius": "999px",
+        },
+      };
+    case "input":
+      return {
+        text: "Escribe acá",
+        style: {
+          "font-size": "16px",
+          padding: "10px",
+          "border-radius": "8px",
+          background: roles.surface,
+          color: roles.text,
+          border: `1px solid color-mix(in srgb, ${roles.muted} 32%, transparent)`,
+        },
+      };
+    case "card":
+      return {
+        children: [],
+        style: {
+          display: "flex",
+          "flex-direction": "column",
+          gap: "8px",
+          padding: "20px",
+          "border-radius": "16px",
+          background: roles.surfaceAlt,
+          "box-shadow": "0 1px 3px rgb(0 0 0 / 0.08)",
+        },
+      };
+    case "image":
+      return {
+        src: "",
+        alt: "Imagen",
+        style: {
+          width: "100%",
+          "max-width": "100%",
+          "min-height": "160px",
+          border: `1px dashed ${roles.muted}`,
+          "border-radius": "12px",
+          background: `color-mix(in srgb, ${roles.surfaceAlt} 60%, transparent)`,
+        },
+      };
+    case "divider":
+      return {
+        style: {
+          margin: "16px 0",
+          "border-top": `1px solid color-mix(in srgb, ${roles.muted} 45%, transparent)`,
+        },
+      };
+    default:
+      return {};
+  }
+}
 
 const DEFAULT_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -127,8 +267,13 @@ export function generateDesignBlockId(blocks: DesignBlock[]): string {
   return nextIdFromSet(ids);
 }
 
-export function createDesignBlock(type: DesignBlockType, id?: string): DesignBlock {
-  const defaults = BLOCK_DEFAULTS[type] || {};
+export function createDesignBlock(
+  type: DesignBlockType,
+  id?: string,
+  system?: DesignSystemInfo | null
+): DesignBlock {
+  const roles = resolveDesignRoles(system);
+  const defaults = blockDefaults(type, roles);
   const block: DesignBlock = {
     id: id || "blk-1",
     type,
@@ -441,8 +586,8 @@ function baseCanvasCss(): string[] {
     "  padding: 10px 18px;",
     "  border: 0;",
     "  border-radius: 8px;",
-    "  background: var(--primary, #6750a4);",
-    "  color: var(--on-primary, #ffffff);",
+    "  background: var(--primary, var(--tint, var(--accent, var(--colorBrandBackground, #6750a4))));",
+    "  color: var(--on-primary, var(--on-brand, var(--surface, #ffffff)));",
     "  font: inherit;",
     "  font-weight: 600;",
     "  cursor: pointer;",
@@ -489,8 +634,8 @@ function baseExportCss(): string[] {
     "}",
     "body {",
     "  font-family: var(--fw-font);",
-    "  color: var(--on-surface, var(--label, var(--text-primary, #1d1b20)));",
-    "  background: var(--background, var(--bg, var(--bg-app, #ffffff)));",
+    "  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));",
+    "  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));",
     "  line-height: 1.5;",
     "}",
     "#page {",
@@ -523,8 +668,8 @@ function baseExportCss(): string[] {
     "  padding: 10px 18px;",
     "  border: 0;",
     "  border-radius: 8px;",
-    "  background: var(--primary, #6750a4);",
-    "  color: var(--on-primary, #ffffff);",
+    "  background: var(--primary, var(--tint, var(--accent, var(--colorBrandBackground, #6750a4))));",
+    "  color: var(--on-primary, var(--on-brand, var(--surface, #ffffff)));",
     "  font: inherit;",
     "  font-weight: 600;",
     "  cursor: pointer;",
@@ -564,8 +709,8 @@ export function generateCanvasCss(system: DesignSystemInfo | null | undefined, b
   const root = [
     ".fw-canvas-scope {",
     ...varLines,
-    "  color: var(--on-surface, var(--label, var(--text-primary, #1d1b20)));",
-    "  background: var(--background, var(--bg, var(--bg-app, #ffffff)));",
+    "  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));",
+    "  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));",
     "  font-family: var(--fw-font);",
     "  line-height: 1.5;",
     "}",

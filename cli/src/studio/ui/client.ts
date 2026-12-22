@@ -99,6 +99,20 @@ export const CLIENT_JS = `
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes());
   }
 
+  function fmtDesignDate(iso) {
+    if (!iso) return '—';
+    var date = new Date(iso);
+    if (isNaN(date.getTime())) return '—';
+    try {
+      if (typeof date.toLocaleDateString === 'function') {
+        var day = date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
+        var time = date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+        if (day) return day + ', ' + time;
+      }
+    } catch (error) {}
+    return fmtDate(iso);
+  }
+
   function shortPath(path) {
     var home = meta.home || '';
     if (home && path.indexOf(home) === 0) return '~' + path.slice(home.length);
@@ -1697,15 +1711,15 @@ export const CLIENT_JS = `
 
   function designBlockTypes() {
     return [
-      { type: 'section', label: 'Sección' },
-      { type: 'container', label: 'Contenedor' },
-      { type: 'heading', label: 'Título' },
-      { type: 'text', label: 'Texto' },
-      { type: 'button', label: 'Botón' },
-      { type: 'input', label: 'Campo' },
-      { type: 'card', label: 'Tarjeta' },
-      { type: 'image', label: 'Imagen' },
-      { type: 'divider', label: 'Divisor' }
+      { type: 'section', label: 'Sección', group: 'estructura' },
+      { type: 'container', label: 'Contenedor', group: 'estructura' },
+      { type: 'heading', label: 'Título', group: 'contenido' },
+      { type: 'text', label: 'Texto', group: 'contenido' },
+      { type: 'button', label: 'Botón', group: 'contenido' },
+      { type: 'input', label: 'Campo', group: 'contenido' },
+      { type: 'card', label: 'Tarjeta', group: 'contenido' },
+      { type: 'image', label: 'Imagen', group: 'contenido' },
+      { type: 'divider', label: 'Divisor', group: 'estructura' }
     ];
   }
 
@@ -1715,6 +1729,21 @@ export const CLIENT_JS = `
       if (list[i].type === type) return list[i].label;
     }
     return type || 'Bloque';
+  }
+
+  function designBlockIcon(type) {
+    var open = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    var body = '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/>';
+    if (type === 'section') body = '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 6h12"/>';
+    else if (type === 'container') body = '<rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M5 5.5h6v5H5z"/>';
+    else if (type === 'divider') body = '<path d="M2.5 8h11"/><path d="M4 4.5h8M4 11.5h8" opacity="0.35"/>';
+    else if (type === 'heading') body = '<path d="M4 3.5v9M12 3.5v9M4 8h8"/>';
+    else if (type === 'text') body = '<path d="M3 4.5h10M3 8h10M3 11.5h6"/>';
+    else if (type === 'button') body = '<rect x="2" y="5" width="12" height="6" rx="3"/><path d="M5.5 8h5"/>';
+    else if (type === 'input') body = '<rect x="2" y="4.5" width="12" height="7" rx="1.5"/><path d="M4.5 8h4"/>';
+    else if (type === 'card') body = '<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5 6h6M5 8.5h4"/>';
+    else if (type === 'image') body = '<rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="6" cy="6.5" r="1"/><path d="M3 11l3-3 2.5 2.5L10 9l3 3"/>';
+    return open + body + '</svg>';
   }
 
   function isDesignContainer(type) {
@@ -1753,17 +1782,119 @@ export const CLIENT_JS = `
     return nextDesignId(ids);
   }
 
-  function createDesignBlock(type, id) {
+  function designPaletteEntries(system) {
+    var out = [];
+    var palette = system && system.palette ? system.palette : [];
+    palette.forEach(function (entry) {
+      if (!entry || typeof entry.token !== 'string' || typeof entry.hex !== 'string') return;
+      var rawToken = entry.token.trim();
+      var token = rawToken.indexOf('--') === 0 ? rawToken : '--' + rawToken.replace(/^-+/, '');
+      if (!/^--[a-zA-Z0-9-]+$/.test(token)) return;
+      var value = safeCssValue(entry.hex);
+      if (!value) return;
+      out.push({ token: token, value: value });
+    });
+    return out;
+  }
+
+  function pickDesignRole(entries, include, exclude) {
+    var i;
+    for (i = 0; i < entries.length; i++) {
+      if (!include.test(entries[i].token)) continue;
+      if (exclude && exclude.test(entries[i].token)) continue;
+      return entries[i];
+    }
+    if (exclude) {
+      for (i = 0; i < entries.length; i++) {
+        if (include.test(entries[i].token)) return entries[i];
+      }
+    }
+    return null;
+  }
+
+  function designRoleRef(entry) {
+    return entry ? 'var(' + entry.token + ')' : '';
+  }
+
+  function resolveDesignRoles(system) {
+    var entries = designPaletteEntries(system);
+    var brandEntry = pickDesignRole(entries, /primary|brand|accent|tint/i);
+    var surfaceEntry = pickDesignRole(entries, /surface|bg|background|page|panel/i, /container|elevated|variant|sunken|high|low|dim|bright|brand|accent|tint|primary|danger|error/i);
+    var surfaceAltEntry = pickDesignRole(entries, /container|elevated|panel|screen|side/i);
+    var textEntry = pickDesignRole(entries, /on-surface|text|label|foreground/i, /variant|secondary|muted|text-2|inverse/i);
+    var mutedEntry = pickDesignRole(entries, /text-secondary|muted|text-2|outline/i);
+    var dangerEntry = pickDesignRole(entries, /error|danger|red/i);
+    var onBrandEntry = pickDesignRole(entries, /on-primary|on-brand|onaccent|inverse/i);
+    var brand = designRoleRef(brandEntry) || '#6750A4';
+    var surface = designRoleRef(surfaceEntry) || designRoleRef(entries[1] || null) || designRoleRef(entries[0] || null) || '#FFFFFF';
+    var surfaceAlt = designRoleRef(surfaceAltEntry) || designRoleRef(entries[1] || null) || surface;
+    var text = designRoleRef(textEntry) || designRoleRef(entries[2] || null) || '#1D1B20';
+    var muted = designRoleRef(mutedEntry) || text || '#6B7280';
+    var danger = designRoleRef(dangerEntry) || '#B3261E';
+    var onBrand = designRoleRef(onBrandEntry) || surface;
+    if (onBrand === brand) onBrand = '#FFFFFF';
+    return { brand: brand, onBrand: onBrand, surface: surface, surfaceAlt: surfaceAlt, text: text, muted: muted, danger: danger };
+  }
+
+  function createDesignBlock(type, id, system) {
+    var roles = resolveDesignRoles(system);
     var defaults = {
-      section: { children: [], style: { padding: '32px', gap: '16px', 'flex-direction': 'column' } },
-      container: { children: [], style: { padding: '16px', gap: '12px', 'flex-direction': 'column' } },
-      heading: { text: 'Título', style: { 'font-size': '32px', 'font-weight': '700' } },
-      text: { text: 'Escribe tu texto aquí.', style: { 'font-size': '16px' } },
-      button: { text: 'Botón', style: { 'font-size': '16px', 'font-weight': '600' } },
-      input: { text: 'Escribe acá', style: { padding: '12px', 'border-radius': '8px' } },
-      card: { children: [], style: { padding: '24px', gap: '12px', 'flex-direction': 'column', 'border-radius': '16px' } },
-      image: { src: '', alt: 'Imagen', style: { 'max-width': '100%' } },
-      divider: { style: { margin: '16px 0' } }
+      section: { children: [], style: { display: 'flex', 'flex-direction': 'column', gap: '24px', padding: '32px' } },
+      container: { children: [], style: { display: 'flex', 'flex-direction': 'column', gap: '12px', padding: '24px' } },
+      heading: { text: 'Título', style: { 'font-size': '36px', 'font-weight': '700', color: roles.text } },
+      text: { text: 'Escribí un párrafo breve…', style: { 'font-size': '16px', color: roles.muted } },
+      button: {
+        text: 'Botón',
+        style: {
+          'font-size': '16px',
+          'font-weight': '600',
+          background: roles.brand,
+          color: roles.onBrand,
+          padding: '10px 20px',
+          'border-radius': '999px'
+        }
+      },
+      input: {
+        text: 'Escribe acá',
+        style: {
+          'font-size': '16px',
+          padding: '10px',
+          'border-radius': '8px',
+          background: roles.surface,
+          color: roles.text,
+          border: '1px solid color-mix(in srgb, ' + roles.muted + ' 32%, transparent)'
+        }
+      },
+      card: {
+        children: [],
+        style: {
+          display: 'flex',
+          'flex-direction': 'column',
+          gap: '8px',
+          padding: '20px',
+          'border-radius': '16px',
+          background: roles.surfaceAlt,
+          'box-shadow': '0 1px 3px rgb(0 0 0 / 0.08)'
+        }
+      },
+      image: {
+        src: '',
+        alt: 'Imagen',
+        style: {
+          width: '100%',
+          'max-width': '100%',
+          'min-height': '160px',
+          border: '1px dashed ' + roles.muted,
+          'border-radius': '12px',
+          background: 'color-mix(in srgb, ' + roles.surfaceAlt + ' 60%, transparent)'
+        }
+      },
+      divider: {
+        style: {
+          margin: '16px 0',
+          'border-top': '1px solid color-mix(in srgb, ' + roles.muted + ' 45%, transparent)'
+        }
+      }
     };
     var preset = defaults[type] || {};
     var block = { id: id || 'blk-1', type: type };
@@ -2014,13 +2145,13 @@ export const CLIENT_JS = `
     if (p) {
       lines.push(p + ' *,', p + ' *::before,', p + ' *::after {', '  box-sizing: border-box;', '}');
     } else {
-      lines.push('*,', '*::before,', '*::after {', '  box-sizing: border-box;', '}', 'html,', 'body {', '  margin: 0;', '}', 'body {', '  font-family: var(--fw-font);', '  color: var(--on-surface, var(--label, var(--text-primary, #1d1b20)));', '  background: var(--background, var(--bg, var(--bg-app, #ffffff)));', '  line-height: 1.5;', '}', '#page {', '  min-height: 100vh;', '  padding: 24px;', '}');
+      lines.push('*,', '*::before,', '*::after {', '  box-sizing: border-box;', '}', 'html,', 'body {', '  margin: 0;', '}', 'body {', '  font-family: var(--fw-font);', '  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));', '  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));', '  line-height: 1.5;', '}', '#page {', '  min-height: 100vh;', '  padding: 24px;', '}');
     }
     lines.push(p + '.fw-block {', '  min-width: 0;', '}');
     lines.push(p + '.fw-section,', p + '.fw-container,', p + '.fw-card {', '  display: flex;', '  flex-direction: column;', '  gap: 16px;', '}');
     lines.push(p + '.fw-heading {', '  margin: 0;', '  font-family: inherit;', '  line-height: 1.2;', '}');
     lines.push(p + '.fw-text {', '  margin: 0;', '}');
-    lines.push(p + '.fw-button {', '  display: inline-flex;', '  align-items: center;', '  justify-content: center;', '  align-self: flex-start;', '  padding: 10px 18px;', '  border: 0;', '  border-radius: 8px;', '  background: var(--primary, #6750a4);', '  color: var(--on-primary, #ffffff);', '  font: inherit;', '  font-weight: 600;', '  cursor: pointer;', '}');
+    lines.push(p + '.fw-button {', '  display: inline-flex;', '  align-items: center;', '  justify-content: center;', '  align-self: flex-start;', '  padding: 10px 18px;', '  border: 0;', '  border-radius: 8px;', '  background: var(--primary, var(--tint, var(--accent, var(--colorBrandBackground, #6750a4))));', '  color: var(--on-primary, var(--on-brand, var(--surface, #ffffff)));', '  font: inherit;', '  font-weight: 600;', '  cursor: pointer;', '}');
     lines.push(p + '.fw-input {', '  width: 100%;', '  padding: 10px 12px;', '  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);', '  border-radius: 8px;', '  background: transparent;', '  color: inherit;', '  font: inherit;', '}');
     lines.push(p + '.fw-card {', '  padding: 16px;', '  border-radius: 12px;', '  background: color-mix(in srgb, var(--surface-container, var(--bg-elevated, #ffffff)) 70%, transparent);', '  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);', '}');
     lines.push(p + '.fw-image {', '  display: block;', '  max-width: 100%;', '  height: auto;', '}');
@@ -2032,8 +2163,8 @@ export const CLIENT_JS = `
     var vars = designSystemCssVars(system);
     var root = ['.fw-canvas-scope {'];
     Object.keys(vars).forEach(function (token) { root.push('  ' + token + ': ' + vars[token] + ';'); });
-    root.push('  color: var(--on-surface, var(--label, var(--text-primary, #1d1b20)));');
-    root.push('  background: var(--background, var(--bg, var(--bg-app, #ffffff)));');
+    root.push('  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));');
+    root.push('  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));');
     root.push('  font-family: var(--fw-font);');
     root.push('  line-height: 1.5;');
     root.push('}');
@@ -2130,6 +2261,27 @@ export const CLIENT_JS = `
     return info ? designSystemLabel(info) : id;
   }
 
+  function designSystemOptionLabel(system) {
+    if (!system) return '';
+    var label = designSystemLabel(system);
+    var id = system.id || '';
+    if (!label) return id;
+    if (!id || label.toLowerCase() === String(id).toLowerCase()) return label;
+    return label + ' (' + id + ')';
+  }
+
+  function designSystemSwatchColor(id) {
+    if (!id) return '';
+    var info = findDesignSystemInfo(id);
+    var entries = designPaletteEntries(info);
+    var brand = pickDesignRole(entries, /primary|brand|accent|tint/i) || entries[0] || null;
+    return brand ? brand.value : '';
+  }
+
+  function designPreviewUrl(slug) {
+    return '/design-preview/' + encodeURIComponent(slug) + '/index.html';
+  }
+
   function loadDesigns(force) {
     if (!force && state.designs) return Promise.resolve(state.designs);
     if (state.designsPromise) return state.designsPromise;
@@ -2167,50 +2319,96 @@ export const CLIENT_JS = `
       return;
     }
     if (!state.designs.length) {
-      container.appendChild(el('p', { class: 'row--empty rail__empty', text: 'Mis diseños: todavía no creaste ninguno.' }));
+      container.appendChild(el('p', { class: 'row--empty rail__empty', text: 'Todavía no tenés diseños.' }));
       return;
     }
     state.designs.forEach(function (design) {
+      var active = state.designEditorSlug === design.slug;
+      var swatch = designSystemSwatchColor(design.designSystem);
+      var dot = el('span', { class: 'design-chip__dot' + (swatch ? '' : ' design-chip__dot--none'), 'aria-hidden': 'true' });
+      if (swatch) dot.style.background = swatch;
       container.appendChild(el('button', {
         type: 'button',
-        class: 'row row--design',
-        'aria-current': state.designEditorSlug === design.slug && state.designMode === 'editor' ? 'true' : 'false',
-        title: 'design/' + design.slug + '/ · ' + fmtDate(design.updatedAt),
+        class: 'row row--design row--design-mine',
+        'aria-current': active ? 'true' : 'false',
+        title: 'design/' + design.slug + '/ · ' + fmtDesignDate(design.updatedAt),
         onclick: function () { navigate('#/design/editor/' + encodeURIComponent(design.slug)); }
       }, [
         el('span', { class: 'row__name', text: design.name || design.slug }),
-        el('span', { class: 'row__meta', text: designSystemName(design.designSystem) })
+        el('span', { class: 'row__meta' }, [
+          dot,
+          el('span', { class: 'row__meta-text', text: designSystemName(design.designSystem) })
+        ])
       ]));
     });
   }
 
+  function designSystemChip(systemId) {
+    var hasSystem = !!systemId;
+    var label = hasSystem ? designSystemName(systemId) : 'Sin sistema';
+    var swatch = hasSystem ? designSystemSwatchColor(systemId) : '';
+    var dot = el('span', { class: 'design-chip__dot' + (swatch ? '' : ' design-chip__dot--none'), 'aria-hidden': 'true' });
+    if (swatch) dot.style.background = swatch;
+    return el('span', {
+      class: 'design-chip design-chip--system' + (hasSystem ? '' : ' design-chip--muted'),
+      title: hasSystem ? 'Sistema de diseño: ' + label : 'Sin sistema de diseño'
+    }, [
+      dot,
+      el('span', { class: 'design-chip__label', text: label })
+    ]);
+  }
+
   function designMineCard(design) {
     var card = el('article', { class: 'design-card design-card--mine', dataset: { designSlug: design.slug } });
-    card.appendChild(el('div', { class: 'design-card__head' }, [
-      el('h3', { class: 'design-card__name', text: design.name || design.slug }),
-      el('span', { class: 'badge badge--muted', text: designSystemName(design.designSystem) })
+    var media = el('div', { class: 'design-card__media design-card__media--mine', 'aria-hidden': 'true' });
+    media.appendChild(el('div', { class: 'design-card__fallback' }, [
+      el('span', {
+        class: 'design-card__fallback-mark',
+        text: String(design.name || design.slug || '?').slice(0, 1).toUpperCase()
+      }),
+      el('span', { class: 'design-card__fallback-label', text: 'Vista previa' })
     ]));
-    card.appendChild(el('p', { class: 'design-card__path', text: 'design/' + design.slug + '/' }));
-    card.appendChild(el('p', { class: 'design-card__desc', text: 'Actualizado: ' + fmtDate(design.updatedAt) }));
-    card.appendChild(el('div', { class: 'design-card__actions' }, [
-      el('button', {
-        type: 'button',
-        class: 'btn btn--primary',
-        text: 'Abrir en editor',
-        onclick: function () { navigate('#/design/editor/' + encodeURIComponent(design.slug)); }
+    var preview = el('iframe', {
+      class: 'design-card__frame',
+      src: designPreviewUrl(design.slug),
+      title: 'Vista previa de ' + (design.name || design.slug),
+      loading: 'lazy',
+      tabindex: '-1'
+    });
+    preview.addEventListener('error', function () { preview.hidden = true; });
+    media.appendChild(preview);
+    card.appendChild(media);
+    card.appendChild(el('div', { class: 'design-card__body' }, [
+      el('div', { class: 'design-card__head' }, [
+        el('h3', { class: 'design-card__name', text: design.name || design.slug }),
+        designSystemChip(design.designSystem)
+      ]),
+      el('time', {
+        class: 'design-card__date',
+        datetime: design.updatedAt || '',
+        text: 'Actualizado ' + fmtDesignDate(design.updatedAt)
       }),
-      el('button', {
-        type: 'button',
-        class: 'btn',
-        text: 'Duplicar',
-        onclick: function () { duplicateDesignEntry(design); }
-      }),
-      el('button', {
-        type: 'button',
-        class: 'btn',
-        text: 'Borrar',
-        onclick: function () { deleteDesignEntry(design); }
-      })
+      el('p', { class: 'design-card__path', text: 'design/' + design.slug + '/' }),
+      el('div', { class: 'design-card__actions design-card__actions--mine' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn--primary btn--sm',
+          text: 'Abrir en editor',
+          onclick: function () { navigate('#/design/editor/' + encodeURIComponent(design.slug)); }
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm',
+          text: 'Duplicar',
+          onclick: function () { duplicateDesignEntry(design); }
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--danger btn--sm',
+          text: 'Borrar',
+          onclick: function () { deleteDesignEntry(design); }
+        })
+      ])
     ]));
     return card;
   }
@@ -2229,12 +2427,19 @@ export const CLIENT_JS = `
       'aria-label': 'Nombre del diseño'
     });
     var systemSelect = el('select', { class: 'design-input', name: 'designSystem', 'aria-label': 'Sistema de diseño' });
-    systemSelect.appendChild(el('option', { value: '', text: 'Sin sistema de diseño' }));
+    systemSelect.appendChild(el('option', { value: '', text: 'Sin sistema', title: 'Sin sistema de diseño' }));
     choices.forEach(function (system) {
-      systemSelect.appendChild(el('option', { value: system.id, text: designSystemLabel(system) + ' (' + system.id + ')' }));
+      systemSelect.appendChild(el('option', { value: system.id, text: designSystemOptionLabel(system) }));
     });
     systemSelect.value = defaultSystem || '';
     if (systemSelect.value !== (defaultSystem || '')) systemSelect.value = '';
+    var swatch = el('span', { class: 'design-swatch design-system-swatch', 'aria-hidden': 'true' });
+    var applySwatch = function (value) {
+      var color = value ? designSystemSwatchColor(value) : '';
+      swatch.style.background = color || 'transparent';
+    };
+    applySwatch(systemSelect.value);
+    systemSelect.addEventListener('change', function () { applySwatch(systemSelect.value); });
     var form = el('form', {
       class: 'design-new-form',
       dataset: { newDesignForm: '' },
@@ -2243,19 +2448,20 @@ export const CLIENT_JS = `
         submitDesignNewForm(nameInput.value, systemSelect.value);
       }
     }, [
+      el('p', { class: 'design-new-form__title', text: 'Nuevo diseño' }),
       el('label', { class: 'design-field' }, [
         el('span', { class: 'design-field__label', text: 'Nombre' }),
         nameInput
       ]),
       el('label', { class: 'design-field' }, [
         el('span', { class: 'design-field__label', text: 'Sistema de diseño' }),
-        systemSelect
+        el('span', { class: 'design-system-control' }, [swatch, systemSelect])
       ]),
       el('div', { class: 'design-new-form__actions' }, [
-        el('button', { type: 'submit', class: 'btn btn--primary', text: state.designNewBusy ? 'Creando…' : 'Crear diseño', disabled: state.designNewBusy ? 'disabled' : null }),
+        el('button', { type: 'submit', class: 'btn btn--primary btn--sm', text: state.designNewBusy ? 'Creando…' : 'Crear diseño', disabled: state.designNewBusy ? 'disabled' : null }),
         el('button', {
           type: 'button',
-          class: 'btn',
+          class: 'btn btn--ghost btn--sm',
           text: 'Cancelar',
           onclick: function () {
             state.designNewOpen = false;
@@ -2273,10 +2479,14 @@ export const CLIENT_JS = `
 
   function renderDesignMineBlock() {
     var section = el('section', { class: 'design-mine', dataset: { designMine: '' } });
+    var count = state.designs ? String(state.designs.length) : '—';
     section.appendChild(el('header', { class: 'design-mine__head' }, [
-      el('div', {}, [
-        el('h2', { class: 'design-mine__title', text: 'Mis diseños' }),
-        el('p', { class: 'design-mine__hint', text: 'Tus diseños viven en design/<slug>/ con index.html, styles.css, design.json y assets/.' })
+      el('div', { class: 'design-mine__heading' }, [
+        el('div', { class: 'design-mine__title-row' }, [
+          el('h2', { class: 'design-mine__title', text: 'Mis diseños' }),
+          el('span', { class: 'badge badge--muted design-mine__count', text: count })
+        ]),
+        el('p', { class: 'design-mine__hint', text: 'Viven en design/<slug>/ con index.html, styles.css, design.json y assets/.' })
       ]),
       el('button', {
         type: 'button',
@@ -2300,7 +2510,25 @@ export const CLIENT_JS = `
     } else if (!state.designs) {
       section.appendChild(el('p', { class: 'loading', text: 'Leyendo mis diseños…' }));
     } else if (!state.designs.length) {
-      section.appendChild(el('p', { class: 'design-mine__empty', text: 'Mis diseños: todavía no creaste ninguno. Usá «Nuevo diseño» para crear el primero.' }));
+      section.appendChild(el('div', { class: 'design-mine__empty' }, [
+        el('span', {
+          class: 'design-mine__empty-icon',
+          'aria-hidden': 'true',
+          html: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M8 4.5v15"/><path d="M12 12.5h5M12 15.5h3"/></svg>'
+        }),
+        el('p', { class: 'design-mine__empty-title', text: 'Todavía no tenés diseños' }),
+        el('p', { class: 'design-mine__empty-text', text: 'Creá tu primer diseño para armarlo con bloques, estilos y el sistema de diseño del proyecto.' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--primary',
+          text: 'Crear el primero',
+          onclick: function () {
+            state.designNewOpen = true;
+            state.designNewError = null;
+            renderDesignDetail();
+          }
+        })
+      ]));
     } else {
       var grid = el('div', { class: 'design-mine__grid' });
       state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
@@ -2572,29 +2800,57 @@ export const CLIENT_JS = `
   }
 
   function renderEditorToolbar(toolbar, ed) {
-    toolbar.appendChild(el('button', {
+    var system = editorCurrentSystem(ed);
+    var systemName = system ? designSystemLabel(system) : 'Sin sistema';
+    var systemColor = designSystemSwatchColor(ed.designSystem);
+    var backIcon = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/><path d="M5 8h7"/></svg>';
+    var undoIcon = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 5.5 2.5 8l3 2.5"/><path d="M2.5 8h6.2a3.3 3.3 0 0 1 0 6.6H6"/></svg>';
+    var redoIcon = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 5.5 13.5 8l-3 2.5"/><path d="M13.5 8H7.3a3.3 3.3 0 0 0 0 6.6H10"/></svg>';
+    var left = el('div', { class: 'design-editor__toolbar-group design-editor__toolbar-group--left' });
+    left.appendChild(el('button', {
       type: 'button',
-      class: 'btn',
-      text: 'Volver a Ver',
+      class: 'btn btn--ghost design-editor__back',
+      'aria-label': 'Volver a Ver',
+      title: 'Volver a Ver',
       dataset: { editorBack: '' },
       onclick: function () { navigate('#/design'); }
-    }));
+    }, [
+      el('span', { class: 'design-editor__btn-icon', 'aria-hidden': 'true', html: backIcon }),
+      el('span', { text: 'Volver a Ver' })
+    ]));
     var nameInput = el('input', {
       class: 'design-input design-editor__name',
       type: 'text',
       value: ed.name || '',
       placeholder: 'Nombre del diseño',
       'aria-label': 'Nombre del diseño',
+      title: 'Nombre del diseño',
       oninput: function (event) {
         ed.name = event.target.value;
         markEditorDirty(ed);
       }
     });
-    toolbar.appendChild(nameInput);
-    var systemSelect = el('select', { class: 'design-input design-editor__select', 'aria-label': 'Sistema de diseño' });
-    systemSelect.appendChild(el('option', { value: '', text: 'Sin sistema de diseño' }));
-    designSystemChoices().forEach(function (system) {
-      systemSelect.appendChild(el('option', { value: system.id, text: designSystemLabel(system) + ' (' + system.id + ')' }));
+    left.appendChild(el('label', { class: 'design-editor__name-field' }, [
+      el('span', { class: 'visually-hidden', text: 'Nombre del diseño' }),
+      nameInput
+    ]));
+    var chipDot = el('span', { class: 'design-chip__dot' + (systemColor ? '' : ' design-chip__dot--none'), 'aria-hidden': 'true' });
+    if (systemColor) chipDot.style.background = systemColor;
+    left.appendChild(el('span', { class: 'design-editor__system-chip design-chip design-chip--system', title: 'Sistema de diseño' }, [
+      chipDot,
+      el('span', { class: 'design-chip__label', text: systemName })
+    ]));
+    toolbar.appendChild(left);
+
+    var center = el('div', { class: 'design-editor__toolbar-group design-editor__toolbar-group--center' });
+    var systemSelect = el('select', {
+      class: 'design-input design-editor__select',
+      'aria-label': 'Sistema de diseño',
+      title: 'Sistema de diseño'
+    });
+    systemSelect.appendChild(el('option', { value: '', text: 'Sin sistema' }));
+    designSystemChoices().forEach(function (entry) {
+      systemSelect.appendChild(el('option', { value: entry.id, text: designSystemOptionLabel(entry) }));
     });
     systemSelect.value = ed.designSystem || '';
     if (systemSelect.value !== (ed.designSystem || '')) systemSelect.value = '';
@@ -2603,42 +2859,55 @@ export const CLIENT_JS = `
       markEditorDirty(ed);
       renderDesignEditor();
     });
-    toolbar.appendChild(systemSelect);
+    center.appendChild(el('label', { class: 'design-editor__system-field' }, [
+      el('span', { class: 'design-editor__toolbar-label', text: 'Sistema:' }),
+      systemSelect
+    ]));
     var viewportGroup = el('div', { class: 'design-editor__viewport', role: 'group', 'aria-label': 'Viewport' });
     [
-      { id: 'desktop', label: 'Escritorio' },
-      { id: 'tablet', label: 'Tablet' },
-      { id: 'mobile', label: 'Móvil' }
+      { id: 'desktop', label: 'Escritorio', icon: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2.5" width="12" height="8" rx="1.5"/><path d="M5.5 13.5h5M8 10.5v3"/></svg>' },
+      { id: 'tablet', label: 'Tablet', icon: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="1.5" width="10" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg>' },
+      { id: 'mobile', label: 'Móvil', icon: '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4.5" y="1.5" width="7" height="13" rx="1.6"/><path d="M7.3 12.3h1.4"/></svg>' }
     ].forEach(function (viewport) {
       viewportGroup.appendChild(el('button', {
         type: 'button',
-        text: viewport.label,
+        class: 'design-editor__viewport-btn',
         'aria-pressed': ed.viewport === viewport.id ? 'true' : 'false',
+        'aria-label': viewport.label,
+        title: viewport.label,
         dataset: { editorViewport: viewport.id },
         onclick: function () {
           ed.viewport = viewport.id;
           renderDesignEditor();
         }
-      }));
+      }, [
+        el('span', { class: 'design-editor__viewport-icon', 'aria-hidden': 'true', html: viewport.icon }),
+        el('span', { class: 'design-editor__viewport-label', text: viewport.label })
+      ]));
     });
-    toolbar.appendChild(viewportGroup);
-    toolbar.appendChild(el('button', {
+    center.appendChild(viewportGroup);
+    toolbar.appendChild(center);
+
+    var right = el('div', { class: 'design-editor__toolbar-group design-editor__toolbar-group--right' });
+    right.appendChild(el('button', {
       type: 'button',
-      class: 'btn',
-      text: 'Deshacer',
+      class: 'btn btn--icon design-editor__icon-btn',
       'aria-label': 'Deshacer',
+      title: 'Deshacer',
       dataset: { editorUndo: '' },
       disabled: ed.undo.length ? null : 'disabled',
-      onclick: function () { undoEditor(); }
+      onclick: function () { undoEditor(); },
+      html: undoIcon
     }));
-    toolbar.appendChild(el('button', {
+    right.appendChild(el('button', {
       type: 'button',
-      class: 'btn',
-      text: 'Rehacer',
+      class: 'btn btn--icon design-editor__icon-btn',
       'aria-label': 'Rehacer',
+      title: 'Rehacer',
       dataset: { editorRedo: '' },
       disabled: ed.redo.length ? null : 'disabled',
-      onclick: function () { redoEditor(); }
+      onclick: function () { redoEditor(); },
+      html: redoIcon
     }));
     var saveEl = el('span', {
       class: 'design-editor__save',
@@ -2646,21 +2915,22 @@ export const CLIENT_JS = `
       text: saveStateText(ed)
     });
     saveEl.dataset.state = ed.saveState || 'saved';
-    toolbar.appendChild(saveEl);
-    toolbar.appendChild(el('span', {
+    right.appendChild(saveEl);
+    right.appendChild(el('span', {
       class: 'design-editor__save-error',
       role: 'alert',
       dataset: { editorSaveError: '' },
       hidden: ed.saveState === 'error' && ed.saveError ? null : 'hidden',
       text: ed.saveState === 'error' && ed.saveError ? ed.saveError : ''
     }));
-    toolbar.appendChild(el('a', {
-      class: 'btn',
+    right.appendChild(el('a', {
+      class: 'btn btn--primary design-editor__preview',
       href: '/design-preview/' + encodeURIComponent(ed.slug) + '/index.html',
       target: '_blank',
       rel: 'noopener',
       text: 'Abrir preview'
     }));
+    toolbar.appendChild(right);
   }
 
   function renderDesignEditor() {
@@ -2745,20 +3015,41 @@ export const CLIENT_JS = `
 
   function renderEditorBlocksPanel(container, ed) {
     var panel = el('div', { class: 'design-panel' });
-    panel.appendChild(el('p', { class: 'design-panel__title', text: 'Agregar bloque' }));
-    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Se inserta en el contenedor seleccionado o al final del documento.' }));
-    var grid = el('div', { class: 'design-add-grid' });
-    designBlockTypes().forEach(function (item) {
-      grid.appendChild(el('button', {
-        type: 'button',
-        class: 'design-add-btn',
-        text: item.label,
-        dataset: { addBlock: item.type },
-        onclick: function () { addEditorBlock(item.type); }
-      }));
+    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Elegí un bloque para sumarlo al diseño.' }));
+    var groups = [
+      { id: 'estructura', title: 'Estructura' },
+      { id: 'contenido', title: 'Contenido' }
+    ];
+    groups.forEach(function (group) {
+      var items = designBlockTypes().filter(function (item) { return item.group === group.id; });
+      if (!items.length) return;
+      var blockGroup = el('section', { class: 'design-add-group' });
+      blockGroup.appendChild(el('p', { class: 'design-add-group__title', text: group.title }));
+      var grid = el('div', { class: 'design-add-grid' });
+      items.forEach(function (item) {
+        grid.appendChild(el('button', {
+          type: 'button',
+          class: 'design-add-btn',
+          title: 'Agregar ' + item.label,
+          dataset: { addBlock: item.type },
+          onclick: function () { addEditorBlock(item.type); }
+        }, [
+          el('span', { class: 'design-add-btn__icon', 'aria-hidden': 'true', html: designBlockIcon(item.type) }),
+          el('span', { class: 'design-add-btn__label', text: item.label })
+        ]));
+      });
+      blockGroup.appendChild(grid);
+      panel.appendChild(blockGroup);
     });
-    panel.appendChild(grid);
     container.appendChild(panel);
+  }
+
+  function designLayerIcon(name) {
+    var open = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    if (name === 'up') return open + '<path d="M8 3.5v9"/><path d="M4.5 7 8 3.5 11.5 7"/></svg>';
+    if (name === 'down') return open + '<path d="M8 12.5v-9"/><path d="M4.5 9 8 12.5 11.5 9"/></svg>';
+    if (name === 'duplicate') return open + '<rect x="5.5" y="5.5" width="7" height="7" rx="1.2"/><path d="M10.5 5.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5"/></svg>';
+    return open + '<path d="M4 4l8 8M12 4l-8 8"/></svg>';
   }
 
   function renderEditorLayerRows(blocks, depth, host, ed) {
@@ -2767,19 +3058,21 @@ export const CLIENT_JS = `
       var label = designBlockLabel(block.type);
       var preview = block.text ? String(block.text).slice(0, 24) : (block.type === 'image' ? (block.alt || 'Imagen') : '#' + block.id);
       var row = el('div', {
-        class: 'design-layer',
-        dataset: { layerId: block.id, active: active ? 'true' : 'false' },
+        class: 'design-layer' + (depth ? ' design-layer--nested' : ''),
+        dataset: { layerId: block.id, active: active ? 'true' : 'false', depth: String(depth) },
         style: 'padding-left:' + (4 + depth * 14) + 'px'
       });
       row.appendChild(el('button', {
         type: 'button',
         class: 'design-layer__select',
         'aria-current': active ? 'true' : 'false',
+        'aria-label': label + ' ' + block.id,
         title: label + ' · ' + block.id,
         onclick: function () { selectEditorBlock(block.id); }
       }, [
-        el('span', { class: 'design-layer__type', text: label }),
-        el('span', { class: 'design-layer__name', text: preview })
+        el('span', { class: 'design-layer__icon', 'aria-hidden': 'true', html: designBlockIcon(block.type) }),
+        el('span', { class: 'design-layer__name', text: preview }),
+        el('span', { class: 'design-layer__type', text: label })
       ]));
       var actions = el('div', { class: 'design-layer__actions' });
       actions.appendChild(el('button', {
@@ -2788,7 +3081,7 @@ export const CLIENT_JS = `
         'aria-label': 'Subir ' + label,
         title: 'Subir',
         disabled: index === 0 ? 'disabled' : null,
-        text: '↑',
+        html: designLayerIcon('up'),
         onclick: function (event) { event.stopPropagation(); moveEditorBlock(block.id, -1); }
       }));
       actions.appendChild(el('button', {
@@ -2797,7 +3090,7 @@ export const CLIENT_JS = `
         'aria-label': 'Bajar ' + label,
         title: 'Bajar',
         disabled: index === blocks.length - 1 ? 'disabled' : null,
-        text: '↓',
+        html: designLayerIcon('down'),
         onclick: function (event) { event.stopPropagation(); moveEditorBlock(block.id, 1); }
       }));
       actions.appendChild(el('button', {
@@ -2805,15 +3098,15 @@ export const CLIENT_JS = `
         class: 'design-icon-btn',
         'aria-label': 'Duplicar ' + label,
         title: 'Duplicar',
-        text: '⧉',
+        html: designLayerIcon('duplicate'),
         onclick: function (event) { event.stopPropagation(); duplicateEditorBlock(block.id); }
       }));
       actions.appendChild(el('button', {
         type: 'button',
-        class: 'design-icon-btn',
+        class: 'design-icon-btn design-icon-btn--danger',
         'aria-label': 'Borrar ' + label,
         title: 'Borrar',
-        text: '✕',
+        html: designLayerIcon('delete'),
         onclick: function (event) { event.stopPropagation(); deleteEditorBlock(block.id); }
       }));
       row.appendChild(actions);
@@ -2824,9 +3117,9 @@ export const CLIENT_JS = `
 
   function renderEditorLayersPanel(container, ed) {
     var panel = el('div', { class: 'design-panel' });
-    panel.appendChild(el('p', { class: 'design-panel__title', text: 'Capas' }));
+    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Elegí una capa para seleccionar el bloque.' }));
     if (!ed.blocks.length) {
-      panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Todavía no hay bloques. Agregá uno desde Bloques.' }));
+      panel.appendChild(el('p', { class: 'design-panel__hint design-panel__empty', text: 'Todavía no hay bloques. Agregá uno desde Bloques.' }));
     } else {
       var tree = el('div', { class: 'design-layers' });
       renderEditorLayerRows(ed.blocks, 0, tree, ed);
@@ -2837,8 +3130,7 @@ export const CLIENT_JS = `
 
   function renderEditorAssetsPanel(container, ed) {
     var panel = el('div', { class: 'design-panel' });
-    panel.appendChild(el('p', { class: 'design-panel__title', text: 'Assets' }));
-    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Imágenes PNG, JPEG, WebP o GIF. Se guardan en design/<slug>/assets/.' }));
+    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Imágenes PNG, JPEG, WebP o GIF en design/<slug>/assets/.' }));
     var input = el('input', {
       class: 'design-assets__input',
       type: 'file',
@@ -2850,14 +3142,27 @@ export const CLIENT_JS = `
         if (file) uploadEditorAsset(file);
       }
     });
-    panel.appendChild(el('label', { class: 'design-assets__upload' }, [
-      el('span', { class: 'design-field__label', text: 'Subir imagen' }),
+    panel.appendChild(el('label', { class: 'design-assets__dropzone' }, [
+      el('span', {
+        class: 'design-assets__dropzone-icon',
+        'aria-hidden': 'true',
+        html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>'
+      }),
+      el('span', { class: 'design-assets__dropzone-title', text: 'Subir imagen' }),
+      el('span', { class: 'design-assets__dropzone-hint', text: 'PNG, JPEG, WebP o GIF' }),
       input
     ]));
     if (ed.assetUploading) panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Subiendo imagen…' }));
     if (ed.assetError) panel.appendChild(el('p', { class: 'design-assets__error', role: 'alert', text: ed.assetError }));
     if (!ed.assets.length) {
-      panel.appendChild(el('p', { class: 'design-assets__empty', text: 'No hay assets todavía. Subí una imagen para usarla en tus bloques.' }));
+      panel.appendChild(el('div', { class: 'design-assets__empty' }, [
+        el('span', {
+          class: 'design-assets__empty-icon',
+          'aria-hidden': 'true',
+          html: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 5-5 3.5 3.5L16 12l4 4"/></svg>'
+        }),
+        el('p', { class: 'design-assets__empty-text', text: 'No hay assets todavía. Subí una imagen para usarla en tus bloques.' })
+      ]));
     } else {
       var grid = el('div', { class: 'design-assets__grid' });
       ed.assets.forEach(function (asset) {
@@ -2870,8 +3175,8 @@ export const CLIENT_JS = `
         }));
         card.appendChild(el('span', { class: 'design-asset__name', title: asset.path, text: asset.name || asset.path }));
         card.appendChild(el('div', { class: 'design-asset__actions' }, [
-          el('button', { type: 'button', class: 'btn', text: 'Insertar', onclick: function () { insertAssetBlock(asset); } }),
-          el('button', { type: 'button', class: 'btn', text: 'Borrar', onclick: function () { deleteEditorAsset(asset); } })
+          el('button', { type: 'button', class: 'btn btn--sm', text: 'Insertar', onclick: function () { insertAssetBlock(asset); } }),
+          el('button', { type: 'button', class: 'btn btn--sm btn--danger', text: 'Borrar', onclick: function () { deleteEditorAsset(asset); } })
         ]));
         grid.appendChild(card);
       });
@@ -2900,6 +3205,7 @@ export const CLIENT_JS = `
     } else if (type === 'image') {
       var src = canvasImageSrc(ed, block.src);
       if (src) node.src = src;
+      else node.className += ' fw-image--empty';
       node.alt = block.alt || '';
       node.setAttribute('loading', 'lazy');
     } else if (type === 'divider') {
@@ -2918,7 +3224,38 @@ export const CLIENT_JS = `
     styleEl.textContent = designCanvasCss(system, ed.blocks);
     frame.appendChild(styleEl);
     if (!ed.blocks.length) {
-      frame.appendChild(el('p', { class: 'design-canvas__hint', text: 'Agregá un bloque desde el panel izquierdo para empezar.' }));
+      var empty = el('div', { class: 'design-canvas__empty' }, [
+        el('span', {
+          class: 'design-canvas__empty-icon',
+          'aria-hidden': 'true',
+          html: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4" width="17" height="16" rx="2.5"/><path d="M3.5 9h17"/><path d="M9.5 12.5h5M9.5 15.5h3"/></svg>'
+        }),
+        el('p', { class: 'design-canvas__empty-title', text: 'Tu diseño está vacío' }),
+        el('p', { class: 'design-canvas__empty-hint', text: 'Agregá un bloque desde el panel izquierdo o empezá con uno rápido.' }),
+        el('div', { class: 'design-canvas__empty-actions' }, [
+          el('button', {
+            type: 'button',
+            class: 'btn btn--sm',
+            text: 'Título',
+            onclick: function (event) { if (event) event.stopPropagation(); addEditorBlock('heading'); }
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn--sm',
+            text: 'Texto',
+            onclick: function (event) { if (event) event.stopPropagation(); addEditorBlock('text'); }
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn btn--sm',
+            text: 'Botón',
+            onclick: function (event) { if (event) event.stopPropagation(); addEditorBlock('button'); }
+          })
+        ])
+      ]);
+      frame.appendChild(empty);
+      container.appendChild(frame);
+      return;
     }
     var scope = el('div', { class: 'fw-canvas-scope', dataset: { designCanvas: '' } });
     var page = el('div', { class: 'fw-page', dataset: { fwPage: '' } });
@@ -2984,16 +3321,45 @@ export const CLIENT_JS = `
   function renderEditorInspector(container, ed) {
     var block = ed.selectedId ? findDesignBlock(ed.blocks, ed.selectedId) : null;
     if (!block) {
-      container.appendChild(el('div', { class: 'design-inspector' }, [
+      container.appendChild(el('div', { class: 'design-inspector design-inspector--empty' }, [
+        el('span', {
+          class: 'design-inspector__empty-icon',
+          'aria-hidden': 'true',
+          html: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/><circle cx="18" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>'
+        }),
+        el('p', { class: 'design-inspector__empty-title', text: 'Sin bloque seleccionado' }),
         el('p', { class: 'design-inspector__empty', text: 'Elegí un bloque en el canvas o en Capas para editar su contenido y sus estilos.' })
       ]));
       return;
     }
     var panel = el('div', { class: 'design-inspector' });
     panel.appendChild(el('div', { class: 'design-inspector__block' }, [
-      el('span', { class: 'design-inspector__block-type', text: designBlockLabel(block.type) }),
-      el('span', { class: 'badge badge--muted', text: block.id })
+      el('div', { class: 'design-inspector__block-title' }, [
+        el('span', { class: 'design-inspector__block-type', text: designBlockLabel(block.type) }),
+        el('span', { class: 'badge badge--muted design-inspector__block-badge', text: block.type })
+      ]),
+      el('span', { class: 'design-inspector__block-id', text: '#' + block.id })
     ]));
+    var groups = {
+      content: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Contenido' })
+      ]),
+      color: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Color y fondo' })
+      ]),
+      typography: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Tipografía' })
+      ]),
+      spacing: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Espaciado' })
+      ]),
+      border: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Borde y sombra' })
+      ]),
+      layout: el('section', { class: 'design-inspector__group' }, [
+        el('p', { class: 'design-inspector__group-title', text: 'Layout' })
+      ])
+    };
     if (block.type === 'heading' || block.type === 'text') {
       var textArea = el('textarea', {
         class: 'design-input',
@@ -3002,7 +3368,7 @@ export const CLIENT_JS = `
         oninput: function (event) { updateEditorBlockText(block.id, 'text', event.target.value); }
       });
       textArea.value = block.text || '';
-      panel.appendChild(editorField('Texto', textArea));
+      groups.content.appendChild(editorField('Texto', textArea));
     } else if (block.type === 'button') {
       var buttonInput = el('input', {
         class: 'design-input',
@@ -3011,7 +3377,7 @@ export const CLIENT_JS = `
         oninput: function (event) { updateEditorBlockText(block.id, 'text', event.target.value); }
       });
       buttonInput.value = block.text || '';
-      panel.appendChild(editorField('Texto del botón', buttonInput));
+      groups.content.appendChild(editorField('Texto del botón', buttonInput));
     } else if (block.type === 'input') {
       var placeholderInput = el('input', {
         class: 'design-input',
@@ -3020,7 +3386,7 @@ export const CLIENT_JS = `
         oninput: function (event) { updateEditorBlockText(block.id, 'text', event.target.value); }
       });
       placeholderInput.value = block.text || '';
-      panel.appendChild(editorField('Placeholder', placeholderInput));
+      groups.content.appendChild(editorField('Placeholder', placeholderInput));
     } else if (block.type === 'image') {
       var altInput = el('input', {
         class: 'design-input',
@@ -3029,7 +3395,7 @@ export const CLIENT_JS = `
         oninput: function (event) { updateEditorBlockText(block.id, 'alt', event.target.value); }
       });
       altInput.value = block.alt || '';
-      panel.appendChild(editorField('Texto alternativo', altInput));
+      groups.content.appendChild(editorField('Texto alternativo', altInput));
       var srcOptions = [{ value: '', label: 'Sin imagen' }];
       ed.assets.forEach(function (asset) {
         srcOptions.push({ value: asset.url || designAssetUrl(ed.slug, asset.path), label: asset.path });
@@ -3037,7 +3403,7 @@ export const CLIENT_JS = `
       var srcSelect = editorSelect(srcOptions, block.src || '', function (event) {
         updateEditorBlockSrc(block.id, event.target.value);
       });
-      panel.appendChild(editorField('Asset', srcSelect));
+      groups.content.appendChild(editorField('Asset', srcSelect));
       var srcInput = el('input', {
         class: 'design-input',
         type: 'text',
@@ -3046,14 +3412,14 @@ export const CLIENT_JS = `
         onchange: function (event) { updateEditorBlockSrc(block.id, event.target.value.trim()); }
       });
       srcInput.value = block.src || '';
-      panel.appendChild(editorField('URL de imagen', srcInput));
+      groups.content.appendChild(editorField('URL de imagen', srcInput));
     }
     var style = block.style || {};
     var system = editorCurrentSystem(ed);
     var palette = system && system.palette ? system.palette : [];
-    panel.appendChild(editorColorField('Color', 'color', block, palette));
-    panel.appendChild(editorColorField('Fondo', 'background', block, palette));
-    panel.appendChild(editorField('Fuente', editorSelect([
+    groups.color.appendChild(editorColorField('Color', 'color', block, palette));
+    groups.color.appendChild(editorColorField('Fondo', 'background', block, palette));
+    groups.typography.appendChild(editorField('Fuente', editorSelect([
       { value: '', label: 'Heredar' },
       { value: 'var(--fw-font)', label: 'Fuente del sistema' }
     ], style['font-family'] || '', function (event) {
@@ -3063,15 +3429,15 @@ export const CLIENT_JS = `
       if (typeof value === 'object') return value;
       return { value: value, label: value };
     });
-    panel.appendChild(editorField('Tamaño de fuente', editorSelect(sizeOptions, style['font-size'] || '', function (event) {
+    groups.typography.appendChild(editorField('Tamaño de fuente', editorSelect(sizeOptions, style['font-size'] || '', function (event) {
       updateEditorBlockStyle(block.id, 'font-size', event.target.value);
     })));
-    panel.appendChild(editorField('Peso de fuente', editorSelect([
+    groups.typography.appendChild(editorField('Peso de fuente', editorSelect([
       { value: '', label: 'Heredar' }, { value: '400', label: '400' }, { value: '500', label: '500' }, { value: '600', label: '600' }, { value: '700', label: '700' }
     ], style['font-weight'] || '', function (event) {
       updateEditorBlockStyle(block.id, 'font-weight', event.target.value);
     })));
-    panel.appendChild(editorField('Alineación', editorSelect([
+    groups.typography.appendChild(editorField('Alineación', editorSelect([
       { value: '', label: 'Heredar' }, { value: 'left', label: 'Izquierda' }, { value: 'center', label: 'Centro' }, { value: 'right', label: 'Derecha' }
     ], style['text-align'] || '', function (event) {
       updateEditorBlockStyle(block.id, 'text-align', event.target.value);
@@ -3080,28 +3446,23 @@ export const CLIENT_JS = `
       if (typeof value === 'object') return value;
       return { value: value, label: value };
     });
-    panel.appendChild(editorField('Padding', editorSelect(spacingOptions, style.padding || '', function (event) {
+    groups.spacing.appendChild(editorField('Padding', editorSelect(spacingOptions, style.padding || '', function (event) {
       updateEditorBlockStyle(block.id, 'padding', event.target.value);
     })));
-    panel.appendChild(editorField('Margin', editorSelect(spacingOptions, style.margin || '', function (event) {
+    groups.spacing.appendChild(editorField('Margin', editorSelect(spacingOptions, style.margin || '', function (event) {
       updateEditorBlockStyle(block.id, 'margin', event.target.value);
     })));
     if (isDesignContainer(block.type)) {
-      panel.appendChild(editorField('Gap', editorSelect(spacingOptions, style.gap || '', function (event) {
+      groups.spacing.appendChild(editorField('Gap', editorSelect(spacingOptions, style.gap || '', function (event) {
         updateEditorBlockStyle(block.id, 'gap', event.target.value);
       })));
-      panel.appendChild(editorField('Dirección', editorSelect([
-        { value: '', label: 'Heredar' }, { value: 'row', label: 'Fila (row)' }, { value: 'column', label: 'Columna (column)' }
-      ], style['flex-direction'] || '', function (event) {
-        updateEditorBlockStyle(block.id, 'flex-direction', event.target.value);
-      })));
     }
-    panel.appendChild(editorField('Radio de borde', editorSelect([
+    groups.border.appendChild(editorField('Radio de borde', editorSelect([
       { value: '', label: 'Heredar' }, { value: '0', label: '0' }, { value: '4px', label: '4px' }, { value: '8px', label: '8px' }, { value: '12px', label: '12px' }, { value: '16px', label: '16px' }, { value: '24px', label: '24px' }, { value: '999px', label: '999px' }
     ], style['border-radius'] || '', function (event) {
       updateEditorBlockStyle(block.id, 'border-radius', event.target.value);
     })));
-    panel.appendChild(editorField('Borde', editorSelect([
+    groups.border.appendChild(editorField('Borde', editorSelect([
       { value: '', label: 'Ninguno' },
       { value: '1px solid color-mix(in srgb, currentColor 20%, transparent)', label: 'Fino (sm)' },
       { value: '2px solid color-mix(in srgb, currentColor 25%, transparent)', label: 'Medio (md)' },
@@ -3109,7 +3470,7 @@ export const CLIENT_JS = `
     ], style.border || '', function (event) {
       updateEditorBlockStyle(block.id, 'border', event.target.value);
     })));
-    panel.appendChild(editorField('Sombra', editorSelect([
+    groups.border.appendChild(editorField('Sombra', editorSelect([
       { value: '', label: 'Ninguna' },
       { value: '0 1px 2px rgb(0 0 0 / 0.08)', label: 'Fina (sm)' },
       { value: '0 4px 12px rgb(0 0 0 / 0.12)', label: 'Media (md)' },
@@ -3117,6 +3478,13 @@ export const CLIENT_JS = `
     ], style['box-shadow'] || '', function (event) {
       updateEditorBlockStyle(block.id, 'box-shadow', event.target.value);
     })));
+    if (isDesignContainer(block.type)) {
+      groups.layout.appendChild(editorField('Dirección', editorSelect([
+        { value: '', label: 'Heredar' }, { value: 'row', label: 'Fila (row)' }, { value: 'column', label: 'Columna (column)' }
+      ], style['flex-direction'] || '', function (event) {
+        updateEditorBlockStyle(block.id, 'flex-direction', event.target.value);
+      })));
+    }
     var maxWidthInput = el('input', {
       class: 'design-input',
       type: 'text',
@@ -3125,17 +3493,27 @@ export const CLIENT_JS = `
       onchange: function (event) { updateEditorBlockStyle(block.id, 'max-width', event.target.value.trim()); }
     });
     maxWidthInput.value = style['max-width'] || '';
-    panel.appendChild(editorField('Ancho máximo', maxWidthInput));
+    groups.layout.appendChild(editorField('Ancho máximo', maxWidthInput));
+    ['content', 'color', 'typography', 'spacing', 'border', 'layout'].forEach(function (key) {
+      if (groups[key].childNodes.length > 1) panel.appendChild(groups[key]);
+    });
     container.appendChild(panel);
   }
 
   function renderEditorAiPanel(container, ed) {
     var panel = el('div', { class: 'design-chat' });
     var system = editorCurrentSystem(ed);
-    var systemName = system ? designSystemLabel(system) : 'Sin sistema de diseño';
+    var systemName = system ? designSystemLabel(system) : 'Sin sistema';
     var selected = ed.selectedId ? findDesignBlock(ed.blocks, ed.selectedId) : null;
-    var selectionLabel = selected ? 'bloque ' + selected.type + ' #' + selected.id : 'documento completo';
-    panel.appendChild(el('p', { class: 'design-chat__context', text: 'Contexto: ' + systemName + ' · ' + selectionLabel }));
+    var selectionLabel = selected ? 'Selección: ' + designBlockLabel(selected.type) : 'Documento completo';
+    panel.appendChild(el('div', { class: 'design-chat__context' }, [
+      el('span', { class: 'design-chat__context-chip', title: 'Sistema de diseño del documento', text: 'Sistema: ' + systemName }),
+      el('span', {
+        class: 'design-chat__context-chip',
+        title: selected ? 'Bloque ' + selected.id : 'Todo el documento',
+        text: selectionLabel
+      })
+    ]));
     var messages = el('div', { class: 'design-chat__messages', 'aria-live': 'polite' });
     if (!ed.ai.messages.length && !ed.ai.loading) {
       messages.appendChild(el('p', { class: 'design-chat__empty', text: 'Pedile a la IA que arme o ajuste el diseño usando el sistema de diseño elegido.' }));
@@ -3143,23 +3521,41 @@ export const CLIENT_JS = `
     ed.ai.messages.forEach(function (message) {
       var role = message.role === 'user' ? 'user' : 'assistant';
       messages.appendChild(el('div', { class: 'design-chat__msg design-chat__msg--' + role }, [
-        el('span', { class: 'design-chat__role', text: role === 'user' ? 'Vos' : 'IA' }),
         el('p', { class: 'design-chat__text', text: message.content })
       ]));
     });
-    if (ed.ai.loading) messages.appendChild(el('p', { class: 'design-chat__loading', text: 'Pensando…' }));
+    if (ed.ai.loading) {
+      messages.appendChild(el('p', { class: 'design-chat__loading' }, [
+        el('span', { text: 'Pensando…' }),
+        el('span', { class: 'design-chat__dots', 'aria-hidden': 'true' }, [
+          el('span', { class: 'design-chat__dot' }),
+          el('span', { class: 'design-chat__dot' }),
+          el('span', { class: 'design-chat__dot' })
+        ])
+      ]));
+    }
     panel.appendChild(messages);
     if (ed.ai.error) {
-      var errorBox = el('div', { class: 'design-chat__error', role: 'alert' });
-      errorBox.appendChild(el('p', { class: 'design-chat__text', text: ed.ai.error.message }));
-      if (ed.ai.error.code === 'ai_not_configured') {
-        errorBox.appendChild(el('p', { class: 'design-chat__text', text: 'Definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY en el entorno y reiniciá el studio.' }));
-      }
-      panel.appendChild(errorBox);
+      var isNotConfigured = ed.ai.error.code === 'ai_not_configured';
+      var notice = el('div', {
+        class: 'design-chat__notice' + (isNotConfigured ? ' design-chat__notice--warning' : ' design-chat__notice--error'),
+        role: 'alert'
+      });
+      notice.appendChild(el('p', {
+        class: 'design-chat__notice-title',
+        text: isNotConfigured ? 'IA no configurada' : 'No se pudo contactar a la IA'
+      }));
+      notice.appendChild(el('p', {
+        class: 'design-chat__notice-text',
+        text: isNotConfigured
+          ? 'Definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY en el entorno y reiniciá el studio.'
+          : (ed.ai.error.message || 'Intentá de nuevo en unos segundos.')
+      }));
+      panel.appendChild(notice);
     }
     var promptInput = el('textarea', {
       class: 'design-input design-chat__input',
-      rows: '3',
+      rows: '2',
       placeholder: 'Describí el cambio que querés…',
       'aria-label': 'Mensaje para la IA'
     });
@@ -3185,17 +3581,27 @@ export const CLIENT_JS = `
     });
     form.appendChild(promptInput);
     form.appendChild(el('div', { class: 'design-chat__actions' }, [
-      el('button', { type: 'submit', class: 'btn btn--primary', text: ed.ai.loading ? 'Enviando…' : 'Enviar', disabled: ed.ai.loading ? 'disabled' : null }),
       el('button', {
         type: 'button',
-        class: 'btn',
+        class: 'btn btn--ghost btn--sm design-chat__clear',
         text: 'Limpiar chat',
         disabled: ed.ai.loading ? 'disabled' : null,
         onclick: function () { clearDesignAi(); }
+      }),
+      el('button', {
+        type: 'submit',
+        class: 'btn btn--primary btn--sm design-chat__send',
+        text: 'Enviar',
+        disabled: ed.ai.loading ? 'disabled' : null,
+        'aria-busy': ed.ai.loading ? 'true' : 'false'
       })
     ]));
     panel.appendChild(form);
     container.appendChild(panel);
+    messages.scrollTop = messages.scrollHeight;
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () { messages.scrollTop = messages.scrollHeight; });
+    }
   }
 
   function pushEditorUndo(ed) {
@@ -3294,7 +3700,7 @@ export const CLIENT_JS = `
     var ed = state.editor;
     if (!ed || !ed.loaded) return;
     pushEditorUndo(ed);
-    var block = createDesignBlock(type, generateDesignId(ed.blocks));
+    var block = createDesignBlock(type, generateDesignId(ed.blocks), editorCurrentSystem(ed));
     var parentId = null;
     if (ed.selectedId) {
       var selected = findDesignBlock(ed.blocks, ed.selectedId);
@@ -3437,7 +3843,7 @@ export const CLIENT_JS = `
     var ed = state.editor;
     if (!ed || !ed.loaded) return;
     pushEditorUndo(ed);
-    var block = createDesignBlock('image', generateDesignId(ed.blocks));
+    var block = createDesignBlock('image', generateDesignId(ed.blocks), editorCurrentSystem(ed));
     block.src = asset.url || designAssetUrl(ed.slug, asset.path);
     block.alt = asset.name || assetNameFromPath(asset.path);
     var parentId = null;
