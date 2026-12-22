@@ -17,6 +17,9 @@ import {
   buildSkillsActionChoices,
   buildStudioActionChoices,
   buildTemplateChoices,
+  selectGlobalTargets,
+  selectSkillsAction,
+  selectStudioAction,
 } from "./prompts.js";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
@@ -274,5 +277,105 @@ describe("studio action choices", () => {
     expect(plain(choices[0].detail)).toContain("navegador");
     expect(choices[1].label).toContain("Cerrar");
     expect(plain(choices[1].detail)).toContain("puerto");
+  });
+});
+
+const ESC = { input: "\u001b", key: { name: "escape" } };
+const ENTER = { input: "\r", key: { name: "return" } };
+
+async function drivePrompt<T>(
+  start: () => Promise<T>,
+  keys: Array<{ input: string; key: { name: string } }>
+): Promise<T> {
+  const stdin = process.stdin;
+  const stdout = process.stdout;
+  const originalSetRawMode = stdin.setRawMode;
+  const originalResume = stdin.resume;
+  const originalPause = stdin.pause;
+  const originalWrite = stdout.write;
+  stdin.setRawMode = (() => stdin) as typeof stdin.setRawMode;
+  stdin.resume = (() => stdin) as typeof stdin.resume;
+  stdin.pause = (() => stdin) as typeof stdin.pause;
+  stdout.write = (() => true) as typeof stdout.write;
+  try {
+    const pending = start();
+    for (const entry of keys) stdin.emit("keypress", entry.input, entry.key);
+    return await pending;
+  } finally {
+    stdin.setRawMode = originalSetRawMode;
+    stdin.resume = originalResume;
+    stdin.pause = originalPause;
+    stdout.write = originalWrite;
+  }
+}
+
+describe("back-enabled action prompts", () => {
+  test("selectSkillsAction returns its value as a StepResult and Esc goes back", async () => {
+    const size = () => ({ columns: 100, rows: 40 });
+    const selected = await drivePrompt(
+      () => selectSkillsAction({ color: false, size }),
+      [ENTER]
+    );
+    expect(selected).toEqual({ kind: "value", value: "install" });
+    const back = await drivePrompt(
+      () => selectSkillsAction({ color: false, size }),
+      [ESC, ENTER]
+    );
+    expect(back).toEqual({ kind: "back" });
+  });
+
+  test("selectStudioAction returns its value as a StepResult and Esc goes back", async () => {
+    const size = () => ({ columns: 100, rows: 40 });
+    const selected = await drivePrompt(
+      () =>
+        selectStudioAction("http://127.0.0.1:4321", { color: false, size }),
+      [ENTER]
+    );
+    expect(selected).toEqual({ kind: "value", value: "reopen" });
+    const back = await drivePrompt(
+      () =>
+        selectStudioAction("http://127.0.0.1:4321", { color: false, size }),
+      [ESC, ENTER]
+    );
+    expect(back).toEqual({ kind: "back" });
+  });
+
+  test("the studio prompt renders the title and options through renderFrame", async () => {
+    const frames: string[][] = [];
+    const result = await drivePrompt(
+      () =>
+        selectStudioAction("http://127.0.0.1:4321", {
+          color: false,
+          renderFrame: (lines) => frames.push([...lines]),
+          size: () => ({ columns: 100, rows: 10 }),
+        }),
+      [ESC, ENTER]
+    );
+    expect(result).toEqual({ kind: "back" });
+    expect(frames.length).toBeGreaterThan(0);
+    const frame = frames[0].map((line) => line.replace(ANSI, "")).join("\n");
+    expect(frame).toContain("Studio en");
+    expect(frame).toContain("http://127.0.0.1:4321");
+    expect(frame).toContain("Abrir de nuevo");
+    expect(frame).toContain("navegador");
+    expect(frame).toContain("Cerrar el studio");
+  });
+
+  test("selectGlobalTargets returns the selected targets as a StepResult and Esc goes back", async () => {
+    const choices = [
+      { name: "OpenCode global (/home/ana/.config/opencode)", value: "opencode" as const },
+      { name: "Pi global (/home/ana/.pi/agent)", value: "pi" as const },
+    ];
+    const size = () => ({ columns: 100, rows: 40 });
+    const selected = await drivePrompt(
+      () => selectGlobalTargets(choices, { color: false, size }),
+      [ENTER]
+    );
+    expect(selected).toEqual({ kind: "value", value: [] });
+    const back = await drivePrompt(
+      () => selectGlobalTargets(choices, { color: false, size }),
+      [ESC, ENTER]
+    );
+    expect(back).toEqual({ kind: "back" });
   });
 });

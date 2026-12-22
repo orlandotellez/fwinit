@@ -35,8 +35,6 @@ import {
 import { localRepoRoot } from "./downloader.js";
 import {
   promptChoice,
-  promptChoiceValue,
-  promptMultiChoice,
   promptMultiChoiceStep,
   type ChoiceItem,
 } from "./choice-menu.js";
@@ -532,13 +530,20 @@ export function buildGlobalTargetChoices(
   });
 }
 
+export interface GlobalTargetPromptOptions extends PanelPromptOptions {
+  defaultSelectedValues?: readonly GlobalTarget[];
+  canGoBack?: boolean;
+}
+
 export async function selectGlobalTargets(
   choices: Array<{ name: string; value: GlobalTarget }>,
-  options: PanelPromptOptions = {}
-): Promise<GlobalTarget[]> {
-  return promptMultiChoice<GlobalTarget>({
+  options: GlobalTargetPromptOptions = {}
+): Promise<StepResult<GlobalTarget[]>> {
+  return promptMultiChoiceStep<GlobalTarget>({
     title: "¿Dónde querés instalar las skills?",
     items: buildGlobalTargetChoices(choices, "install"),
+    defaultSelectedValues: options.defaultSelectedValues,
+    canGoBack: options.canGoBack,
     color: options.color,
     size: options.size,
     renderFrame: options.renderFrame,
@@ -547,11 +552,13 @@ export async function selectGlobalTargets(
 
 export async function selectGlobalTargetsToRemove(
   choices: Array<{ name: string; value: GlobalTarget }>,
-  options: PanelPromptOptions = {}
-): Promise<GlobalTarget[]> {
-  return promptMultiChoice<GlobalTarget>({
+  options: GlobalTargetPromptOptions = {}
+): Promise<StepResult<GlobalTarget[]>> {
+  return promptMultiChoiceStep<GlobalTarget>({
     title: "¿De dónde querés eliminar las skills?",
     items: buildGlobalTargetChoices(choices, "remove"),
+    defaultSelectedValues: options.defaultSelectedValues,
+    canGoBack: options.canGoBack,
     color: options.color,
     size: options.size,
     renderFrame: options.renderFrame,
@@ -581,12 +588,19 @@ export function buildSkillsActionChoices(): ChoiceItem<SkillsAction>[] {
   ];
 }
 
+export interface SkillsActionPromptOptions extends PanelPromptOptions {
+  defaultValue?: SkillsAction;
+  canGoBack?: boolean;
+}
+
 export async function selectSkillsAction(
-  options: PanelPromptOptions = {}
-): Promise<SkillsAction> {
-  return promptChoiceValue<SkillsAction>({
+  options: SkillsActionPromptOptions = {}
+): Promise<StepResult<SkillsAction>> {
+  return promptChoice<SkillsAction>({
     title: "¿Qué querés hacer con las skills globales?",
     items: buildSkillsActionChoices(),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
     color: options.color,
     size: options.size,
     renderFrame: options.renderFrame,
@@ -610,13 +624,20 @@ export function buildStudioActionChoices(): ChoiceItem<StudioMenuAction>[] {
   ];
 }
 
+export interface StudioActionPromptOptions extends PanelPromptOptions {
+  defaultValue?: StudioMenuAction;
+  canGoBack?: boolean;
+}
+
 export async function selectStudioAction(
   url: string,
-  options: PanelPromptOptions = {}
-): Promise<StudioMenuAction> {
-  return promptChoiceValue<StudioMenuAction>({
+  options: StudioActionPromptOptions = {}
+): Promise<StepResult<StudioMenuAction>> {
+  return promptChoice<StudioMenuAction>({
     title: `Studio en ${url}`,
     items: buildStudioActionChoices(),
+    defaultValue: options.defaultValue,
+    canGoBack: options.canGoBack,
     color: options.color,
     size: options.size,
     renderFrame: options.renderFrame,

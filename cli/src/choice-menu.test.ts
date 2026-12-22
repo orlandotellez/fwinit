@@ -4,7 +4,9 @@ import chalk from "chalk";
 import { MENU_ACCENT, visibleLength } from "./menu.js";
 import {
   CHOICE_LEFT_WIDTH,
+  promptChoice,
   promptMultiChoice,
+  promptMultiChoiceStep,
   renderChoicePanel,
   type ChoiceItem,
 } from "./choice-menu.js";
@@ -88,6 +90,32 @@ async function driveMultiPrompt(
       color: false,
       size: () => ({ columns: 100, rows: 40 }),
     });
+    for (const entry of keys) stdin.emit("keypress", entry.input, entry.key);
+    return await pending;
+  } finally {
+    stdin.setRawMode = originalSetRawMode;
+    stdin.resume = originalResume;
+    stdin.pause = originalPause;
+    stdout.write = originalWrite;
+  }
+}
+
+async function drivePrompt<T>(
+  start: () => Promise<T>,
+  keys: Array<{ input: string; key: { name: string } }>
+): Promise<T> {
+  const stdin = process.stdin;
+  const stdout = process.stdout;
+  const originalSetRawMode = stdin.setRawMode;
+  const originalResume = stdin.resume;
+  const originalPause = stdin.pause;
+  const originalWrite = stdout.write;
+  stdin.setRawMode = (() => stdin) as typeof stdin.setRawMode;
+  stdin.resume = (() => stdin) as typeof stdin.resume;
+  stdin.pause = (() => stdin) as typeof stdin.pause;
+  stdout.write = (() => true) as typeof stdout.write;
+  try {
+    const pending = start();
     for (const entry of keys) stdin.emit("keypress", entry.input, entry.key);
     return await pending;
   } finally {
@@ -276,5 +304,53 @@ describe("renderChoicePanel bounds and NO_COLOR", () => {
     expect(cancel).toContain("esc para cancelar");
     const back = render(0, { canGoBack: true }).map(strip).join("\n");
     expect(back).toContain("esc para volver");
+  });
+});
+
+describe("prompt escape back sentinel", () => {
+  const ESC = { input: "\u001b", key: { name: "escape" } };
+  const ENTER = { input: "\r", key: { name: "return" } };
+
+  test("single-choice prompt resolves back on Esc instead of throwing", async () => {
+    const result = await drivePrompt(
+      () =>
+        promptChoice({
+          title: "¿Qué querés hacer?",
+          items: ITEMS,
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [ESC, ENTER]
+    );
+    expect(result).toEqual({ kind: "back" });
+  });
+
+  test("multi-choice step prompt resolves back on Esc instead of throwing", async () => {
+    const result = await drivePrompt(
+      () =>
+        promptMultiChoiceStep({
+          title: "¿Qué querés crear?",
+          items: ITEMS,
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [ESC, ENTER]
+    );
+    expect(result).toEqual({ kind: "back" });
+  });
+
+  test("single-choice prompt still resolves the selected value on Enter", async () => {
+    const result = await drivePrompt(
+      () =>
+        promptChoice({
+          title: "¿Qué querés hacer?",
+          items: ITEMS,
+          defaultValue: "beta",
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [ENTER]
+    );
+    expect(result).toEqual({ kind: "value", value: "beta" });
   });
 });

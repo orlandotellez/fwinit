@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+/**
+ * Root CLI entrypoint: command definitions and the interactive fullscreen
+ * menu loop for creation, design, skills and studio flows.
+ */
 
 import { Command } from "commander";
 import ora from "ora";
@@ -28,7 +32,7 @@ import {
 import { planAgentBundle } from "./agent-bundle.js";
 import { startStudio } from "./studio/server.js";
 import { openBrowser } from "./studio/open-browser.js";
-import { printStudioSummary } from "./studio/summary.js";
+import { printStudioSummary, renderStudioSummary } from "./studio/summary.js";
 import type { StudioServer } from "./studio/types.js";
 import { buildSpecsTree } from "./studio/specs.js";
 import { discoverSkills } from "./studio/skills.js";
@@ -84,6 +88,7 @@ import {
   uninstallGlobalSkills,
   filterBundleByNames,
   ensureGlobalOpencodeConfig,
+  type GlobalTarget,
   type GlobalTargetSpec,
 } from "./global-skills.js";
 import {
@@ -158,13 +163,6 @@ interface ActivityIO {
   readonly capture?: FrameCapture;
 }
 
-// --no-color tiene que ganarle a la detección automática de chalk antes de que
-// se imprima cualquier cosa: el nivel 0 apaga también los prompts y los
-// spinners. Se aplica en el hook (cubre subcomandos y el comando raíz) y de
-// nuevo al entrar a la acción, así el orden no depende del hook.
-//
-// chalk 5 no mira NO_COLOR por su cuenta (a diferencia de chalk 4), así que la
-// convención se respeta acá: NO_COLOR no vacío equivale a --no-color.
 function applyColorFlag(): void {
   const noColorEnv = process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "";
   if (program.opts().color === false || noColorEnv) {
@@ -247,8 +245,6 @@ function printCaptured(capture: FrameCapture): void {
   if (text !== "") process.stdout.write(text);
 }
 
-// Conteo de skills globales para la línea de contexto. Es cortesía: si el
-// home no se deja leer, la línea simplemente omite ese fragmento.
 async function globalSkillsCount(): Promise<number | undefined> {
   try {
     const report = await discoverSkills({
@@ -261,15 +257,10 @@ async function globalSkillsCount(): Promise<number | undefined> {
   }
 }
 
-// El hook corre antes de cualquier acción (comando raíz o subcomando), así
-// `fwinit --no-color <cmd>` también sale sin escapes.
 program.hook("preAction", () => {
   applyColorFlag();
 });
 
-// Lee la versión real del package.json adjunto al binario (dist/ y
-// package.json viven juntos tanto en dev como en la instalación global).
-// Evita desincronizar la version de npm con la que reporta --version.
 function getCliVersion(): string {
   try {
     const pkgUrl = new URL("../package.json", import.meta.url);
@@ -280,22 +271,7 @@ function getCliVersion(): string {
   }
 }
 
-// Directorio raíz por agente donde vive el bundle de skills. Las
-// convenciones de cada agente son compatibles: skills en <root>/skills/<name>/
-// con SKILL.md (descubrimiento recursivo) y commands en <root>/commands/
-// <name>.md → /<name>. En Pi los commands son prompt templates y también
-// existe /skill:<name> como alternativa. .agents/ es la ubicación estándar
-// de Agent Skills: la lee Freebuff y cualquier agente compatible.
 
-// Instala el bundle de skills del repo (skills/) en cada agente soportado
-// (.opencode/, .pi/ y .agents/), con el mismo layout en todos: skills/<name>/ con
-// SKILL.md + extras, commands/<name>.md con el comando slash, y las
-// bibliotecas de skills con sus commands.
-//
-// El bundle viene del repo remoto, así que puede no coincidir con lo que el
-// CLI instalado espera (version skew). Cuando eso pasa se instala todo lo que
-// haya y se avisa: silenciosamente no instalar nada dejaba al usuario sin
-// /create-specs y sin /design, que es peor que un bundle parcial.
 async function installAgentSkills(
   repoRoot: string,
   projectPath: string,
@@ -370,10 +346,12 @@ async function installGlobalSkillsInteractively(
     return false;
   }
   onBeforePrompt?.();
-  const selected = await selectGlobalTargets(
+  const selectedResult = await selectGlobalTargets(
     all.map((t) => ({ name: t.label, value: t.id })),
     panel
   );
+  if (selectedResult.kind === "back") return false;
+  const selected = selectedResult.value;
   if (selected.length > 0) {
     await installGlobalSkillsWithSpinner(
       all.filter((t) => selected.includes(t.id)),
@@ -454,12 +432,15 @@ interface DesignFlowInput {
 interface DesignFlowUi {
   session: FullscreenSession;
   headerLines: readonly string[];
+  returnToMenu?: boolean;
 }
+
+type DesignFlowResult = "back" | "done";
 
 async function runDesignFlow(
   initial: DesignFlowInput = {},
   ui?: DesignFlowUi
-): Promise<void> {
+): Promise<DesignFlowResult> {
   const steps: Array<"system" | "name" | "git"> = [];
   if (initial.system === undefined) steps.push("system");
   if (initial.name === undefined) steps.push("name");
@@ -525,6 +506,7 @@ async function runDesignFlow(
     };
   };
 
+  let keepSession = false;
   try {
     let system = initial.system;
     let name = initial.name;
@@ -602,10 +584,15 @@ async function runDesignFlow(
 
       if (result.kind === "back") {
         if (index === 0) {
+          if (ui?.returnToMenu === true) {
+            keepSession = true;
+            return "back";
+          }
           session?.end();
           console.log(chalk.dim("\n  Cancelado.\n"));
           process.exit(0);
         }
+        previewShownFor = undefined;
         index -= 1;
         continue;
       }
@@ -618,7 +605,7 @@ async function runDesignFlow(
 
     if (system === undefined || name === undefined) {
       session?.end();
-      return;
+      return "done";
     }
 
     let designCapture: FrameCapture | undefined;
@@ -695,12 +682,12 @@ async function runDesignFlow(
     } else {
       session?.end();
     }
+    return "done";
   } finally {
-    session?.end();
+    if (!keepSession) session?.end();
   }
 }
 
-// Lee postInit de template.json copiado al proyecto (si existe)
 async function readTemplatePostInit(
   dir: string
 ): Promise<{ install?: string; dev?: string } | undefined> {
@@ -710,7 +697,6 @@ async function readTemplatePostInit(
     );
     return tj.postInit;
   } catch {
-    // template.json no encontrado o inválido
     return undefined;
   }
 }
@@ -822,9 +808,6 @@ async function copyDesignSystemGallery(
   await cp(publicGallery, join(targetDir, "index.html"));
 }
 
-// Modo fullstack: un solo fetch del repo, dos templates copiados como
-// backend/ y frontend/, y archivos raíz (.gitignore + README). La DB
-// viene incluida en el template backend (Prisma o EF).
 async function createFullStackProject(
   projectPath: string,
   backendTpl: Template,
@@ -870,7 +853,6 @@ async function createFullStackProject(
     }
   }
 
-  // Template nativo de bun + npm/pnpm → portar a runtime node
   if (backendTpl.runtime === "bun" && pm !== "bun") {
     await adaptToNodeRuntime(backendPath);
   }
@@ -920,11 +902,6 @@ async function createFullStackProject(
   );
 }
 
-/**
- * Selección final del flujo interactivo: lo que ya traían los flags/argumentos
- * más lo que preguntó el runner. Es el único lugar donde se mezclan las dos
- * fuentes, así el camino con flags y el interactivo terminan en el mismo objeto.
- */
 interface Creation {
   fullStack: boolean;
   template?: Template;
@@ -941,10 +918,6 @@ interface Creation {
   projectSkillTargets: readonly ProjectSkillTarget[];
 }
 
-// Crea el proyecto con la selección ya resuelta. Vive fuera de la acción porque
-// el flujo la invoca desde el paso de skills globales: la creación es el punto
-// de no retorno y tiene que pasar antes de esa pregunta (y de su "volver", que
-// ya no puede deshacerla).
 async function createFromSelection(
   sel: Creation,
   io: ActivityIO = createLinearIO()
@@ -1117,15 +1090,20 @@ program
 interface SkillsFlowUi {
   session: FullscreenSession;
   headerLines: readonly string[];
+  returnToMenu?: boolean;
 }
+
+type SkillsFlowResult = "back" | "done";
 
 async function runSkillsFlow(
   opts: { global?: string; only?: string; remove?: boolean } = {},
   ui?: SkillsFlowUi
-): Promise<boolean> {
+): Promise<SkillsFlowResult> {
   const interactive = !opts.global;
   const interactivePrompt =
     hasInteractiveTTY() && !opts.global && !opts.remove && !opts.only;
+  const returnToMenu = ui?.returnToMenu === true;
+  let keepSession = false;
 
   let session: FullscreenSession | undefined;
   let useFullscreen = false;
@@ -1202,6 +1180,11 @@ async function runSkillsFlow(
   };
 
   try {
+    const cancelDirect = (): never => {
+      session?.end();
+      console.log(chalk.dim("\n  Cancelado.\n"));
+      process.exit(0);
+    };
     const all = resolveGlobalTargets();
     if (all.length === 0) {
       throw new CliDisplayError("\n✖ No se pudo resolver el HOME del usuario\n");
@@ -1222,7 +1205,7 @@ async function runSkillsFlow(
       }
       if (filtered.length === 0) {
         console.log(chalk.dim("\n  Ninguna skill válida en --only — no se hizo nada.\n"));
-        return false;
+        return "done";
       }
       bundle = filtered;
     }
@@ -1230,10 +1213,6 @@ async function runSkillsFlow(
     const remove = opts.remove === true;
 
     let action: "install" | "remove" = remove ? "remove" : "install";
-    if (interactive && !remove) {
-      action = await selectSkillsAction(skillsPanelOptions());
-    }
-
     let targets: GlobalTargetSpec[];
     if (opts.global) {
       const ids = opts.global.split(",").map((s) => s.trim().toLowerCase());
@@ -1254,20 +1233,55 @@ async function runSkillsFlow(
       }
     } else {
       const targetChoices = all.map((t) => ({ name: t.label, value: t.id }));
-      const selected =
+      const chooseTargets = (canGoBack: boolean) =>
         action === "remove"
-          ? await selectGlobalTargetsToRemove(
-              targetChoices,
-              skillsPanelOptions()
-            )
-          : await selectGlobalTargets(targetChoices, skillsPanelOptions());
+          ? selectGlobalTargetsToRemove(targetChoices, {
+              ...skillsPanelOptions(),
+              canGoBack,
+            })
+          : selectGlobalTargets(targetChoices, {
+              ...skillsPanelOptions(),
+              canGoBack,
+            });
+      let selected: GlobalTarget[];
+      if (interactive && !remove) {
+        for (;;) {
+          const actionResult = await selectSkillsAction({
+            ...skillsPanelOptions(),
+            defaultValue: action,
+            canGoBack: returnToMenu,
+          });
+          if (actionResult.kind === "back") {
+            if (returnToMenu) {
+              keepSession = true;
+              return "back";
+            }
+            return cancelDirect();
+          }
+          action = actionResult.value;
+          const targetsResult = await chooseTargets(true);
+          if (targetsResult.kind === "back") continue;
+          selected = targetsResult.value;
+          break;
+        }
+      } else {
+        const targetsResult = await chooseTargets(false);
+        if (targetsResult.kind === "back") {
+          if (returnToMenu) {
+            keepSession = true;
+            return "back";
+          }
+          return cancelDirect();
+        }
+        selected = targetsResult.value;
+      }
       if (selected.length === 0) {
         const message = chalk.dim(
           `\n  Nada seleccionado — no se ${action === "remove" ? "eliminó" : "instaló"} nada.\n`
         );
         if (useFullscreen) session?.end();
         console.log(message);
-        return false;
+        return "done";
       }
       targets = all.filter((t) => selected.includes(t.id));
     }
@@ -1286,7 +1300,7 @@ async function runSkillsFlow(
         session?.end();
         printCaptured(captured);
       }
-      return true;
+      return "done";
     }
 
     await installGlobalSkillsWithSpinner(targets, bundle, io);
@@ -1295,9 +1309,9 @@ async function runSkillsFlow(
       session?.end();
       printCaptured(captured);
     }
-    return true;
+    return "done";
   } finally {
-    session?.end();
+    if (!keepSession) session?.end();
   }
 }
 
@@ -1334,9 +1348,6 @@ program
     }
   });
 
-// `fwinit studio` abre una vista local de solo lectura en el navegador: las
-// skills que ya están instaladas para cada agente y las specs/ del proyecto
-// actual. Escucha en 127.0.0.1 y no escribe nada.
 program
   .command("studio")
   .description(
@@ -1348,7 +1359,6 @@ program
   )
   .option("--no-open", "No abrir el navegador automáticamente")
   .action(async (opts: { port?: string; open: boolean }) => {
-    // `--port=""` no es "puerto aleatorio": es un valor ilegible y se rechaza.
     const rawPort = opts.port?.trim();
     const port = rawPort === undefined ? 0 : rawPort === "" ? NaN : Number(rawPort);
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
@@ -1360,15 +1370,12 @@ program
     const projectRoot = process.cwd();
     const home = process.env.HOME;
 
-    // Los números del resumen son cortesía: si el disco no se deja leer, el
-    // studio igual arranca y la UI muestra el error que corresponda.
     let skillsLine = "no disponible";
     let specsLine = "no disponible";
     try {
       const report = await discoverSkills({ projectRoot, home });
       skillsLine = `${report.totals.global + report.totals.project} (${report.totals.global} globales · ${report.totals.project} del proyecto)`;
     } catch {
-      // se mantiene el valor por defecto
     }
     try {
       const specs = await buildSpecsTree(projectRoot);
@@ -1376,7 +1383,6 @@ program
         ? `${specs.totals.files} archivos en specs/`
         : "sin carpeta specs/ (creala con la skill create-specs)";
     } catch {
-      // se mantiene el valor por defecto
     }
 
     try {
@@ -1408,21 +1414,27 @@ program
     }
   });
 
-// Ctrl+C dentro de un prompt no llega como SIGINT al proceso: el readline de
-// inquirer lo intercepta y rechaza la promesa con un ExitPromptError, que sin
-// manejar imprime un stack trace. Se detecta por nombre en vez de importar
-// @inquirer/core, un transitivo que ninguna dependencia declarada garantiza.
 function isExitPromptError(error: unknown): boolean {
   return error instanceof Error && error.name === "ExitPromptError";
 }
 
-// "Abrir studio" del menú principal: el mismo servidor que `fwinit studio`
-// (mismo resumen y misma UI), en un puerto libre, con un prompt para volver a
-// abrir el navegador o cerrarlo. El puerto nunca queda tomado: cerrar desde el
-// menú, Ctrl+C en el prompt y SIGINT/SIGTERM pasan todos por studio.close().
-async function runStudioFromMenu(): Promise<void> {
+interface StudioFlowUi {
+  session: FullscreenSession;
+  headerLines: readonly string[];
+}
+
+type StudioFlowResult = "back" | "closed";
+
+async function runStudioFromMenu(
+  ui: StudioFlowUi
+): Promise<StudioFlowResult> {
+  const { session, headerLines } = ui;
   const projectRoot = process.cwd();
   const home = process.env.HOME;
+  const frameScreen = session.screen.fullscreenEnabled()
+    ? session.screen
+    : undefined;
+  if (frameScreen !== undefined) session.begin();
 
   let studio: StudioServer;
   try {
@@ -1433,35 +1445,45 @@ async function runStudioFromMenu(): Promise<void> {
       open: true,
     });
   } catch (error) {
+    session.end();
     console.error(
       chalk.red(
         `\n\u2716 Error: no se pudo abrir el studio: ${(error as Error).message}\n`
       )
     );
     process.exit(1);
-    return;
+    return "closed";
   }
 
-  // Una sola salida: la señal y el cierre del prompt no pueden correr dos
-  // veces ni dejar el puerto colgado.
-  let closing = false;
-  const shutdown = (code: number): void => {
-    if (closing) return;
-    closing = true;
-    void studio.close().finally(() => process.exit(code));
+  let closed = false;
+  let exiting = false;
+  let returnedToMenu = false;
+  const closeStudio = async (): Promise<void> => {
+    if (closed) return;
+    closed = true;
+    await studio.close();
   };
-  process.once("SIGINT", () => shutdown(0));
-  process.once("SIGTERM", () => shutdown(0));
+  const onSignal = (): void => {
+    if (exiting) return;
+    exiting = true;
+    void closeStudio().finally(() => {
+      session.end();
+      process.exit(0);
+    });
+  };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  const removeSignalHandlers = (): void => {
+    process.removeListener("SIGINT", onSignal);
+    process.removeListener("SIGTERM", onSignal);
+  };
 
-  // Los números del resumen son cortesía: si el disco no se deja leer, el
-  // studio igual arranca y la UI muestra el error que corresponda.
   let skillsLine = "no disponible";
   let specsLine = "no disponible";
   try {
     const report = await discoverSkills({ projectRoot, home });
     skillsLine = `${report.totals.global + report.totals.project} (${report.totals.global} globales · ${report.totals.project} del proyecto)`;
   } catch {
-    // se mantiene el valor por defecto
   }
   try {
     const specs = await buildSpecsTree(projectRoot);
@@ -1469,39 +1491,89 @@ async function runStudioFromMenu(): Promise<void> {
       ? `${specs.totals.files} archivos en specs/`
       : "sin carpeta specs/ (creala con la skill create-specs)";
   } catch {
-    // se mantiene el valor por defecto
   }
 
   const url = studio.address.url;
-  printStudioSummary({
+  const summaryInput = {
     version: getCliVersion(),
     projectRoot,
     skillsLine,
     specsLine,
     url,
-  });
-  // El resumen ya avisa que Ctrl+C cierra: no repetir el mismo aviso acá.
-
-  let action: StudioMenuAction = "close";
-  for (;;) {
-    try {
-      action = await selectStudioAction(url, { color: chalk.level > 0 });
-    } catch (error) {
-      if (!isExitPromptError(error)) throw error;
-      // Ctrl+C en el prompt: inquirer ya soltó el readline, así que se apaga
-      // el studio y se sale en 0 en vez de mostrar un stack trace.
-      action = "close";
+  };
+  const summaryLines = renderStudioSummary(summaryInput);
+  const renderStudioFrame = (body: readonly string[] = []): void => {
+    if (frameScreen === undefined) return;
+    const lines: string[] = [...headerLines, ...summaryLines];
+    if (body.length > 0) lines.push(...body);
+    session.frame(
+      fitFrameLines(lines, frameScreen.size(), { reserveLastRow: true })
+    );
+  };
+  const studioPanelOptions = (): PanelPromptOptions => {
+    if (frameScreen === undefined) {
+      return { color: chalk.level > 0 };
     }
-    if (action !== "reopen") break;
-    openBrowser(url);
+    return {
+      color: chalk.level > 0,
+      renderFrame: (lines: readonly string[]) => renderStudioFrame(lines),
+      size: () => {
+        const current = frameScreen.size();
+        const baseRows = headerLines.length + summaryLines.length;
+        return {
+          columns: current.columns,
+          rows: Math.max(1, current.rows - baseRows - 1),
+        };
+      },
+    };
+  };
+
+  if (frameScreen === undefined) {
+    printStudioSummary(summaryInput);
+  } else {
+    renderStudioFrame();
   }
 
-  if (!closing) {
-    closing = true;
-    await studio.close();
+  let action: StudioMenuAction = "reopen";
+  try {
+    for (;;) {
+      let result: StepResult<StudioMenuAction>;
+      try {
+        result = await selectStudioAction(url, {
+          ...studioPanelOptions(),
+          defaultValue: action,
+          canGoBack: true,
+        });
+      } catch (error) {
+        if (!isExitPromptError(error)) throw error;
+        action = "close";
+        break;
+      }
+      if (result.kind === "back") {
+        returnedToMenu = true;
+        break;
+      }
+      action = result.value;
+      if (action !== "reopen") break;
+      openBrowser(url);
+      if (frameScreen !== undefined) renderStudioFrame();
+    }
+
+    if (returnedToMenu) {
+      await closeStudio();
+      return "back";
+    }
+
+    await closeStudio();
+    session.end();
     console.log(chalk.green("  \u2714 Studio cerrado."));
+    return "closed";
+  } finally {
+    removeSignalHandlers();
+    await closeStudio();
+    if (!returnedToMenu && session.active) session.end();
+    exiting = false;
   }
-  process.exit(0);
 }
 
 program
@@ -1645,16 +1717,11 @@ program
         sessionRef = session;
         const headerLines: string[] = [];
 
-        // Sin TTY y sin argumentos no hay menú que se pueda responder:
-        // imprimir la ayuda y salir en vez de esperar para siempre una tecla
-        // que nunca va a llegar. Un TTY conserva el flujo interactivo.
         if (templateArg === undefined && process.stdout.isTTY !== true) {
           program.outputHelp();
           process.exit(0);
         }
 
-        // Banner sólo en el camino interactivo (sin template/fullstack) y en
-        // un TTY: los runs scripteados no ensucian stdout.
         if (
           templateArg === undefined &&
           process.stdout.isTTY === true &&
@@ -1713,7 +1780,6 @@ program
           projectSkills?: string;
         }>();
 
-        // Validar el flag --pm si se proporcionó
         if (pmArg && !PACKAGE_MANAGERS.includes(pmArg as PackageManager)) {
           console.error(
             chalk.red(
@@ -1772,11 +1838,6 @@ program
           process.exit(1);
         }
 
-        // ---- Flujo interactivo (S9) ----
-        // El alcance y los templates que ya vinieron por argumento no se
-        // preguntan: el plan de pasos solo lista lo que falta. Los flags -b/-f
-        // del modo fullstack se validan al resolver la selección, con el mismo
-        // mensaje y la misma salida que antes.
         const rawArg = templateArg?.toLowerCase();
         let forcedScope: ProjectScope | undefined;
         let forcedTemplate: Template | undefined;
@@ -1786,8 +1847,6 @@ program
           forcedScope = "fullstack";
         } else if (rawArg !== undefined) {
           forcedTemplate = findTemplate(rawArg);
-          // El argumento del template no se encontró: error directo
-          // (no caer en el modo interactivo)
           if (!forcedTemplate) {
             console.error(
               chalk.red(
@@ -1895,7 +1954,6 @@ program
           ? findTemplate(frontendTemplate)
           : undefined;
 
-        // Flags que ya respondieron un paso: su pregunta no se hace.
         const cliFlags: FlowFlags = {
           pm: pmArg as PackageManager | undefined,
           projectSkillTargets: projectSkillTargetsFlag,
@@ -1925,8 +1983,6 @@ program
             projectSkills: answers.projectSkills,
             flags: {
               ...cliFlags,
-              // El template ya respondido entra al plan: los pasos que dependen
-              // de él (flutter-org, package-manager) no se deciden antes.
               backendTemplate:
                 cliFlags.backendTemplate ?? answers.backendTemplate?.name,
               frontendTemplate:
@@ -1939,8 +1995,6 @@ program
             },
           });
 
-        // Mezcla de flags + respuestas del flujo: lo que crea el proyecto es
-        // siempre esto, venga de un flag o de un prompt.
         const selection = (answers: Readonly<FlowAnswers>): Creation => {
           const scope = answers.scope ?? forcedScope;
           const fullStack = scope === "fullstack";
@@ -1973,16 +2027,10 @@ program
             );
           }
 
-          // Runtimes seleccionados: definen si aparece Flutter (y su org) y si
-          // hace falta pedir un package manager (ASP.NET usa dotnet y Flutter
-          // usa Dart: ninguno aplica).
           const runtimes = fullStack
             ? [backendTpl?.runtime, frontendTpl?.runtime]
             : [template?.runtime];
 
-          // Organización reverse-domain del bundle id: solo aplica cuando la
-          // selección incluye Flutter. El flag manda; en modo scripting/CI el
-          // fallback es com.example porque no se puede promptear.
           let org: string | undefined;
           if (runtimes.includes("flutter")) {
             if (orgArg) {
@@ -2032,11 +2080,9 @@ program
               : undefined,
             designSystem,
             designDashboard,
-            // El paso del nombre garantiza un valor (o vino como argumento).
             projectName: answers.projectName ?? effectiveProjectName ?? "",
             pm: answers.packageManager ?? (pmArg as PackageManager | undefined),
             org,
-            // En fullstack el layout es fijo: backend/ + frontend/.
             useLayerLayout:
               fullStack || dashboard
                 ? false
@@ -2107,6 +2153,7 @@ program
         };
 
         let committed = false;
+        let menuDefaultAction: MenuAction | undefined;
         const commit = async (
           answers: Readonly<FlowAnswers>
         ): Promise<void> => {
@@ -2115,8 +2162,6 @@ program
           await createFromSelection(selection(answers), creationIO());
         };
 
-        // Cada paso del plan es un prompt; el índice y el "volver con Esc" los
-        // maneja el runner.
         const askStep = async (
           step: FlowStepId,
           previous: unknown,
@@ -2154,7 +2199,8 @@ program
             case "menu": {
               const fullscreen = screen.fullscreenEnabled();
               return selectMenuAction({
-                defaultValue: previous as MenuAction | undefined,
+                defaultValue:
+                  (previous as MenuAction | undefined) ?? menuDefaultAction,
                 canGoBack: context.canGoBack,
                 color: chalk.level > 0,
                 renderFrame: fullscreen
@@ -2419,40 +2465,55 @@ program
           }
         };
 
-        const outcome = await runFlow({
-          plan: plannedSteps,
-          ask: askStep,
-          answers: { action: forcedAction, scope: forcedScope },
-        });
+        for (;;) {
+          activeChromeLines = [];
+          creationCapture = undefined;
+          committed = false;
+          const outcome = await runFlow({
+            plan: plannedSteps,
+            ask: askStep,
+            answers: { action: forcedAction, scope: forcedScope },
+          });
 
-        if (outcome.kind === "cancelled") {
+          if (outcome.kind === "cancelled") {
+            session.end();
+            console.log(chalk.dim("\n  Cancelado.\n"));
+            process.exit(0);
+            return;
+          }
+
+          const answers = outcome.answers;
+          const action = answers.action ?? forcedAction ?? "project";
+          menuDefaultAction = action;
+
+          if (action === "skills") {
+            const result = await runSkillsFlow(
+              {},
+              { session, headerLines, returnToMenu: true }
+            );
+            if (result === "back") continue;
+            return;
+          }
+          if (action === "studio") {
+            const result = await runStudioFromMenu({ session, headerLines });
+            if (result === "back") continue;
+            return;
+          }
+          if (action === "design") {
+            const result = await runDesignFlow(
+              {},
+              { session, headerLines, returnToMenu: true }
+            );
+            if (result === "back") continue;
+            return;
+          }
+
+          await commit(answers);
           session.end();
-          console.log(chalk.dim("\n  Cancelado.\n"));
-          process.exit(0);
+          if (creationCapture !== undefined) {
+            printCaptured(creationCapture);
+          }
           return;
-        }
-
-        const answers = outcome.answers;
-        const action = answers.action ?? forcedAction ?? "project";
-
-        if (action === "skills") {
-          await runSkillsFlow({}, { session, headerLines });
-          return;
-        }
-        if (action === "studio") {
-          session.end();
-          await runStudioFromMenu();
-          return;
-        }
-        if (action === "design") {
-          await runDesignFlow({}, { session, headerLines });
-          return;
-        }
-
-        await commit(answers);
-        session.end();
-        if (creationCapture !== undefined) {
-          printCaptured(creationCapture);
         }
       } catch (error) {
         sessionRef?.end();
