@@ -52,9 +52,7 @@ describe("studio design systems", () => {
       expect(system.command).toBe(`fwinit design ${system.id} mi-proyecto`);
       expect(system.galleryAvailable).toBe(true);
       expect(system.galleryPath).toBe(
-        system.id === "cajora"
-          ? `cajora-gallery/${GALLERY_FILES.cajora}`
-          : `material-web/design/${system.id}-gallery/${GALLERY_FILES[system.id]}`
+        `galleries/${system.id}-gallery/${GALLERY_FILES[system.id]}`
       );
       expect("apps" in system).toBe(false);
     }
@@ -68,13 +66,13 @@ describe("studio design systems", () => {
       "Dashboards estáticos de Material Design 3: 8 apps en HTML, CSS y JS, sin build"
     );
     expect(md3?.galleryPath).toBe(
-      "material-web/design/md3-gallery/01-galeria-material-design-3.html"
+      "galleries/md3-gallery/01-galeria-material-design-3.html"
     );
 
     const hig = report.systems[1];
     expect(hig?.title).toBe("Apple Human Interface Guidelines · Galería de componentes");
     expect(hig?.brief).toBe(hig?.description);
-    expect(hig?.galleryPath).toBe("material-web/design/hig-gallery/01-galeria-hig.html");
+    expect(hig?.galleryPath).toBe("galleries/hig-gallery/01-galeria-hig.html");
 
     const cajora = report.systems.find((system) => system.id === "cajora");
     expect(cajora).toMatchObject({
@@ -83,7 +81,7 @@ describe("studio design systems", () => {
       brief:
         "Página HTML y CSS autocontenida que muestra los tokens y componentes del sistema Cajora, consola comercial oscura con siete temas de acento.",
       galleryAvailable: true,
-      galleryPath: "cajora-gallery/01-galeria-cajora.html",
+      galleryPath: "galleries/cajora-gallery/01-galeria-cajora.html",
     });
   });
 
@@ -325,18 +323,18 @@ describe("studio project design systems", () => {
 });
 
 describe("studio design fallback", () => {
-  test("resolves a repo-root gallery folder before the landing public fallback", async () => {
+  test("resolves a galleries folder before the landing public fallback", async () => {
     const { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } = await import(
       "node:fs"
     );
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
-    const fakeRepo = mkdtempSync(join(tmpdir(), "fwinit-studio-design-root-gallery-"));
+    const fakeRepo = mkdtempSync(join(tmpdir(), "fwinit-studio-design-galleries-"));
     try {
       symlinkSync(resolve(repoRoot, "templates"), join(fakeRepo, "templates"));
-      mkdirSync(join(fakeRepo, "md3-gallery"), { recursive: true });
+      mkdirSync(join(fakeRepo, "galleries", "md3-gallery"), { recursive: true });
       writeFileSync(
-        join(fakeRepo, "md3-gallery", "design.json"),
+        join(fakeRepo, "galleries", "md3-gallery", "design.json"),
         JSON.stringify({
           title: "Material Design 3 local",
           brief: "Galería local de MD3",
@@ -344,7 +342,7 @@ describe("studio design fallback", () => {
         })
       );
       writeFileSync(
-        join(fakeRepo, "md3-gallery", "01-galeria-md3.html"),
+        join(fakeRepo, "galleries", "md3-gallery", "01-galeria-md3.html"),
         "<!DOCTYPE html><html><head><title>Material Design 3 local</title></head></html>"
       );
 
@@ -354,7 +352,7 @@ describe("studio design fallback", () => {
         title: "Material Design 3 local",
         brief: "Galería local de MD3",
         galleryAvailable: true,
-        galleryPath: "md3-gallery/01-galeria-md3.html",
+        galleryPath: "galleries/md3-gallery/01-galeria-md3.html",
       });
 
       const html = await readDesignGallery(fakeRepo, "md3");
@@ -364,7 +362,7 @@ describe("studio design fallback", () => {
     }
   });
 
-  test("falls back to the landing public gallery when material-web is absent", async () => {
+  test("falls back to the landing public gallery when galleries is absent", async () => {
     const { mkdtempSync, mkdirSync, rmSync, symlinkSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");

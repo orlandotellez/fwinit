@@ -457,9 +457,9 @@ describe("studio server", () => {
       expect(system.brief.length).toBeGreaterThan(0);
       expect(system.galleryAvailable).toBe(true);
       if (system.id === "cajora") {
-        expect(system.galleryPath).toBe("cajora-gallery/01-galeria-cajora.html");
+        expect(system.galleryPath).toBe("galleries/cajora-gallery/01-galeria-cajora.html");
       } else {
-        expect(system.galleryPath).toContain(`material-web/design/${system.id}-gallery/`);
+        expect(system.galleryPath).toContain(`galleries/${system.id}-gallery/`);
       }
       expect("apps" in system).toBe(false);
     }

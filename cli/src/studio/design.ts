@@ -222,10 +222,7 @@ async function resolveGalleryLocation(
   repoRoot: string,
   systemId: string
 ): Promise<GalleryLocation> {
-  const candidates = [
-    join(repoRoot, "material-web", "design", `${systemId}-gallery`),
-    join(repoRoot, `${systemId}-gallery`),
-  ];
+  const candidates = [join(repoRoot, "galleries", `${systemId}-gallery`)];
   let descriptor: GalleryDescriptor | null = null;
 
   for (const dir of candidates) {

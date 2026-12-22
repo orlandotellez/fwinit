@@ -36,10 +36,7 @@ export interface ProjectTreeOptions {
 
 function hasDesignJson(repoRoot: string | undefined, id: string): boolean {
   if (repoRoot === undefined || repoRoot === "") return false;
-  return (
-    existsSync(join(repoRoot, "material-web", "design", `${id}-gallery`, "design.json")) ||
-    existsSync(join(repoRoot, `${id}-gallery`, "design.json"))
-  );
+  return existsSync(join(repoRoot, "galleries", `${id}-gallery`, "design.json"));
 }
 
 function readAppEntries(

@@ -747,10 +747,7 @@ async function copyDesignSystemGallery(
   systemId: string,
   projectPath: string
 ): Promise<void> {
-  const candidateDirs = [
-    join(repoRoot, "material-web", "design", `${systemId}-gallery`),
-    join(repoRoot, `${systemId}-gallery`),
-  ];
+  const candidateDirs = [join(repoRoot, "galleries", `${systemId}-gallery`)];
   const targetDir = join(projectPath, "design-system", systemId);
 
   for (const sourceDir of candidateDirs) {
@@ -803,7 +800,7 @@ async function copyDesignSystemGallery(
     await readFile(publicGallery);
   } catch {
     throw new Error(
-      `No se encontró la galería del sistema de diseño "${systemId}" en material-web/design/${systemId}-gallery, en ${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
+      `No se encontró la galería del sistema de diseño "${systemId}" en galleries/${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
     );
   }
   await mkdir(targetDir, { recursive: true });

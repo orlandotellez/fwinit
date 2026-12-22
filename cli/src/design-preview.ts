@@ -106,10 +106,7 @@ function resolveGallerySource(
   id: string
 ): GallerySource | null {
   if (repoRoot === undefined || repoRoot === "") return null;
-  const dirs = [
-    join(repoRoot, "material-web", "design", `${id}-gallery`),
-    join(repoRoot, `${id}-gallery`),
-  ];
+  const dirs = [join(repoRoot, "galleries", `${id}-gallery`)];
   for (const dir of dirs) {
     const html = pickHtmlFromDir(dir);
     if (html !== null) return { htmlFile: html, dir };

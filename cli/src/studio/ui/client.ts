@@ -1620,7 +1620,7 @@ export const CLIENT_JS = `
     var head = el('header', { class: 'design-gallery__head' }, [
       el('p', {
         class: 'doc-head__path',
-        text: system.galleryPath || ('material-web/design/' + system.id + '-gallery/')
+        text: system.galleryPath || ('galleries/' + system.id + '-gallery/')
       }),
       el('h1', { class: 'doc-head__title', text: system.title || system.name }),
       el('p', { class: 'design-gallery__brief', text: system.brief || system.description }),
@@ -1648,7 +1648,7 @@ export const CLIENT_JS = `
         emptyState({
           title: 'La galería no está disponible',
           text: system.brief || system.description,
-          hint: 'No se encontró el HTML de la galería en material-web/design/' + system.id + '-gallery/.'
+          hint: 'No se encontró el HTML de la galería en galleries/' + system.id + '-gallery/.'
         })
       ]));
       return;

@@ -75,7 +75,7 @@ describe("readDesignPreview", () => {
     expect(preview.apps.find((app) => app.slug === "pos")?.purpose).toContain("venta");
   });
 
-  test("cajora resolves the repo-root gallery and its design.json context", async () => {
+  test("cajora resolves its gallery and design.json context", async () => {
     const preview = await readDesignPreview(REPO_ROOT, findTemplate("cajora")!);
     expect(preview.title).toBe("Cajora · Galería de componentes");
     expect(preview.brief).toContain("consola comercial oscura");
@@ -86,7 +86,7 @@ describe("readDesignPreview", () => {
 
   test("fills embedded palette when a live registered gallery lacks tokens", async () => {
     const repo = tempDir();
-    const dir = join(repo, "material-web", "design", "md3-gallery");
+    const dir = join(repo, "galleries", "md3-gallery");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "01-galeria-md3.html"),
@@ -184,7 +184,7 @@ describe("readDesignPreview", () => {
 
   test("falls back honestly for a system with neither live nor embedded data", async () => {
     const repo = tempDir();
-    const dir = join(repo, "material-web", "design", "ghost-gallery");
+    const dir = join(repo, "galleries", "ghost-gallery");
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "01-galeria-ghost.html"),

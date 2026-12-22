@@ -6,7 +6,7 @@ const landingRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repoRoot = resolve(landingRoot, '..');
 const designRoot = process.env.FWINIT_DESIGN_SRC
   ? resolve(process.env.FWINIT_DESIGN_SRC)
-  : resolve(repoRoot, 'material-web', 'design');
+  : resolve(repoRoot, 'galleries');
 const outRoot = resolve(landingRoot, 'public', 'sistemas');
 
 function galleryIds(root) {
@@ -18,15 +18,13 @@ function galleryIds(root) {
     .map((entry) => entry.name.slice(0, -'-gallery'.length));
 }
 
-const ids = [...new Set([...galleryIds(designRoot), ...galleryIds(repoRoot)])];
+const ids = galleryIds(designRoot);
 const galleries = ids
   .map((id) => ({
     id,
-    sourceDir: [resolve(designRoot, `${id}-gallery`), resolve(repoRoot, `${id}-gallery`)].find(
-      (candidate) => existsSync(candidate),
-    ),
+    sourceDir: resolve(designRoot, `${id}-gallery`),
   }))
-  .filter((gallery) => gallery.sourceDir);
+  .filter((gallery) => existsSync(gallery.sourceDir));
 
 if (!galleries.length) {
   console.log(`sync-galleries: sin galerías en ${designRoot}; se usan las galerías ya copiadas en public/sistemas`);

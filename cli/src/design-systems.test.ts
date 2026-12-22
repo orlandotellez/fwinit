@@ -497,7 +497,7 @@ describe("fwinit design", () => {
 });
 
 describe("design system gallery fallback", () => {
-  test("copies the landing public gallery when material-web is absent from the repo zip", () => {
+  test("copies the landing public gallery when galleries is absent from the repo zip", () => {
     const repoRoot = join(import.meta.dir, "..", "..");
     const fakeRepo = tempWorkspace();
     symlinkSync(join(repoRoot, "templates"), join(fakeRepo, "templates"));
