@@ -194,7 +194,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <div class="design-editor__body">
         <aside class="design-editor__panel design-editor__left" data-editor-left aria-label="Bloques, capas y assets"></aside>
         <div class="design-editor__canvas-area" data-editor-canvas-area></div>
-        <aside class="design-editor__panel design-editor__right" data-editor-right aria-label="Estilos e IA"></aside>
+        <aside class="design-editor__panel design-editor__right" data-editor-right aria-label="Estilos"></aside>
       </div>
     </section>
   </section>

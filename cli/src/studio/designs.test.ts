@@ -149,6 +149,32 @@ describe("design lifecycle", () => {
       });
     }
 
+    const withScreens = JSON.stringify({
+      name: "Landing",
+      designSystem: "hig",
+      blocks: [{ id: "b1", type: "heading", text: "Hola" }],
+      activeScreenId: "login",
+      screens: [
+        { id: "inicio", name: "Inicio", group: "Acceso", blocks: [{ id: "b1", type: "heading", text: "Hola" }] },
+        { id: "login", name: "Iniciar sesión", group: "Acceso", blocks: [] },
+      ],
+    });
+    await writeDesignFile(root, created.slug, "design.json", withScreens);
+    const storedScreens = JSON.parse(
+      (await readDesignFile(root, created.slug, "design.json")).content
+    ) as { screens: Array<{ id: string; name: string; group?: string }>; activeScreenId: string };
+    expect(storedScreens.screens.map((screen) => screen.id)).toEqual(["inicio", "login"]);
+    expect(storedScreens.screens[0]?.group).toBe("Acceso");
+    expect(storedScreens.activeScreenId).toBe("login");
+    await expect(
+      writeDesignFile(
+        root,
+        created.slug,
+        "design.json",
+        JSON.stringify({ name: "Landing", blocks: [], screens: "nope" })
+      )
+    ).rejects.toMatchObject({ name: "DesignError", code: "invalid" });
+
     await expect(
       writeDesignFile(root, created.slug, "design.json", "x".repeat(2 * 1024 * 1024 + 1))
     ).rejects.toMatchObject({ code: "too_large" });

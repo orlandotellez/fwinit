@@ -1,7 +1,6 @@
-/** Contract of the pure design-model helpers: blocks, AI actions, canvas/export CSS and HTML generation. */
+/** Contract of the pure design-model helpers: blocks, canvas/export CSS and HTML generation. */
 import { describe, expect, test } from "bun:test";
 import {
-  applyDesignAiActions,
   assetPathFromDesignSrc,
   buildDesignJson,
   cloneDesignBlocks,
@@ -189,36 +188,6 @@ describe("design blocks model", () => {
   });
 });
 
-describe("design AI actions", () => {
-  test("applies set_blocks, insert_block, update_block and delete_block", () => {
-    const base: DesignBlock[] = [createDesignBlock("section", "blk-1")];
-    let blocks = applyDesignAiActions(base, [
-      { type: "set_blocks", blocks: [createDesignBlock("heading", "blk-2")] },
-    ]);
-    expect(blocks.map((block) => block.id)).toEqual(["blk-2"]);
-
-    blocks = applyDesignAiActions(blocks, [
-      { type: "insert_block", parentId: null, index: 0, block: createDesignBlock("text", "blk-3") },
-      { type: "update_block", id: "blk-2", patch: { text: "Nuevo", style: { color: "var(--primary)" } } },
-      { type: "delete_block", id: "blk-3" },
-    ]);
-    expect(blocks.map((block) => block.id)).toEqual(["blk-2"]);
-    expect(blocks[0].text).toBe("Nuevo");
-    expect(blocks[0].style?.color).toBe("var(--primary)");
-  });
-
-  test("insert_block into a container and unknown actions stay safe", () => {
-    const section = createDesignBlock("section", "blk-1");
-    const blocks = applyDesignAiActions([section], [
-      { type: "insert_block", parentId: "blk-1", block: createDesignBlock("button", "blk-2") },
-      { type: "delete_block", id: "missing" },
-      { type: "unknown" } as never,
-    ]);
-    expect(findDesignBlock(blocks, "blk-2")?.type).toBe("button");
-    expect(blocks[0].children?.length).toBe(1);
-  });
-});
-
 describe("design tokens and CSS generation", () => {
   test("normalizes palette tokens and exposes the font variable", () => {
     const vars = designSystemCssVars(system);
@@ -330,12 +299,33 @@ describe("design HTML export and asset paths", () => {
       createdAt: "2025-01-01T00:00:00.000Z",
       updatedAt: "2025-01-02T00:00:00.000Z",
       blocks: [createDesignBlock("heading", "blk-1")],
+      screens: [
+        {
+          id: "inicio",
+          name: "Inicio",
+          group: "Acceso",
+          blocks: [createDesignBlock("heading", "blk-1")],
+        },
+      ],
+      activeScreenId: "inicio",
     });
     const parsed = parseDesignJson(json);
     expect(parsed.name).toBe("Mi Landing");
     expect(parsed.designSystem).toBe("md3");
     expect(parsed.createdAt).toBe("2025-01-01T00:00:00.000Z");
     expect(parsed.blocks?.length).toBe(1);
+    expect(parsed.screens?.map((screen) => screen.name)).toEqual(["Inicio"]);
+    expect(parsed.activeScreenId).toBe("inicio");
     expect(parseDesignJson({ name: "X", blocks: [] }).name).toBe("X");
+  });
+
+  test("renders button navigation targets to other screens", () => {
+    const html = renderDesignBlockHtml({
+      id: "btn-1",
+      type: "button",
+      text: "Ir a login",
+      screen: "login",
+    });
+    expect(html).toContain('data-fw-screen="login"');
   });
 });

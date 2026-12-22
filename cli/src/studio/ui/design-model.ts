@@ -1,4 +1,4 @@
-/** Pure design-editor model: block operations, AI actions, scoped canvas CSS and exported HTML/CSS generation. */
+/** Pure design-editor model: block operations, scoped canvas CSS and exported HTML/CSS generation. */
 export type DesignBlockType =
   | "section"
   | "container"
@@ -16,6 +16,7 @@ export interface DesignBlock {
   text?: string;
   src?: string;
   alt?: string;
+  screen?: string;
   children?: DesignBlock[];
   style?: Record<string, string>;
 }
@@ -33,19 +34,22 @@ export interface DesignSystemInfo {
   fontFamily?: string | null;
 }
 
+export interface DesignScreen {
+  id: string;
+  name: string;
+  group?: string;
+  blocks: DesignBlock[];
+}
+
 export interface DesignDocument {
   name: string;
   designSystem: string | null;
   createdAt: string;
   updatedAt: string;
   blocks: DesignBlock[];
+  screens?: DesignScreen[];
+  activeScreenId?: string;
 }
-
-export type DesignAiAction =
-  | { type: "set_blocks"; blocks: DesignBlock[] }
-  | { type: "insert_block"; parentId: string | null; index?: number; block: DesignBlock }
-  | { type: "update_block"; id: string; patch: Partial<Pick<DesignBlock, "text" | "src" | "alt" | "style">> }
-  | { type: "delete_block"; id: string };
 
 export const DESIGN_BLOCK_TYPES: readonly DesignBlockType[] = [
   "section",
@@ -293,6 +297,7 @@ export function cloneDesignBlocks(blocks: DesignBlock[] | undefined): DesignBloc
     if (block.text !== undefined) copy.text = block.text;
     if (block.src !== undefined) copy.src = block.src;
     if (block.alt !== undefined) copy.alt = block.alt;
+    if (block.screen !== undefined) copy.screen = block.screen;
     if (block.style) copy.style = { ...block.style };
     if (block.children) copy.children = cloneDesignBlocks(block.children);
     return copy;
@@ -364,11 +369,11 @@ export function insertDesignBlock(
 export function updateDesignBlock(
   blocks: DesignBlock[],
   id: string,
-  patch: Partial<Pick<DesignBlock, "text" | "src" | "alt" | "style">>
+  patch: Partial<Pick<DesignBlock, "text" | "src" | "alt" | "style" | "screen">>
 ): DesignBlock | null {
   const block = findDesignBlock(blocks, id);
   if (!block) return null;
-  for (const key of ["text", "src", "alt"] as const) {
+  for (const key of ["text", "src", "alt", "screen"] as const) {
     if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
     const value = patch[key];
     if (typeof value === "string") block[key] = value;
@@ -411,6 +416,7 @@ function cloneBlockWithFreshIds(block: DesignBlock, ids: Set<string>): DesignBlo
   if (block.text !== undefined) copy.text = block.text;
   if (block.src !== undefined) copy.src = block.src;
   if (block.alt !== undefined) copy.alt = block.alt;
+  if (block.screen !== undefined) copy.screen = block.screen;
   if (block.style) copy.style = { ...block.style };
   if (block.children) copy.children = block.children.map((child) => cloneBlockWithFreshIds(child, ids));
   return copy;
@@ -427,49 +433,17 @@ export function duplicateDesignBlock(blocks: DesignBlock[], id: string): DesignB
   return copy;
 }
 
-function ensureBlockIds(blocks: DesignBlock[]): void {
-  const ids = new Set<string>();
-  collectBlockIds(blocks, ids);
-  const visit = (list: DesignBlock[]): void => {
-    for (const block of list) {
-      if (!block || typeof block !== "object") continue;
-      if (!block.id) block.id = nextIdFromSet(ids);
-      else ids.add(block.id);
-      if (Array.isArray(block.children)) visit(block.children);
-    }
-  };
-  visit(blocks);
-}
-
-export function applyDesignAiActions(blocks: DesignBlock[], actions: DesignAiAction[]): DesignBlock[] {
-  let current = blocks;
-  for (const action of actions || []) {
-    if (!action || typeof action !== "object") continue;
-    if (action.type === "set_blocks") {
-      if (Array.isArray(action.blocks)) {
-        current = cloneDesignBlocks(action.blocks);
-        ensureBlockIds(current);
-      }
-      continue;
-    }
-    if (action.type === "insert_block") {
-      if (action.block && typeof action.block === "object") {
-        const block = action.block as DesignBlock;
-        if (!block.id) block.id = generateDesignBlockId(current);
-        if (isContainerBlock(block.type) && !Array.isArray(block.children)) block.children = [];
-        insertDesignBlock(current, block, action.parentId ?? null, action.index);
-      }
-      continue;
-    }
-    if (action.type === "update_block") {
-      updateDesignBlock(current, action.id, action.patch || {});
-      continue;
-    }
-    if (action.type === "delete_block") {
-      deleteDesignBlock(current, action.id);
-    }
-  }
-  return current;
+export function cloneDesignScreens(screens: DesignScreen[] | undefined): DesignScreen[] {
+  if (!Array.isArray(screens)) return [];
+  return screens.map((screen) => {
+    const copy: DesignScreen = {
+      id: String(screen.id || ""),
+      name: String(screen.name || screen.id || "Pantalla"),
+      blocks: cloneDesignBlocks(screen.blocks),
+    };
+    if (typeof screen.group === "string" && screen.group.trim() !== "") copy.group = screen.group;
+    return copy;
+  });
 }
 
 export function assetPathFromDesignSrc(src?: string | null): string | null {
@@ -640,7 +614,6 @@ function baseExportCss(): string[] {
     "}",
     "#page {",
     "  min-height: 100vh;",
-    "  padding: 24px;",
     "}",
     ".fw-block {",
     "  min-width: 0;",
@@ -759,7 +732,7 @@ export function renderDesignBlockHtml(block: DesignBlock): string {
     case "text":
       return `${renderBlockOpen(block, "p")}>${escapeHtml(block.text || "")}</p>`;
     case "button":
-      return `${renderBlockOpen(block, "button")} type="button">${escapeHtml(block.text || "")}</button>`;
+      return `${renderBlockOpen(block, "button")}${block.screen ? ` data-fw-screen="${escapeHtml(block.screen)}"` : ""} type="button">${escapeHtml(block.text || "")}</button>`;
     case "input":
       return `${renderBlockOpen(block, "input")} type="text" placeholder="${escapeHtml(block.text || "")}" />`;
     case "image":
@@ -796,6 +769,8 @@ export function buildDesignJson(options: {
   createdAt?: string | null;
   updatedAt?: string | null;
   blocks: DesignBlock[];
+  screens?: DesignScreen[];
+  activeScreenId?: string | null;
 }): string {
   const now = new Date().toISOString();
   const document: DesignDocument = {
@@ -805,6 +780,10 @@ export function buildDesignJson(options: {
     updatedAt: options.updatedAt || now,
     blocks: options.blocks || [],
   };
+  if (Array.isArray(options.screens)) document.screens = cloneDesignScreens(options.screens);
+  if (typeof options.activeScreenId === "string" && options.activeScreenId !== "") {
+    document.activeScreenId = options.activeScreenId;
+  }
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
@@ -820,5 +799,7 @@ export function parseDesignJson(content: string | object): Partial<DesignDocumen
   if (typeof source.createdAt === "string") result.createdAt = source.createdAt;
   if (typeof source.updatedAt === "string") result.updatedAt = source.updatedAt;
   if (Array.isArray(source.blocks)) result.blocks = cloneDesignBlocks(source.blocks as DesignBlock[]);
+  if (Array.isArray(source.screens)) result.screens = cloneDesignScreens(source.screens as DesignScreen[]);
+  if (typeof source.activeScreenId === "string") result.activeScreenId = source.activeScreenId;
   return result;
 }

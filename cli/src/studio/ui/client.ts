@@ -5,13 +5,6 @@ export const CLIENT_JS = `
 
   var THEME_KEY = 'fwinit:theme';
   var DESIGN_LAST_KEY = 'fwinit:studio:last-design';
-  var AI_CONFIG_KEY = 'fwinit:studio:ai';
-  var AI_PROVIDERS = [
-    { id: 'openai', label: 'OpenAI', placeholder: 'gpt-4o-mini', defaultModel: 'gpt-4o-mini' },
-    { id: 'anthropic', label: 'Anthropic', placeholder: 'claude-3-5-haiku-latest', defaultModel: 'claude-3-5-haiku-latest' },
-    { id: 'openrouter', label: 'OpenRouter', placeholder: 'openai/gpt-4o-mini', defaultModel: 'openai/gpt-4o-mini' },
-    { id: 'compatible', label: 'Compatible (OpenCode / otro)', placeholder: 'modelo del proveedor', defaultModel: '' }
-  ];
   var metaEl = document.getElementById('studio-meta');
   var meta = metaEl ? JSON.parse(metaEl.textContent || '{}') : {};
 
@@ -48,7 +41,6 @@ export const CLIENT_JS = `
     designNewOpen: false,
     designNewError: null,
     designNewBusy: false,
-    aiConfigOpen: false,
     editor: null,
     doc: null,
     expanded: {},
@@ -138,49 +130,6 @@ export const CLIENT_JS = `
 
   function clearLastDesignSlug() {
     try { localStorage.removeItem(DESIGN_LAST_KEY); } catch (error) {}
-  }
-
-  function aiProviderInfo(id) {
-    for (var i = 0; i < AI_PROVIDERS.length; i++) {
-      if (AI_PROVIDERS[i].id === id) return AI_PROVIDERS[i];
-    }
-    return AI_PROVIDERS[0];
-  }
-
-  function readAiConfig() {
-    try {
-      var raw = localStorage.getItem(AI_CONFIG_KEY);
-      if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return null;
-      var provider = aiProviderInfo(parsed.provider);
-      return {
-        provider: provider.id,
-        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
-        model: typeof parsed.model === 'string' ? parsed.model : '',
-        baseUrl: typeof parsed.baseUrl === 'string' ? parsed.baseUrl : ''
-      };
-    } catch (error) {
-      return null;
-    }
-  }
-
-  function aiConfigReady(config) {
-    return !!(config && typeof config.apiKey === 'string' && config.apiKey.trim());
-  }
-
-  function maskAiKey(key) {
-    var value = String(key || '');
-    if (!value) return '';
-    if (value.length <= 7) return '••••';
-    return value.slice(0, 3) + '…' + value.slice(-4);
-  }
-
-  function aiConfigStatus(config) {
-    if (!aiConfigReady(config)) return 'IA sin configurar — pegá tu API key y guardá';
-    var info = aiProviderInfo(config.provider);
-    var model = config.model && config.model.trim() ? config.model.trim() : (info.defaultModel || 'modelo por defecto');
-    return 'IA configurada: ' + info.label + ' · ' + model + ' · ' + maskAiKey(config.apiKey);
   }
 
   function shortPath(path) {
@@ -368,16 +317,6 @@ export const CLIENT_JS = `
       if (parts[1] === 'editor') {
         state.designMode = 'editor';
         state.designEditorSlug = parts[2] || null;
-        if (!state.designEditorSlug) {
-          var lastSlug = readLastDesignSlug();
-          if (lastSlug) {
-            state.designEditorSlug = lastSlug;
-            var lastHash = '#/design/editor/' + encodeURIComponent(lastSlug);
-            if (location.hash !== lastHash) {
-              try { history.replaceState(null, '', lastHash); } catch (error) {}
-            }
-          }
-        }
         state.designCatalog = false;
         state.designProjectSystem = null;
         state.designProjectDashboard = null;
@@ -431,9 +370,11 @@ export const CLIENT_JS = `
     if (state.view === 'specs') loadSpecDoc();
     if (state.view === 'design' && state.designMode === 'editor') {
       if (state.designEditorSlug) {
+        state.designNewOpen = false;
+        state.designNewError = null;
         ensureDesignEditorLoaded(state.designEditorSlug);
-      } else if (!state.designs && !state.designsError) {
-        loadDesigns().then(refreshDesignViews, refreshDesignViews);
+      } else {
+        loadDesigns(true).then(refreshDesignViews, refreshDesignViews);
       }
     } else if (state.view === 'design' && !state.designs && !state.designsError) {
       loadDesigns().then(refreshDesignViews, refreshDesignViews);
@@ -485,6 +426,7 @@ export const CLIENT_JS = `
       designPanel.dataset.designMode = state.view === 'design' ? state.designMode : 'ver';
       designPanel.dataset.designStage = stage;
     }
+    document.body.dataset.editor = state.view === 'design' && state.designMode === 'editor' ? 'true' : 'false';
     qa('[data-design-mode-button]').forEach(function (button) {
       var active = state.view === 'design' && button.dataset.designModeButton === state.designMode;
       button.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -1588,12 +1530,6 @@ export const CLIENT_JS = `
       el('div', { class: 'doc-head__stats' }, [
         el('span', { class: 'badge badge--project', text: 'proyecto' }),
         el('span', { class: 'badge badge--muted', text: system.id }),
-        el('button', {
-          type: 'button',
-          class: 'btn',
-          text: 'Volver a los sistemas',
-          onclick: function () { navigate('#/design/todos'); }
-        }),
         el('a', {
           class: 'btn btn--primary',
           href: url,
@@ -1773,9 +1709,6 @@ export const CLIENT_JS = `
       else container.appendChild(renderDesignPicker());
       container.scrollTop = 0;
       return;
-    }
-    if (state.view === 'design' && state.designMode === 'ver') {
-      container.appendChild(renderDesignMineBlock());
     }
     if (state.designError) {
       container.appendChild(emptyState({
@@ -2120,7 +2053,7 @@ export const CLIENT_JS = `
   function updateDesignBlock(blocks, id, patch) {
     var block = findDesignBlock(blocks, id);
     if (!block) return null;
-    ['text', 'src', 'alt'].forEach(function (key) {
+    ['text', 'src', 'alt', 'screen'].forEach(function (key) {
       if (!Object.prototype.hasOwnProperty.call(patch, key)) return;
       var value = patch[key];
       if (typeof value === 'string') block[key] = value;
@@ -2188,37 +2121,6 @@ export const CLIENT_JS = `
       });
     };
     visit(blocks);
-  }
-
-  function applyDesignAiActions(blocks, actions) {
-    var current = blocks;
-    (actions || []).forEach(function (action) {
-      if (!action || typeof action !== 'object') return;
-      if (action.type === 'set_blocks') {
-        if (Array.isArray(action.blocks)) {
-          current = cloneDesignBlocks(action.blocks);
-          ensureDesignIds(current);
-        }
-        return;
-      }
-      if (action.type === 'insert_block') {
-        if (action.block && typeof action.block === 'object') {
-          var block = action.block;
-          if (!block.id) block.id = generateDesignId(current);
-          if (isDesignContainer(block.type) && !Array.isArray(block.children)) block.children = [];
-          insertDesignBlock(current, block, action.parentId === undefined ? null : action.parentId, action.index);
-        }
-        return;
-      }
-      if (action.type === 'update_block') {
-        updateDesignBlock(current, action.id, action.patch || {});
-        return;
-      }
-      if (action.type === 'delete_block') {
-        deleteDesignBlock(current, action.id);
-      }
-    });
-    return current;
   }
 
   function assetPathFromSrc(src) {
@@ -2303,7 +2205,7 @@ export const CLIENT_JS = `
     if (p) {
       lines.push(p + ' *,', p + ' *::before,', p + ' *::after {', '  box-sizing: border-box;', '}');
     } else {
-      lines.push('*,', '*::before,', '*::after {', '  box-sizing: border-box;', '}', 'html,', 'body {', '  margin: 0;', '}', 'body {', '  font-family: var(--fw-font);', '  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));', '  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));', '  line-height: 1.5;', '}', '#page {', '  min-height: 100vh;', '  padding: 24px;', '}');
+      lines.push('*,', '*::before,', '*::after {', '  box-sizing: border-box;', '}', 'html,', 'body {', '  margin: 0;', '}', 'body {', '  font-family: var(--fw-font);', '  color: var(--on-surface, var(--text, var(--label, var(--colorNeutralForeground1, var(--text-primary, #1d1b20)))));', '  background: var(--surface, var(--background, var(--bg, var(--bg-app, var(--page, var(--colorNeutralBackground1, #ffffff))))));', '  line-height: 1.5;', '}', '#page {', '  min-height: 100vh;', '}');
     }
     lines.push(p + '.fw-block {', '  min-width: 0;', '}');
     lines.push(p + '.fw-section,', p + '.fw-container,', p + '.fw-card {', '  display: flex;', '  flex-direction: column;', '  gap: 16px;', '}');
@@ -2359,15 +2261,97 @@ export const CLIENT_JS = `
     if (type === 'card') return '<article' + cls + '>' + NL + children + NL + '</article>';
     if (type === 'heading') return '<h2' + cls + '>' + escHtml(block.text || '') + '</h2>';
     if (type === 'text') return '<p' + cls + '>' + escHtml(block.text || '') + '</p>';
-    if (type === 'button') return '<button' + cls + ' type="button">' + escHtml(block.text || '') + '</button>';
+    if (type === 'button') return '<button' + cls + (block.screen ? ' data-fw-screen="' + escHtml(block.screen) + '"' : '') + ' type="button">' + escHtml(block.text || '') + '</button>';
     if (type === 'input') return '<input' + cls + ' type="text" placeholder="' + escHtml(block.text || '') + '" />';
     if (type === 'image') return '<img' + cls + ' src="' + escHtml(relativeAssetSrc(block.src)) + '" alt="' + escHtml(block.alt || '') + '" />';
     if (type === 'divider') return '<hr' + cls + ' />';
     return '<div' + cls + '>' + NL + children + NL + '</div>';
   }
 
-  function generateDesignHtml(slug, name, blocks) {
-    var body = (blocks || []).map(renderDesignBlockHtml).join(NL);
+  function previewShellCss() {
+    return [
+      '*,*::before,*::after{box-sizing:border-box}',
+      'html,body{height:100%;margin:0}',
+      'body{font-family:var(--fw-font,system-ui,sans-serif);background:var(--surface-container-low,#f6f1ea);color:var(--on-surface,#1d1b20);overflow:hidden}',
+      '.pv-app{display:flex;height:100vh;height:100dvh}',
+      '.pv-sidebar{flex:none;width:260px;height:100%;overflow-y:auto;padding:20px 16px;background:var(--surface,#fff);border-right:1px solid var(--outline-variant,#e3ded7);scrollbar-width:thin}',
+      '.pv-brand{display:grid;gap:4px;padding:4px 6px 16px}',
+      '.pv-name{font-size:20px;font-weight:700;letter-spacing:-.01em}',
+      '.pv-sub{font-size:11px;color:var(--on-surface-variant,#756c66);font-family:var(--font-mono,monospace)}',
+      '.pv-nav{display:grid;gap:14px}',
+      '.pv-group{display:grid;gap:2px}',
+      '.pv-group-title{margin:0;padding:4px 8px;color:var(--on-surface-variant,#756c66);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-family:var(--font-mono,monospace)}',
+      '.pv-link{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--on-surface-variant,#756c66);font:inherit;font-size:13px;text-align:left;cursor:pointer}',
+      '.pv-link:hover{background:color-mix(in srgb,var(--on-surface,#1d1b20) 6%,transparent);color:var(--on-surface,#1d1b20)}',
+      '.pv-link[aria-current="true"]{border-color:var(--primary,#6750a4);background:var(--primary-container,#eaddff);color:var(--on-primary-container,#21005d);font-weight:600}',
+      '.pv-link-mark{flex:none;font-family:var(--font-mono,monospace);opacity:.7}',
+      '.pv-link-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.pv-main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;position:relative}',
+      '.pv-top{position:absolute;top:12px;right:12px;z-index:20;display:flex;justify-content:flex-end;align-items:center;padding:0}',
+      '.pv-mode{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--outline-variant,#e3ded7);border-radius:999px;background:var(--surface,#fff)}',
+      '.pv-mode-btn{padding:5px 12px;border:0;border-radius:999px;background:transparent;color:var(--on-surface-variant,#756c66);font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
+      '.pv-mode-btn[aria-pressed="true"]{background:var(--primary,#6750a4);color:var(--on-primary,#fff)}',
+      '.pv-stage{flex:1;min-height:0;display:flex;justify-content:center;padding:0;overflow:hidden}',
+      '.pv-frame{width:100%;max-width:none;height:100%;overflow:auto;border:0;border-radius:0;background:var(--surface,#fff);box-shadow:none;scrollbar-width:thin}',
+      '.pv-screen{min-height:100%;background:var(--surface,#fff);color:var(--on-surface,#1d1b20);font-family:var(--fw-font,system-ui,sans-serif);line-height:1.5}',
+      '.pv-screen[hidden]{display:none}',
+      'body[data-preview-mode="app"] .pv-sidebar{display:none}',
+      'body[data-preview-mode="app"] .pv-main{display:block}',
+      'body[data-preview-mode="app"] .pv-top{position:fixed;top:12px;right:12px;z-index:20;padding:0}',
+      'body[data-preview-mode="app"] .pv-stage{padding:0;height:100vh}',
+      'body[data-preview-mode="app"] .pv-frame{max-width:none;width:100%;height:100vh;border:0;border-radius:0;box-shadow:none}',
+      'body[data-preview-mode="app"] .pv-screen{min-height:100vh}'
+    ].join(NL);
+  }
+
+  function generateDesignHtml(slug, name, blocks, screens, activeScreenId) {
+    var list = Array.isArray(screens) && screens.length ? screens : [{ id: 'inicio', name: 'Inicio', group: 'General', blocks: blocks || [] }];
+    var validActive = activeScreenId;
+    var hasActive = list.some(function (screen) { return screen.id === validActive; });
+    if (!hasActive) validActive = list[0].id;
+    var groups = [];
+    var groupMap = {};
+    list.forEach(function (screen) {
+      var groupName = screen.group || 'Pantallas';
+      if (!groupMap[groupName]) {
+        groupMap[groupName] = { name: groupName, screens: [] };
+        groups.push(groupMap[groupName]);
+      }
+      groupMap[groupName].screens.push(screen);
+    });
+    var navHtml = groups.map(function (group) {
+      var rows = group.screens.map(function (screen) {
+        var active = screen.id === validActive;
+        return '<button type="button" class="pv-link" data-pv-target="' + escHtml(screen.id) + '" aria-current="' + (active ? 'true' : 'false') + '"><span class="pv-link-mark" aria-hidden="true">–</span><span class="pv-link-name">' + escHtml(screen.name || screen.id) + '</span></button>';
+      }).join(NL);
+      return '<section class="pv-group"><h2 class="pv-group-title">' + escHtml(group.name) + '</h2>' + NL + rows + NL + '</section>';
+    }).join(NL);
+    var screensHtml = list.map(function (screen) {
+      var body = (screen.blocks || []).map(renderDesignBlockHtml).join(NL);
+      return '<section class="pv-screen" data-pv-screen="' + escHtml(screen.id) + '"' + (screen.id === validActive ? '' : ' hidden') + '>' + NL + body + NL + '</section>';
+    }).join(NL);
+    var script = [
+      '(function(){',
+      '  var links = Array.prototype.slice.call(document.querySelectorAll("[data-pv-target]"));',
+      '  var screens = Array.prototype.slice.call(document.querySelectorAll("[data-pv-screen]"));',
+      '  function showScreen(id) {',
+      '    screens.forEach(function(screen){ screen.hidden = screen.getAttribute("data-pv-screen") !== id; });',
+      '    links.forEach(function(link){ link.setAttribute("aria-current", link.getAttribute("data-pv-target") === id ? "true" : "false"); });',
+      '  }',
+      '  links.forEach(function(link){ link.addEventListener("click", function(){ showScreen(link.getAttribute("data-pv-target")); }); });',
+      '  Array.prototype.slice.call(document.querySelectorAll("[data-fw-screen]")).forEach(function(block){',
+      '    block.addEventListener("click", function(){ var id = block.getAttribute("data-fw-screen"); if (id) showScreen(id); });',
+      '  });',
+      '  var modeButtons = Array.prototype.slice.call(document.querySelectorAll("[data-pv-mode]"));',
+      '  modeButtons.forEach(function(button){',
+      '    button.addEventListener("click", function(){',
+      '      var mode = button.getAttribute("data-pv-mode");',
+      '      document.body.setAttribute("data-preview-mode", mode);',
+      '      modeButtons.forEach(function(other){ other.setAttribute("aria-pressed", other === button ? "true" : "false"); });',
+      '    });',
+      '  });',
+      '})();'
+    ].join(NL);
     return '<!doctype html>' + NL +
       '<html lang="es">' + NL +
       '<head>' + NL +
@@ -2375,11 +2359,25 @@ export const CLIENT_JS = `
       '<meta name="viewport" content="width=device-width, initial-scale=1" />' + NL +
       '<title>' + escHtml(name || slug) + '</title>' + NL +
       '<link rel="stylesheet" href="styles.css" />' + NL +
+      '<style>' + NL + previewShellCss() + NL + '</style>' + NL +
       '</head>' + NL +
-      '<body>' + NL +
-      '<div id="page" data-design="' + escHtml(slug) + '">' + NL +
-      body + NL +
+      '<body data-preview-mode="design" data-design="' + escHtml(slug) + '">' + NL +
+      '<div class="pv-app">' + NL +
+      '<aside class="pv-sidebar">' + NL +
+      '<header class="pv-brand"><span class="pv-name">' + escHtml(name || slug) + '</span><span class="pv-sub">' + list.length + ' pantallas</span></header>' + NL +
+      '<nav class="pv-nav" aria-label="Pantallas">' + NL + navHtml + NL + '</nav>' + NL +
+      '</aside>' + NL +
+      '<main class="pv-main">' + NL +
+      '<div class="pv-top"><div class="pv-mode" role="group" aria-label="Modo de preview">' +
+      '<button type="button" class="pv-mode-btn" data-pv-mode="design" aria-pressed="true">Diseño</button>' +
+      '<button type="button" class="pv-mode-btn" data-pv-mode="app" aria-pressed="false">App</button>' +
+      '</div></div>' + NL +
+      '<div class="pv-stage"><div class="pv-frame">' + NL +
+      screensHtml + NL +
+      '</div></div>' + NL +
+      '</main>' + NL +
       '</div>' + NL +
+      '<' + 'script>' + NL + script + NL + '<' + '/script>' + NL +
       '</body>' + NL +
       '</html>' + NL;
   }
@@ -2635,66 +2633,6 @@ export const CLIENT_JS = `
     return form;
   }
 
-  function renderDesignMineBlock() {
-    var section = el('section', { class: 'design-mine', dataset: { designMine: '' } });
-    var count = state.designs ? String(state.designs.length) : '—';
-    section.appendChild(el('header', { class: 'design-mine__head' }, [
-      el('div', { class: 'design-mine__heading' }, [
-        el('div', { class: 'design-mine__title-row' }, [
-          el('h2', { class: 'design-mine__title', text: 'Mis diseños' }),
-          el('span', { class: 'badge badge--muted design-mine__count', text: count })
-        ]),
-        el('p', { class: 'design-mine__hint', text: 'Viven en design/<slug>/ con index.html, styles.css, design.json y assets/.' })
-      ]),
-      el('button', {
-        type: 'button',
-        class: 'btn btn--primary',
-        text: 'Nuevo diseño',
-        dataset: { newDesign: '' },
-        onclick: function () {
-          state.designNewOpen = true;
-          state.designNewError = null;
-          if (state.view === 'design' && state.designMode === 'ver') renderDesignDetail();
-          else render();
-        }
-      })
-    ]));
-    if (state.designNewOpen) section.appendChild(renderDesignNewForm());
-    if (state.designsActionError) {
-      section.appendChild(el('p', { class: 'design-mine__error', role: 'alert', text: state.designsActionError }));
-    }
-    if (state.designsError && !state.designs) {
-      section.appendChild(el('p', { class: 'design-mine__error', role: 'alert', text: state.designsError.message || 'No se pudieron leer los diseños.' }));
-    } else if (!state.designs) {
-      section.appendChild(el('p', { class: 'loading', text: 'Leyendo mis diseños…' }));
-    } else if (!state.designs.length) {
-      section.appendChild(el('div', { class: 'design-mine__empty' }, [
-        el('span', {
-          class: 'design-mine__empty-icon',
-          'aria-hidden': 'true',
-          html: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M8 4.5v15"/><path d="M12 12.5h5M12 15.5h3"/></svg>'
-        }),
-        el('p', { class: 'design-mine__empty-title', text: 'Todavía no tenés diseños' }),
-        el('p', { class: 'design-mine__empty-text', text: 'Creá tu primer diseño para armarlo con bloques, estilos y el sistema de diseño del proyecto.' }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn--primary',
-          text: 'Crear el primero',
-          onclick: function () {
-            state.designNewOpen = true;
-            state.designNewError = null;
-            renderDesignDetail();
-          }
-        })
-      ]));
-    } else {
-      var grid = el('div', { class: 'design-mine__grid' });
-      state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
-      section.appendChild(grid);
-    }
-    return section;
-  }
-
   function renderDesignPicker() {
     var section = el('section', { class: 'design-picker', 'data-design-picker': '' });
     var heading = el('header', { class: 'design-picker__head' }, [
@@ -2702,10 +2640,8 @@ export const CLIENT_JS = `
         el('p', { class: 'doc-head__path', text: 'design/' }),
         el('h1', { class: 'design-picker__title', text: 'Editor de diseños' }),
         el('p', { class: 'design-picker__subtitle', text: 'Elegí un diseño para editar o creá uno nuevo.' })
-      ])
-    ]);
-    if (state.designs && state.designs.length) {
-      heading.appendChild(el('button', {
+      ]),
+      el('button', {
         type: 'button',
         class: 'btn btn--primary',
         text: 'Nuevo diseño',
@@ -2715,8 +2651,8 @@ export const CLIENT_JS = `
           state.designNewError = null;
           renderDesignDetail();
         }
-      }));
-    }
+      })
+    ]);
     section.appendChild(heading);
     if (state.designsActionError) {
       section.appendChild(el('p', { class: 'design-mine__error', role: 'alert', text: state.designsActionError }));
@@ -2738,9 +2674,19 @@ export const CLIENT_JS = `
           html: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M8 4.5v15"/><path d="M12 12.5h5M12 15.5h3"/></svg>'
         }),
         el('p', { class: 'design-mine__empty-title', text: 'Todavía no tenés diseños' }),
-        el('p', { class: 'design-mine__empty-text', text: 'Creá tu primer diseño para empezar a editarlo con bloques, estilos y el sistema de diseño del proyecto.' })
+        el('p', { class: 'design-mine__empty-text', text: 'Creá tu primer diseño para empezar a editarlo con bloques, estilos y el sistema de diseño del proyecto.' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--primary',
+          text: 'Crear el primero',
+          onclick: function () {
+            state.designNewOpen = true;
+            state.designNewError = null;
+            renderDesignDetail();
+          }
+        })
       ]));
-      section.appendChild(el('div', { class: 'design-picker__form' }, [renderDesignNewForm()]));
+      if (state.designNewOpen) section.appendChild(el('div', { class: 'design-picker__form' }, [renderDesignNewForm()]));
       return section;
     }
     if (state.designNewOpen) section.appendChild(renderDesignNewForm());
@@ -2833,12 +2779,7 @@ export const CLIENT_JS = `
   }
 
   function setDesignMode(mode) {
-    if (mode === 'editor') {
-      var slug = readLastDesignSlug();
-      navigate('#/design/editor' + (slug ? '/' + encodeURIComponent(slug) : ''));
-      return;
-    }
-    navigate('#/design');
+    navigate(mode === 'editor' ? '#/design/editor' : '#/design');
   }
 
   function resetEditorState(slug) {
@@ -2849,10 +2790,14 @@ export const CLIENT_JS = `
       createdAt: null,
       updatedAt: null,
       blocks: [],
+      screens: [],
+      activeScreenId: null,
       selectedId: null,
       viewport: 'desktop',
       leftTab: 'blocks',
-      rightTab: 'styles',
+      leftMode: 'edit',
+      leftCollapsed: false,
+      rightCollapsed: false,
       assets: [],
       undo: [],
       redo: [],
@@ -2863,13 +2808,125 @@ export const CLIENT_JS = `
       loaded: false,
       loadError: null,
       assetError: null,
-      assetUploading: false,
-      ai: { messages: [], loading: false, error: null }
+      assetUploading: false
     };
   }
 
   function fetchDesignFile(slug, path) {
     return fetchJson('/api/designs/file?slug=' + encodeURIComponent(slug) + '&path=' + encodeURIComponent(path));
+  }
+
+  function newEditorScreenId() {
+    return 'pantalla-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function normalizeEditorScreens(rawScreens, fallbackBlocks) {
+    var out = [];
+    var seen = {};
+    if (Array.isArray(rawScreens)) {
+      rawScreens.forEach(function (entry, index) {
+        if (!entry || typeof entry !== 'object') return;
+        var id = typeof entry.id === 'string' && entry.id.trim() ? entry.id.trim() : ('pantalla-' + (index + 1));
+        var base = id;
+        var suffix = 2;
+        while (seen[id]) { id = base + '-' + suffix; suffix += 1; }
+        seen[id] = true;
+        var screen = {
+          id: id,
+          name: typeof entry.name === 'string' && entry.name.trim() ? entry.name.trim() : ('Pantalla ' + (index + 1)),
+          blocks: Array.isArray(entry.blocks) ? entry.blocks : []
+        };
+        if (typeof entry.group === 'string' && entry.group.trim()) screen.group = entry.group.trim();
+        out.push(screen);
+      });
+    }
+    if (!out.length) {
+      out.push({
+        id: 'inicio',
+        name: 'Inicio',
+        group: 'General',
+        blocks: Array.isArray(fallbackBlocks) ? fallbackBlocks : []
+      });
+    }
+    return out;
+  }
+
+  function activeEditorScreen(ed) {
+    if (!ed || !Array.isArray(ed.screens) || !ed.screens.length) return null;
+    var found = null;
+    ed.screens.forEach(function (screen) { if (screen.id === ed.activeScreenId) found = screen; });
+    return found || ed.screens[0];
+  }
+
+  function syncActiveScreenBlocks(ed) {
+    var screen = activeEditorScreen(ed);
+    if (screen) {
+      screen.blocks = Array.isArray(ed.blocks) ? ed.blocks : [];
+      ed.activeScreenId = screen.id;
+    }
+  }
+
+  function setEditorActiveScreen(ed, screenId) {
+    if (!ed) return;
+    syncActiveScreenBlocks(ed);
+    if (!Array.isArray(ed.screens) || !ed.screens.length) {
+      ed.screens = normalizeEditorScreens([], ed.blocks);
+    }
+    var target = null;
+    ed.screens.forEach(function (screen) { if (screen.id === screenId) target = screen; });
+    if (!target) target = ed.screens[0];
+    ed.activeScreenId = target.id;
+    if (!Array.isArray(target.blocks)) target.blocks = [];
+    ed.blocks = target.blocks;
+    ed.selectedId = null;
+  }
+
+  function switchEditorScreen(ed, screenId) {
+    if (!ed) return;
+    setEditorActiveScreen(ed, screenId);
+    scanEditorAssets(ed);
+    markEditorDirty(ed);
+    renderDesignEditor();
+  }
+
+  function addEditorScreen(ed) {
+    if (!ed) return;
+    syncActiveScreenBlocks(ed);
+    var screen = {
+      id: newEditorScreenId(),
+      name: 'Pantalla ' + (ed.screens.length + 1),
+      group: 'General',
+      blocks: []
+    };
+    ed.screens.push(screen);
+    ed.activeScreenId = screen.id;
+    ed.blocks = screen.blocks;
+    ed.selectedId = null;
+    markEditorDirty(ed);
+    renderDesignEditor();
+  }
+
+  function cloneScreensSnapshot(screens) {
+    return JSON.parse(JSON.stringify(screens || []));
+  }
+
+  function editorScreensSnapshot(ed) {
+    syncActiveScreenBlocks(ed);
+    return cloneScreensSnapshot(ed.screens);
+  }
+
+  function allEditorBlocks(ed) {
+    var out = [];
+    if (!ed) return out;
+    syncActiveScreenBlocks(ed);
+    if (Array.isArray(ed.screens) && ed.screens.length) {
+      ed.screens.forEach(function (screen) {
+        (screen.blocks || []).forEach(function (block) { out.push(block); });
+      });
+    } else {
+      (ed.blocks || []).forEach(function (block) { out.push(block); });
+    }
+    return out;
   }
 
   function findEditorAsset(ed, path) {
@@ -2896,7 +2953,11 @@ export const CLIENT_JS = `
         visit(block.children);
       });
     };
-    visit(ed.blocks);
+    if (Array.isArray(ed.screens) && ed.screens.length) {
+      ed.screens.forEach(function (screen) { visit(screen.blocks); });
+    } else {
+      visit(ed.blocks);
+    }
   }
 
   function editorCurrentSystem(ed) {
@@ -2950,7 +3011,17 @@ export const CLIENT_JS = `
         ed.designSystem = typeof raw.designSystem === 'string' && raw.designSystem ? raw.designSystem : null;
         ed.createdAt = typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString();
         ed.updatedAt = typeof raw.updatedAt === 'string' ? raw.updatedAt : null;
-        ed.blocks = Array.isArray(raw.blocks) ? raw.blocks : [];
+        var storedBlocks = Array.isArray(raw.blocks) ? raw.blocks : [];
+        ed.screens = normalizeEditorScreens(raw.screens, storedBlocks);
+        var storedActive =
+          typeof raw.activeScreenId === 'string' &&
+          ed.screens.some(function (screen) { return screen.id === raw.activeScreenId; })
+            ? raw.activeScreenId
+            : ed.screens[0].id;
+        ed.activeScreenId = storedActive;
+        ed.screens.forEach(function (screen) { ensureDesignIds(screen.blocks || []); });
+        var activeStored = activeEditorScreen(ed);
+        ed.blocks = activeStored ? activeStored.blocks : storedBlocks;
         ensureDesignIds(ed.blocks);
         ed.loaded = true;
         ed.loadError = null;
@@ -2964,6 +3035,47 @@ export const CLIENT_JS = `
         renderDesignEditor();
       }
     });
+  }
+
+  function refreshDesignEditorFromServer() {
+    if (document.hidden || state.view !== 'design') return;
+    var ed = state.editor;
+    var activeEditor = !!(
+      ed &&
+      ed.slug &&
+      ed.loaded &&
+      state.designMode === 'editor' &&
+      state.designEditorSlug === ed.slug
+    );
+    if (activeEditor && (ed.saveState !== 'saved' || ed.saveTimer)) return;
+    fetchJson('/api/designs').then(function (data) {
+      var designs = data && Array.isArray(data.designs) ? data.designs : [];
+      state.designs = designs;
+      if (state.designMode === 'ver') refreshDesignViews();
+      if (
+        !activeEditor ||
+        state.view !== 'design' ||
+        state.designMode !== 'editor' ||
+        state.editor !== ed ||
+        !ed.loaded ||
+        ed.saveState !== 'saved' ||
+        ed.saveTimer
+      ) {
+        return;
+      }
+      var summary = null;
+      designs.forEach(function (entry) {
+        if (entry && entry.slug === ed.slug) summary = entry;
+      });
+      if (!summary) return;
+      var changed =
+        summary.updatedAt !== ed.updatedAt ||
+        summary.name !== ed.name ||
+        (summary.designSystem || null) !== (ed.designSystem || null);
+      if (!changed) return;
+      state.editor = null;
+      ensureDesignEditorLoaded(ed.slug);
+    }, function () {});
   }
 
   function saveStateText(ed) {
@@ -3060,13 +3172,17 @@ export const CLIENT_JS = `
     left.appendChild(el('button', {
       type: 'button',
       class: 'btn btn--ghost design-editor__back',
-      'aria-label': 'Volver a Ver',
-      title: 'Volver a Ver',
+      'aria-label': 'Volver a Mis diseños',
+      title: 'Volver a Mis diseños',
       dataset: { editorBack: '' },
-      onclick: function () { navigate('#/design'); }
+      onclick: function () {
+        state.designNewOpen = false;
+        state.designNewError = null;
+        clearLastDesignSlug();
+        navigate('#/design/editor');
+      }
     }, [
-      el('span', { class: 'design-editor__btn-icon', 'aria-hidden': 'true', html: backIcon }),
-      el('span', { text: 'Volver a Ver' })
+      el('span', { class: 'design-editor__btn-icon', 'aria-hidden': 'true', html: backIcon })
     ]));
     var nameInput = el('input', {
       class: 'design-input design-editor__name',
@@ -3202,6 +3318,8 @@ export const CLIENT_JS = `
       return;
     }
     host.hidden = false;
+    host.dataset.leftCollapsed = state.editor && state.editor.leftCollapsed ? 'true' : 'false';
+    host.dataset.rightCollapsed = state.editor && state.editor.rightCollapsed ? 'true' : 'false';
     var toolbar = q('[data-editor-toolbar]', host);
     var left = q('[data-editor-left]', host);
     var right = q('[data-editor-right]', host);
@@ -3238,8 +3356,102 @@ export const CLIENT_JS = `
     updateEditorSaveState(ed);
   }
 
+  function renderEditorScreensPanel(container, ed) {
+    var panel = el('div', { class: 'design-panel design-screens-panel' });
+    panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Pantallas del diseño. Tocá una para editarla.' }));
+    panel.appendChild(el('button', {
+      type: 'button',
+      class: 'btn btn--ghost btn--sm design-screens__add',
+      text: 'Nueva pantalla',
+      'data-editor-add-screen': '',
+      onclick: function () { addEditorScreen(ed); }
+    }));
+    var groups = [];
+    var groupMap = {};
+    (ed.screens || []).forEach(function (screen) {
+      var groupName = screen.group || 'Pantallas';
+      if (!groupMap[groupName]) {
+        groupMap[groupName] = { name: groupName, screens: [] };
+        groups.push(groupMap[groupName]);
+      }
+      groupMap[groupName].screens.push(screen);
+    });
+    groups.forEach(function (group) {
+      var section = el('section', { class: 'design-screens__group' });
+      section.appendChild(el('p', { class: 'design-screens__group-title', text: group.name }));
+      group.screens.forEach(function (screen) {
+        var active = screen.id === ed.activeScreenId;
+        section.appendChild(el('button', {
+          type: 'button',
+          class: 'design-screen-row',
+          'aria-current': active ? 'true' : 'false',
+          title: screen.name || screen.id,
+          dataset: { editorScreenId: screen.id },
+          onclick: function () { switchEditorScreen(ed, screen.id); }
+        }, [
+          el('span', { class: 'design-screen-row__mark', 'aria-hidden': 'true', text: '–' }),
+          el('span', { class: 'design-screen-row__name', text: screen.name || screen.id }),
+          el('span', { class: 'design-screen-row__count', text: String((screen.blocks || []).length) })
+        ]));
+      });
+      panel.appendChild(section);
+    });
+    container.appendChild(panel);
+  }
+
   function renderEditorLeft(container, ed) {
-    var tabs = el('div', { class: 'design-editor__tabs', role: 'tablist', 'aria-label': 'Panel izquierdo' });
+    if (ed.leftCollapsed) {
+      container.appendChild(el('button', {
+        type: 'button',
+        class: 'btn btn--ghost design-editor__panel-toggle design-editor__left-expand',
+        'aria-label': 'Expandir panel de bloques',
+        title: 'Expandir panel',
+        'data-editor-left-toggle': '',
+        text: '›',
+        onclick: function () {
+          ed.leftCollapsed = false;
+          renderDesignEditor();
+        }
+      }));
+      return;
+    }
+    var modeTabs = el('div', { class: 'design-editor__tabs design-editor__left-modes', role: 'tablist', 'aria-label': 'Modo del panel izquierdo' });
+    [
+      { id: 'edit', label: 'Edición' },
+      { id: 'navigation', label: 'Navegación' }
+    ].forEach(function (tab) {
+      var active = (ed.leftMode || 'edit') === tab.id;
+      modeTabs.appendChild(el('button', {
+        type: 'button',
+        class: 'design-editor__tab',
+        role: 'tab',
+        'aria-selected': active ? 'true' : 'false',
+        dataset: { editorLeftMode: tab.id },
+        text: tab.label,
+        onclick: function () {
+          ed.leftMode = tab.id;
+          renderDesignEditor();
+        }
+      }));
+    });
+    modeTabs.appendChild(el('button', {
+      type: 'button',
+      class: 'btn btn--ghost design-editor__panel-toggle',
+      'aria-label': 'Colapsar panel de bloques',
+      title: 'Colapsar panel',
+      'data-editor-left-toggle': '',
+      text: '‹',
+      onclick: function () {
+        ed.leftCollapsed = true;
+        renderDesignEditor();
+      }
+    }));
+    container.appendChild(modeTabs);
+    if ((ed.leftMode || 'edit') === 'navigation') {
+      renderEditorScreensPanel(container, ed);
+      return;
+    }
+    var tabs = el('div', { class: 'design-editor__tabs design-editor__subtabs', role: 'tablist', 'aria-label': 'Panel izquierdo' });
     [
       { id: 'blocks', label: 'Bloques' },
       { id: 'layers', label: 'Capas' },
@@ -3539,34 +3751,36 @@ export const CLIENT_JS = `
   }
 
   function renderEditorRight(container, ed) {
-    var tabs = el('div', { class: 'design-editor__tabs', role: 'tablist', 'aria-label': 'Panel derecho' });
-    tabs.appendChild(el('button', {
-      type: 'button',
-      class: 'design-editor__tab',
-      role: 'tab',
-      'aria-selected': ed.rightTab === 'ai' ? 'false' : 'true',
-      dataset: { editorRightTab: 'styles' },
-      text: 'Estilos',
-      onclick: function () {
-        ed.rightTab = 'styles';
-        renderDesignEditor();
-      }
-    }));
-    tabs.appendChild(el('button', {
-      type: 'button',
-      class: 'design-editor__tab',
-      role: 'tab',
-      'aria-selected': ed.rightTab === 'ai' ? 'true' : 'false',
-      dataset: { editorRightTab: 'ai' },
-      text: 'IA',
-      onclick: function () {
-        ed.rightTab = 'ai';
-        renderDesignEditor();
-      }
-    }));
-    container.appendChild(tabs);
-    if (ed.rightTab === 'ai') renderEditorAiPanel(container, ed);
-    else renderEditorInspector(container, ed);
+    if (ed.rightCollapsed) {
+      container.appendChild(el('button', {
+        type: 'button',
+        class: 'btn btn--ghost design-editor__panel-toggle design-editor__right-expand',
+        'aria-label': 'Expandir panel de estilos',
+        title: 'Expandir panel',
+        'data-editor-right-toggle': '',
+        text: '‹',
+        onclick: function () {
+          ed.rightCollapsed = false;
+          renderDesignEditor();
+        }
+      }));
+      return;
+    }
+    container.appendChild(el('div', { class: 'design-editor__tabs design-editor__right-head', role: 'toolbar', 'aria-label': 'Panel derecho' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn btn--ghost design-editor__panel-toggle',
+        'aria-label': 'Colapsar panel de estilos',
+        title: 'Colapsar panel',
+        'data-editor-right-toggle': '',
+        text: '›',
+        onclick: function () {
+          ed.rightCollapsed = true;
+          renderDesignEditor();
+        }
+      })
+    ]));
+    renderEditorInspector(container, ed);
   }
 
   function renderEditorInspector(container, ed) {
@@ -3751,281 +3965,6 @@ export const CLIENT_JS = `
     container.appendChild(panel);
   }
 
-  function openAiConfig() {
-    state.aiConfigOpen = true;
-    var details = q('[data-ai-config]');
-    if (details) {
-      details.open = true;
-      if (details.scrollIntoView) details.scrollIntoView({ block: 'nearest' });
-    }
-    var input = q('[data-ai-api-key]');
-    if (input) input.focus();
-  }
-
-  function saveAiConfig(next, ed) {
-    try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(next)); } catch (error) {}
-    state.aiConfigOpen = false;
-    if (ed && ed.ai && ed.ai.error && ed.ai.error.code === 'ai_not_configured') ed.ai.error = null;
-    renderDesignEditor();
-  }
-
-  function clearAiConfig(ed) {
-    try { localStorage.removeItem(AI_CONFIG_KEY); } catch (error) {}
-    state.aiConfigOpen = true;
-    if (ed && ed.ai) ed.ai.error = null;
-    renderDesignEditor();
-  }
-
-  function renderEditorAiPanel(container, ed) {
-    var panel = el('div', { class: 'design-chat' });
-    var system = editorCurrentSystem(ed);
-    var systemName = system ? designSystemLabel(system) : 'Sin sistema';
-    var selected = ed.selectedId ? findDesignBlock(ed.blocks, ed.selectedId) : null;
-    var selectionLabel = selected ? 'Selección: ' + designBlockLabel(selected.type) : 'Documento completo';
-    panel.appendChild(el('div', { class: 'design-chat__context' }, [
-      el('span', { class: 'design-chat__context-chip', title: 'Sistema de diseño del documento', text: 'Sistema: ' + systemName }),
-      el('span', {
-        class: 'design-chat__context-chip',
-        title: selected ? 'Bloque ' + selected.id : 'Todo el documento',
-        text: selectionLabel
-      })
-    ]));
-    var messages = el('div', { class: 'design-chat__messages', 'aria-live': 'polite' });
-    if (!ed.ai.messages.length && !ed.ai.loading) {
-      messages.appendChild(el('p', { class: 'design-chat__empty', text: 'Pedile a la IA que arme o ajuste el diseño usando el sistema de diseño elegido.' }));
-    }
-    ed.ai.messages.forEach(function (message) {
-      var role = message.role === 'user' ? 'user' : 'assistant';
-      messages.appendChild(el('div', { class: 'design-chat__msg design-chat__msg--' + role }, [
-        el('p', { class: 'design-chat__text', text: message.content })
-      ]));
-    });
-    if (ed.ai.loading) {
-      messages.appendChild(el('p', { class: 'design-chat__loading' }, [
-        el('span', { text: 'Pensando…' }),
-        el('span', { class: 'design-chat__dots', 'aria-hidden': 'true' }, [
-          el('span', { class: 'design-chat__dot' }),
-          el('span', { class: 'design-chat__dot' }),
-          el('span', { class: 'design-chat__dot' })
-        ])
-      ]));
-    }
-    panel.appendChild(messages);
-    if (ed.ai.error) {
-      var isNotConfigured = ed.ai.error.code === 'ai_not_configured';
-      var notice = el('div', {
-        class: 'design-chat__notice' + (isNotConfigured ? ' design-chat__notice--warning' : ' design-chat__notice--error'),
-        role: 'alert'
-      });
-      notice.appendChild(el('p', {
-        class: 'design-chat__notice-title',
-        text: isNotConfigured ? 'IA no configurada' : 'No se pudo contactar a la IA'
-      }));
-      notice.appendChild(el('p', {
-        class: 'design-chat__notice-text',
-        text: isNotConfigured
-          ? (ed.ai.error.message || 'Configurá el proveedor de IA abajo para chatear.')
-          : (ed.ai.error.message || 'Intentá de nuevo en unos segundos.')
-      }));
-      panel.appendChild(notice);
-    }
-    var storedConfig = readAiConfig();
-    var configured = aiConfigReady(storedConfig);
-    if (!configured) {
-      panel.appendChild(el('div', { class: 'design-chat__setup-hint' }, [
-        el('span', { class: 'design-chat__setup-text', text: 'IA sin configurar — pegá tu API key y guardá' }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn--ghost btn--sm design-chat__setup-btn',
-          text: 'Configurar IA',
-          'data-ai-configure': '',
-          onclick: function () { openAiConfig(); }
-        })
-      ]));
-    }
-    var promptInput = el('textarea', {
-      class: 'design-input design-chat__input',
-      rows: '2',
-      placeholder: 'Describí el cambio que querés…',
-      'aria-label': 'Mensaje para la IA'
-    });
-    var chips = el('div', { class: 'design-chat__chips' });
-    ['Hero con título, texto y botón', 'Tres tarjetas de features', 'Mejorá la tipografía'].forEach(function (chipText) {
-      chips.appendChild(el('button', {
-        type: 'button',
-        class: 'design-chat__chip',
-        text: chipText,
-        onclick: function () {
-          promptInput.value = chipText;
-          promptInput.focus();
-        }
-      }));
-    });
-    panel.appendChild(chips);
-    var form = el('form', {
-      class: 'design-chat__form',
-      onsubmit: function (event) {
-        event.preventDefault();
-        sendDesignAi(promptInput.value);
-      }
-    });
-    form.appendChild(promptInput);
-    form.appendChild(el('div', { class: 'design-chat__actions' }, [
-      el('button', {
-        type: 'button',
-        class: 'btn btn--ghost btn--sm design-chat__clear',
-        text: 'Limpiar chat',
-        disabled: ed.ai.loading ? 'disabled' : null,
-        onclick: function () { clearDesignAi(); }
-      }),
-      el('button', {
-        type: 'submit',
-        class: 'btn btn--primary btn--sm design-chat__send',
-        text: 'Enviar',
-        disabled: ed.ai.loading ? 'disabled' : null,
-        'aria-busy': ed.ai.loading ? 'true' : 'false'
-      })
-    ]));
-    panel.appendChild(form);
-
-    var config = storedConfig || { provider: 'openai', apiKey: '', model: '', baseUrl: '' };
-    var provider = aiProviderInfo(config.provider);
-    var configDetails = el('details', {
-      class: 'design-ai-config',
-      'data-ai-config': '',
-      open: state.aiConfigOpen ? 'open' : null
-    });
-    configDetails.appendChild(el('summary', { class: 'design-ai-config__summary' }, [
-      el('span', { class: 'design-ai-config__summary-title', text: 'Configuración de IA' }),
-      el('span', {
-        class: 'design-ai-config__status' + (configured ? ' design-ai-config__status--ready' : ''),
-        'data-ai-status': '',
-        text: aiConfigStatus(config)
-      })
-    ]));
-    var providerSelect = el('select', {
-      class: 'design-input design-ai-config__select',
-      'aria-label': 'Proveedor de IA',
-      'data-ai-provider': ''
-    });
-    AI_PROVIDERS.forEach(function (entry) {
-      providerSelect.appendChild(el('option', { value: entry.id, text: entry.label }));
-    });
-    providerSelect.value = provider.id;
-    var apiKeyInput = el('input', {
-      class: 'design-input design-ai-config__key',
-      type: 'password',
-      placeholder: 'Pegá tu API key',
-      autocomplete: 'off',
-      spellcheck: 'false',
-      'aria-label': 'API key',
-      'data-ai-api-key': ''
-    });
-    apiKeyInput.value = config.apiKey || '';
-    var keyToggle = el('button', {
-      type: 'button',
-      class: 'btn btn--ghost btn--sm design-ai-config__toggle',
-      text: 'Mostrar',
-      'aria-label': 'Mostrar API key',
-      'data-ai-key-toggle': '',
-      onclick: function () {
-        var visible = apiKeyInput.type === 'text';
-        apiKeyInput.type = visible ? 'password' : 'text';
-        keyToggle.textContent = visible ? 'Mostrar' : 'Ocultar';
-        keyToggle.setAttribute('aria-label', visible ? 'Mostrar API key' : 'Ocultar API key');
-      }
-    });
-    var modelInput = el('input', {
-      class: 'design-input design-ai-config__model',
-      type: 'text',
-      placeholder: provider.placeholder,
-      autocomplete: 'off',
-      spellcheck: 'false',
-      'aria-label': 'Modelo',
-      'data-ai-model': ''
-    });
-    modelInput.value = config.model || '';
-    var modelHint = el('span', {
-      class: 'design-field__hint',
-      text: provider.defaultModel ? 'Por defecto: ' + provider.defaultModel : 'Modelo libre para tu proveedor'
-    });
-    var baseUrlInput = el('input', {
-      class: 'design-input design-ai-config__base',
-      type: 'text',
-      placeholder: 'http://localhost:11434/v1',
-      autocomplete: 'off',
-      spellcheck: 'false',
-      'aria-label': 'Base URL',
-      'data-ai-base-url': ''
-    });
-    baseUrlInput.value = config.baseUrl || '';
-    var baseUrlField = el('label', {
-      class: 'design-field design-ai-config__base-field',
-      hidden: provider.id === 'compatible' ? null : 'hidden'
-    }, [
-      el('span', { class: 'design-field__label', text: 'Base URL' }),
-      baseUrlInput
-    ]);
-    providerSelect.addEventListener('change', function () {
-      var next = aiProviderInfo(providerSelect.value);
-      modelInput.placeholder = next.placeholder;
-      modelHint.textContent = next.defaultModel ? 'Por defecto: ' + next.defaultModel : 'Modelo libre para tu proveedor';
-      baseUrlField.hidden = next.id !== 'compatible';
-    });
-    var configForm = el('form', {
-      class: 'design-ai-config__form',
-      onsubmit: function (event) {
-        event.preventDefault();
-        var chosen = aiProviderInfo(providerSelect.value);
-        var model = modelInput.value.trim();
-        if (!model && chosen.defaultModel) model = chosen.defaultModel;
-        saveAiConfig({
-          provider: chosen.id,
-          apiKey: apiKeyInput.value.trim(),
-          model: model,
-          baseUrl: chosen.id === 'compatible' ? baseUrlInput.value.trim() : ''
-        }, ed);
-      }
-    }, [
-      el('label', { class: 'design-field' }, [
-        el('span', { class: 'design-field__label', text: 'Proveedor' }),
-        providerSelect
-      ]),
-      el('label', { class: 'design-field' }, [
-        el('span', { class: 'design-field__label', text: 'API key' }),
-        el('span', { class: 'design-ai-config__key-row' }, [apiKeyInput, keyToggle])
-      ]),
-      el('label', { class: 'design-field' }, [
-        el('span', { class: 'design-field__label', text: 'Modelo' }),
-        modelInput,
-        modelHint
-      ]),
-      baseUrlField,
-      el('p', {
-        class: 'design-ai-config__note',
-        text: 'Sin configurar también se usan las variables de entorno (OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY).'
-      }),
-      el('div', { class: 'design-ai-config__actions' }, [
-        el('button', { type: 'submit', class: 'btn btn--primary btn--sm', text: 'Guardar configuración' }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn--ghost btn--sm',
-          text: 'Quitar',
-          onclick: function () { clearAiConfig(ed); }
-        })
-      ])
-    ]);
-    configDetails.appendChild(configForm);
-    configDetails.addEventListener('toggle', function () { state.aiConfigOpen = configDetails.open; });
-    panel.appendChild(configDetails);
-
-    container.appendChild(panel);
-    messages.scrollTop = messages.scrollHeight;
-    if (window.requestAnimationFrame) {
-      window.requestAnimationFrame(function () { messages.scrollTop = messages.scrollHeight; });
-    }
-  }
-
   function pushEditorUndo(ed) {
     ed.undo.push(cloneDesignBlocks(ed.blocks));
     if (ed.undo.length > 50) ed.undo.shift();
@@ -4053,16 +3992,21 @@ export const CLIENT_JS = `
     ed.saveError = null;
     updateEditorSaveState(ed);
     var now = new Date().toISOString();
+    syncActiveScreenBlocks(ed);
+    var screensSnapshot = cloneScreensSnapshot(ed.screens);
+    var allBlocks = allEditorBlocks(ed);
     var documentJson = {
       name: ed.name || ed.slug,
       designSystem: ed.designSystem || null,
       createdAt: ed.createdAt || now,
       updatedAt: now,
-      blocks: ed.blocks
+      blocks: ed.blocks,
+      screens: screensSnapshot,
+      activeScreenId: ed.activeScreenId
     };
     var files = [
-      { path: 'index.html', content: generateDesignHtml(ed.slug, ed.name || ed.slug, ed.blocks) },
-      { path: 'styles.css', content: designExportCss(editorCurrentSystem(ed), ed.blocks) },
+      { path: 'index.html', content: generateDesignHtml(ed.slug, ed.name || ed.slug, ed.blocks, screensSnapshot, ed.activeScreenId) },
+      { path: 'styles.css', content: designExportCss(editorCurrentSystem(ed), allBlocks) },
       { path: 'design.json', content: JSON.stringify(documentJson, null, 2) + NL }
     ];
     var chain = Promise.resolve();
@@ -4102,6 +4046,7 @@ export const CLIENT_JS = `
     ed.redo.push(cloneDesignBlocks(ed.blocks));
     if (ed.redo.length > 50) ed.redo.shift();
     ed.blocks = ed.undo.pop();
+    syncActiveScreenBlocks(ed);
     validateEditorSelection(ed);
     markEditorDirty(ed);
     renderDesignEditor();
@@ -4113,6 +4058,7 @@ export const CLIENT_JS = `
     ed.undo.push(cloneDesignBlocks(ed.blocks));
     if (ed.undo.length > 50) ed.undo.shift();
     ed.blocks = ed.redo.pop();
+    syncActiveScreenBlocks(ed);
     validateEditorSelection(ed);
     markEditorDirty(ed);
     renderDesignEditor();
@@ -4294,63 +4240,6 @@ export const CLIENT_JS = `
       ed.assetError = error && error.message ? error.message : 'No se pudo borrar el asset.';
       renderDesignEditor();
     });
-  }
-
-  function sendDesignAi(prompt) {
-    var ed = state.editor;
-    if (!ed || !ed.slug) return;
-    var text = String(prompt || '').trim();
-    if (!text || ed.ai.loading) return;
-    var history = ed.ai.messages.map(function (message) {
-      return { role: message.role, content: message.content };
-    });
-    var selection = ed.selectedId ? { id: ed.selectedId } : null;
-    var aiConfig = readAiConfig();
-    var body = { slug: ed.slug, prompt: text, history: history, selection: selection };
-    if (aiConfigReady(aiConfig)) {
-      body.provider = aiConfig.provider;
-      body.apiKey = aiConfig.apiKey;
-      body.model = aiConfig.model;
-      body.baseUrl = aiConfig.baseUrl;
-    }
-    ed.ai.error = null;
-    ed.ai.messages.push({ role: 'user', content: text });
-    ed.ai.loading = true;
-    renderDesignEditor();
-    requestJson('/api/designs/ai', {
-      method: 'POST',
-      body: body
-    }).then(function (data) {
-      ed.ai.loading = false;
-      var reply = data && typeof data.reply === 'string' ? data.reply : 'Listo.';
-      ed.ai.messages.push({ role: 'assistant', content: reply });
-      var actions = data && Array.isArray(data.actions) ? data.actions : [];
-      if (actions.length) {
-        pushEditorUndo(ed);
-        ed.blocks = applyDesignAiActions(ed.blocks, actions);
-        ensureDesignIds(ed.blocks);
-        validateEditorSelection(ed);
-        scanEditorAssets(ed);
-        markEditorDirty(ed);
-      }
-      renderDesignEditor();
-    }, function (error) {
-      ed.ai.loading = false;
-      var code = error && error.code ? error.code : (error && error.status === 503 ? 'ai_not_configured' : null);
-      ed.ai.error = {
-        message: error && error.message ? error.message : 'No se pudo contactar a la IA.',
-        code: code
-      };
-      renderDesignEditor();
-    });
-  }
-
-  function clearDesignAi() {
-    var ed = state.editor;
-    if (!ed || ed.ai.loading) return;
-    ed.ai.messages = [];
-    ed.ai.error = null;
-    renderDesignEditor();
   }
 
   function loadSpecDoc() {
@@ -4623,6 +4512,10 @@ export const CLIENT_JS = `
     });
 
     window.addEventListener('hashchange', route);
+    window.addEventListener('focus', refreshDesignEditorFromServer);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) refreshDesignEditorFromServer();
+    });
 
     route();
     bootSkills();

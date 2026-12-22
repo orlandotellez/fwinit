@@ -1,6 +1,6 @@
 /**
  * Shared contract for `fwinit studio`: skills, specs, design systems and the
- * design editor's stored documents, assets and AI actions.
+ * design editor's stored documents and assets.
  *
  * Read routes report the local filesystem; design editor write routes keep
  * every mutation confined to `design/<slug>/` under the project root.
@@ -184,8 +184,16 @@ export interface BlockNode {
   text?: string;
   src?: string;
   alt?: string;
+  screen?: string;
   children?: BlockNode[];
   style?: Record<string, string>;
+}
+
+export interface DesignScreen {
+  id: string;
+  name: string;
+  group?: string;
+  blocks: BlockNode[];
 }
 
 export interface DesignDocument {
@@ -194,6 +202,8 @@ export interface DesignDocument {
   createdAt: string;
   updatedAt: string;
   blocks: BlockNode[];
+  screens?: DesignScreen[];
+  activeScreenId?: string;
 }
 
 export interface DesignSummary {
@@ -206,39 +216,14 @@ export interface DesignSummary {
 
 export interface DesignMeta extends DesignSummary {
   blocks: BlockNode[];
+  screens?: DesignScreen[];
+  activeScreenId?: string;
 }
 
 export interface DesignPaletteToken {
   token: string;
   hex: string;
 }
-
-export type DesignAiAction =
-  | { type: "set_blocks"; blocks: BlockNode[] }
-  | { type: "insert_block"; parentId: string | null; index?: number; block: BlockNode }
-  | {
-      type: "update_block";
-      id: string;
-      patch: { text?: string; style?: Record<string, string>; src?: string; alt?: string };
-    }
-  | { type: "delete_block"; id: string };
-
-export interface DesignAiHistoryMessage {
-  role: "user" | "assistant";
-  content: string;
-}
-
-export interface DesignAiResponse {
-  reply: string;
-  actions: DesignAiAction[];
-  provider: string;
-}
-
-export type DesignAiProviderId =
-  | "openai"
-  | "anthropic"
-  | "openrouter"
-  | "compatible";
 
 export interface DesignSystemEntry {
   id: string;

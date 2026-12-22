@@ -166,9 +166,24 @@ fwinit studio --no-open       # sólo imprime la URL (útil por SSH)
 
 #### Editor de diseños (Design → Editor)
 
-La tab **Design** tiene dos modos: **Ver** (sistema del proyecto + los 8 sistemas + **Mis diseños**) y **Editor**. El editor crea diseños responsive por bloques (`sección`, `contenedor`, `título`, `texto`, `botón`, `campo`, `tarjeta`, `imagen`, `divisor`) con capas, assets (subida de imágenes), inspector atado a los tokens reales del sistema de diseño elegido (paleta y tipografía), viewports escritorio/tablet/móvil, undo/redo y guardado automático en `design/<slug>/` (`design.json`, `index.html`, `styles.css`, `assets/`), más **chat de IA** que devuelve acciones aplicables al documento.
+La tab **Design** tiene dos modos: **Ver** (sistema del proyecto + los 8 sistemas + **Mis diseños**) y **Editor**. El editor crea diseños responsive por bloques (`sección`, `contenedor`, `título`, `texto`, `botón`, `campo`, `tarjeta`, `imagen`, `divisor`) con capas, assets (subida de imágenes), inspector atado a los tokens reales del sistema de diseño elegido (paleta y tipografía), viewports escritorio/tablet/móvil, undo/redo y guardado automático en `design/<slug>/` (`design.json`, `index.html`, `styles.css`, `assets/`).
 
-La IA usa una API con clave en variables de entorno: `OPENAI_API_KEY` (opcional `OPENAI_BASE_URL`, `OPENAI_MODEL`), `ANTHROPIC_API_KEY` (opcional `ANTHROPIC_MODEL`) o el override `FWINIT_AI_API_KEY` / `FWINIT_AI_BASE_URL` / `FWINIT_AI_MODEL`. Sin clave, el chat responde con el aviso de configuración. La vista previa/exportación queda en `/design-preview/<slug>/index.html`.
+La vista previa/exportación queda en `/design-preview/<slug>/index.html`.
+
+#### Conectar Gentle Shell GPUI y OpenCode por MCP
+
+El Studio expone un servidor MCP local por stdio para que los agentes que ya usás en la terminal (Gentle Shell GPUI/Pi y OpenCode) entiendan el sistema de diseño del proyecto y operen sobre los diseños sin cargar claves de IA en el Studio:
+
+```bash
+fwinit studio connect            # conecta Gentle Shell/Pi y OpenCode en el proyecto
+fwinit studio connect --agent opencode
+fwinit studio connect --agent gentle-shell
+fwinit studio mcp --project .    # servidor MCP que lanzan los agentes
+```
+
+`connect` escribe o actualiza de forma idempotente `.pi/mcp.json` (servidor `fwinit-studio` para Gentle Shell/Pi, que se lee al aceptar el proyecto como confiable) y `opencode.json` del proyecto (para OpenCode), preservando el resto de la configuración. También crea o actualiza un bloque administrado en `AGENTS.md` con las instrucciones para que ambos agentes usen siempre el MCP, respeten el sistema de diseño y guarden con `write_design` sin que haga falta repetírselo en cada pedido. Reiniciá el agente o abrí una sesión nueva después de conectar.
+
+El MCP `fwinit-studio` entrega contexto con el sistema de diseño activo (paleta, tokens CSS, tipografía, `design/system.md` del proyecto cuando existe y archivos de `design-system/<id>/`) además de las herramientas `studio_context`, `read_design`, `read_design_file`, `read_design_system_file` y `write_design`. `write_design` valida `design/<slug>/design.json`, regenera `styles.css` con los tokens del sistema de diseño e `index.html` con la vista previa multipantalla. Si el Studio está abierto, al volver el foco al navegador recarga el diseño modificado por el agente.
 
 ### Proyecto full stack
 

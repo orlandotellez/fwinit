@@ -15,6 +15,7 @@ import type {
   BlockNode,
   DesignDocument,
   DesignMeta,
+  DesignScreen,
   DesignSummary,
 } from "./types.js";
 
@@ -377,20 +378,57 @@ async function readStoredDesign(design: ResolvedDesign): Promise<StoredDesign> {
   if (!Array.isArray(parsed.blocks)) {
     fail("invalid", "design.json", "design.json debe tener blocks array.");
   }
+  const screens = normalizeStoredScreens(parsed.screens);
+  const activeScreenId =
+    typeof parsed.activeScreenId === "string" && parsed.activeScreenId.trim() !== ""
+      ? parsed.activeScreenId
+      : undefined;
   const designSystem = typeof parsed.designSystem === "string" ? parsed.designSystem : null;
   const fallbackTime = info.mtime.toISOString();
   const createdAt = typeof parsed.createdAt === "string" ? parsed.createdAt : fallbackTime;
   const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : fallbackTime;
-  return {
-    raw: text,
-    document: {
-      name: parsed.name,
-      designSystem,
-      createdAt,
-      updatedAt,
-      blocks: parsed.blocks as BlockNode[],
-    },
+  const document: DesignDocument = {
+    name: parsed.name,
+    designSystem,
+    createdAt,
+    updatedAt,
+    blocks: parsed.blocks as BlockNode[],
   };
+  if (screens !== undefined) document.screens = screens;
+  if (activeScreenId !== undefined) document.activeScreenId = activeScreenId;
+  return { raw: text, document };
+}
+
+function normalizeStoredScreens(value: unknown): DesignScreen[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value)) {
+    fail("invalid", "design.json", "design.json screens debe ser un array.");
+  }
+  const screens: DesignScreen[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry)) {
+      fail("invalid", "design.json", "Cada pantalla debe ser un objeto.");
+    }
+    if (typeof entry.id !== "string" || entry.id.trim() === "") {
+      fail("invalid", "design.json", "Cada pantalla debe tener id string.");
+    }
+    if (typeof entry.name !== "string" || entry.name.trim() === "") {
+      fail("invalid", "design.json", "Cada pantalla debe tener name string.");
+    }
+    if (!Array.isArray(entry.blocks)) {
+      fail("invalid", "design.json", "Cada pantalla debe tener blocks array.");
+    }
+    const screen: DesignScreen = {
+      id: entry.id,
+      name: entry.name,
+      blocks: entry.blocks as BlockNode[],
+    };
+    if (typeof entry.group === "string" && entry.group.trim() !== "") {
+      screen.group = entry.group;
+    }
+    screens.push(screen);
+  }
+  return screens;
 }
 
 async function touchDesignUpdatedAt(design: ResolvedDesign, updatedAt: string): Promise<void> {
@@ -603,6 +641,10 @@ export async function duplicateDesign(
     updatedAt: now,
     blocks: stored.document.blocks,
   };
+  if (stored.document.screens !== undefined) document.screens = stored.document.screens;
+  if (stored.document.activeScreenId !== undefined) {
+    document.activeScreenId = stored.document.activeScreenId;
+  }
   await writeFile(join(dir, "design.json"), `${JSON.stringify(document, null, 2)}\n`, "utf8");
   const resolvedCopy = await resolveDesignDir(projectRoot, slug);
   return toSummary(resolvedCopy, document);
@@ -664,6 +706,11 @@ export async function writeDesignFile(
       fail("invalid", "design.json", "design.json debe tener blocks array.");
     }
     const existing = await readStoredDesign(design).catch(() => null);
+    const screens = normalizeStoredScreens(parsed.screens);
+    const activeScreenId =
+      typeof parsed.activeScreenId === "string" && parsed.activeScreenId.trim() !== ""
+        ? parsed.activeScreenId
+        : undefined;
     const document: DesignDocument = {
       name: parsed.name,
       designSystem:
@@ -677,6 +724,8 @@ export async function writeDesignFile(
       updatedAt: now,
       blocks: parsed.blocks as BlockNode[],
     };
+    if (screens !== undefined) document.screens = screens;
+    if (activeScreenId !== undefined) document.activeScreenId = activeScreenId;
     await writeFile(target, `${JSON.stringify(document, null, 2)}\n`, "utf8");
     return { ok: true, bytes, updatedAt: now };
   }

@@ -1,4 +1,4 @@
-/** Contract of the studio design editor UI: Ver/Editor routes, blocks, inspector, AI chat, persistence and scoped CSS. */
+/** Contract of the studio design editor UI: Ver/Editor routes, blocks, inspector, persistence and scoped CSS. */
 import { describe, expect, test } from "bun:test";
 import { renderStudioHtml } from "./document.js";
 import { CLIENT_JS } from "./client.js";
@@ -108,17 +108,21 @@ describe("Mis diseños in Ver (S1)", () => {
     expect(cssBlock(".design-new-form")).toContain("background:");
   });
 
-  test("shows a Mis diseños empty state and section hierarchy", () => {
-    const block = sourceOf("renderDesignMineBlock");
-    expect(block).toContain("Todavía no tenés diseños");
-    expect(block).toContain("Crear el primero");
-    expect(block).toContain("design-mine__count");
-    expect(block).toContain("Viven en design/<slug>/ con index.html, styles.css, design.json y assets/.");
-    expect(block).toContain("Nuevo diseño");
-    expect(CLIENT_JS).toContain("renderDesignMineBlock()");
-    expect(STUDIO_CSS).toContain(".design-mine__empty");
+  test("Ver omits Mis diseños and lets the project design system span the pane", () => {
+    const detail = sourceOf("renderDesignDetail");
+    expect(detail).not.toContain("renderDesignMineBlock");
+    expect(CLIENT_JS).not.toContain("function renderDesignMineBlock(");
+    expect(STUDIO_CSS).toContain(".view--design[data-design-stage='ver'] [data-design-mine-group]");
+    expect(cssBlock(".view--design[data-design-stage='ver'] [data-design-mine-group]")).toContain("display: none");
+    expect(cssBlock(".design-system-section")).toContain("width: 100%");
+    expect(cssBlock(".design-system-section")).toContain("padding: 0");
+    expect(cssBlock(".design-system-section")).toContain("background: transparent");
+    expect(cssBlock(".design-system-section")).not.toContain("max-width: 1200px");
+    expect(cssBlock(".design-gallery")).toContain("max-width: none");
+    expect(cssBlock(".design-gallery")).not.toContain("max-width: 1200px");
     expect(cssBlock(".design-mine__empty")).toContain("border: 1px dashed");
-    expect(cssBlock(".design-gallery")).toContain("max-width: 1200px");
+    const project = sourceOf("renderProjectDesignDetail");
+    expect(project).not.toMatch(/badge--project[\s\S]*Volver a los sistemas/);
   });
 });
 
@@ -154,8 +158,16 @@ describe("Design rail and editor picker (S1/S2)", () => {
     expect(picker).toContain("Elegí un diseño para editar");
     expect(picker).toContain("renderDesignNewForm()");
     expect(picker).toContain("designMineCard(design)");
-    expect(sourceOf("setDesignMode")).not.toContain("state.designs[0].slug");
-    expect(sourceOf("setDesignMode")).toContain("readLastDesignSlug()");
+    expect(picker).toContain("Todavía no tenés diseños");
+    expect(picker).toContain("Crear el primero");
+    expect(picker).toContain("state.designNewOpen");
+    const form = sourceOf("renderDesignNewForm");
+    expect(form).toContain("Cancelar");
+    expect(form).toContain("state.designNewOpen = false");
+    expect(sourceOf("setDesignMode")).not.toContain("readLastDesignSlug()");
+    expect(sourceOf("setDesignMode")).toContain("#/design/editor");
+    expect(sourceOf("route")).not.toContain("lastHash");
+    expect(sourceOf("route")).toContain("loadDesigns(true)");
     expect(CLIENT_JS).toContain("Volver al selector");
     expect(STUDIO_CSS).toContain(".view--design[data-design-mode='editor'][data-design-stage='editor']");
     expect(cssBlock(".design-picker")).toContain("max-width: 1200px");
@@ -163,9 +175,90 @@ describe("Design rail and editor picker (S1/S2)", () => {
 });
 
 describe("editor toolbar and layout (S2)", () => {
+  test("styles the canvas scrollbar", () => {
+    expect(cssBlock(".design-editor__canvas-area")).toContain("scrollbar-width: thin");
+    expect(cssBlock(".design-editor__canvas-area")).toContain("scrollbar-color: var(--outline-variant) transparent");
+    expect(STUDIO_CSS).toContain(".design-editor__canvas-area::-webkit-scrollbar");
+    expect(STUDIO_CSS).toContain(".design-editor__canvas-area::-webkit-scrollbar-button");
+  });
+
+  test("collapses the left and right panels and hides the status bar while editing", () => {
+    const left = sourceOf("renderEditorLeft");
+    expect(left).toContain("data-editor-left-toggle");
+    expect(left).toContain("ed.leftCollapsed = true");
+    expect(left).toContain("ed.leftCollapsed = false");
+    const right = sourceOf("renderEditorRight");
+    expect(right).toContain("data-editor-right-toggle");
+    expect(right).toContain("ed.rightCollapsed = true");
+    expect(right).toContain("ed.rightCollapsed = false");
+    expect(right).not.toContain("Estilos");
+    const reset = sourceOf("resetEditorState");
+    expect(reset).toContain("leftCollapsed: false");
+    expect(reset).toContain("rightCollapsed: false");
+    const render = sourceOf("renderDesignEditor");
+    expect(render).toContain("host.dataset.leftCollapsed");
+    expect(render).toContain("host.dataset.rightCollapsed");
+    expect(render).toContain("renderEditorRight(right, ed)");
+    expect(cssBlock(".design-editor[data-left-collapsed='true'] .design-editor__body")).toContain("grid-template-columns: 34px");
+    expect(cssBlock(".design-editor[data-right-collapsed='true'] .design-editor__body")).toContain("34px");
+    expect(cssBlock(".design-editor[data-left-collapsed='true'][data-right-collapsed='true'] .design-editor__body")).toContain("grid-template-columns: 34px minmax(0, 1fr) 34px");
+    expect(cssBlock(".design-editor__panel-toggle")).toContain("min-height: 30px");
+    expect(sourceOf("syncShell")).toContain("document.body.dataset.editor");
+    expect(cssBlock("body[data-editor='true'] .statusbar")).toContain("display: none");
+    expect(cssBlock("body[data-editor='true'] .shell")).toContain("padding-bottom: 0");
+  });
+
+  test("renders multiple screens with edit and navigation modes", () => {
+    const left = sourceOf("renderEditorLeft");
+    expect(left).toContain("Edición");
+    expect(left).toContain("Navegación");
+    expect(left).toContain("editorLeftMode");
+    expect(left).toContain("renderEditorScreensPanel(container, ed)");
+    const panel = sourceOf("renderEditorScreensPanel");
+    expect(panel).toContain("Nueva pantalla");
+    expect(panel).toContain("design-screen-row");
+    expect(panel).toContain("switchEditorScreen(ed, screen.id)");
+    expect(panel).toContain("screen.group");
+    expect(sourceOf("ensureDesignEditorLoaded")).toContain("normalizeEditorScreens(raw.screens");
+    expect(sourceOf("ensureDesignEditorLoaded")).toContain("raw.activeScreenId");
+    const save = sourceOf("saveEditor");
+    expect(save).toContain("screens: screensSnapshot");
+    expect(save).toContain("activeScreenId: ed.activeScreenId");
+    expect(save).toContain("generateDesignHtml(ed.slug, ed.name || ed.slug, ed.blocks, screensSnapshot, ed.activeScreenId)");
+    expect(cssBlock(".design-editor__left-modes")).toContain("z-index: 4");
+    expect(cssBlock(".design-screen-row[aria-current='true']")).toContain("background: var(--primary-container)");
+  });
+
+  test("generates a multi-screen preview with sidebar navigation and a full-screen app mode", () => {
+    const preview = sourceOf("generateDesignHtml");
+    expect(preview).toContain("pv-sidebar");
+    expect(preview).toContain("pv-brand");
+    expect(preview).toContain("data-pv-target");
+    expect(preview).toContain("data-pv-screen");
+    expect(preview).toContain("data-pv-mode=\"design\"");
+    expect(preview).toContain("data-pv-mode=\"app\"");
+    expect(preview).toContain("data-fw-screen");
+    expect(preview).toContain("pantallas");
+    const shell = sourceOf("previewShellCss");
+    expect(shell).toContain("body[data-preview-mode=\"app\"] .pv-sidebar{display:none}");
+    expect(shell).not.toContain("max-width:960px");
+    expect(shell).not.toContain("border-radius:24px");
+    expect(shell).not.toContain("box-shadow:0 18px 50px");
+    expect(shell).toContain(".pv-frame{width:100%;max-width:none;");
+    expect(shell).toContain(".pv-stage{flex:1;min-height:0;display:flex;justify-content:center;padding:0;");
+    expect(sourceOf("renderDesignBlockHtml")).toContain("data-fw-screen");
+  });
+
   test("toolbar has back, editable name, system selector, viewports, undo/redo, save state and preview", () => {
     const toolbar = sourceOf("renderEditorToolbar");
-    expect(toolbar).toContain("Volver a Ver");
+    expect(toolbar).not.toContain("Volver a Ver");
+    expect(toolbar).not.toContain("text: 'Mis diseños'");
+    expect(toolbar).not.toContain("editorDesigns");
+    expect(toolbar).toContain("editorBack");
+    expect(toolbar).toContain("Volver a Mis diseños");
+    expect(toolbar).toContain("clearLastDesignSlug()");
+    expect(toolbar).toContain("navigate('#/design/editor')");
+    expect(toolbar).not.toContain("text: 'Volver a Ver'");
     expect(toolbar).toContain("Nombre del diseño");
     expect(toolbar).toContain("Sistema de diseño");
     expect(toolbar).toContain("Escritorio");
@@ -310,7 +403,11 @@ describe("canvas rendering and inspector (S2)", () => {
     expect(render).toContain("addEditorBlock('button')");
     expect(cssBlock(".design-canvas__empty")).toContain("border: 1px dashed");
     expect(cssBlock(".design-editor__canvas-area")).toContain("background: var(--surface-container-high)");
-    expect(cssBlock(".design-canvas__frame .fw-canvas-scope")).toContain("padding:");
+    expect(cssBlock(".design-canvas__frame .fw-canvas-scope")).not.toContain("padding:");
+    expect(STUDIO_CSS).not.toContain(".design-canvas__frame[data-viewport='tablet'] .fw-canvas-scope");
+    expect(STUDIO_CSS).not.toContain(".design-canvas__frame[data-viewport='mobile'] .fw-canvas-scope");
+    expect(CLIENT_JS).not.toContain(".pv-screen{min-height:100%;padding:24px");
+    expect(CLIENT_JS).not.toContain(".pv-screen{padding:24px");
   });
 
   test("inspector exposes token-bound style controls with labels", () => {
@@ -364,81 +461,6 @@ describe("canvas rendering and inspector (S2)", () => {
   });
 });
 
-describe("AI chat panel (S3)", () => {
-  test("shows context chips, compact messages, quick chips, loading state and clear action", () => {
-    const panel = sourceOf("renderEditorAiPanel");
-    expect(panel).toContain("Sistema: ");
-    expect(panel).toContain("Documento completo");
-    expect(panel).toContain("Selección: ");
-    expect(panel).toContain("Hero con título, texto y botón");
-    expect(panel).toContain("Tres tarjetas de features");
-    expect(panel).toContain("Mejorá la tipografía");
-    expect(panel).toContain("Pensando…");
-    expect(panel).toContain("design-chat__dots");
-    expect(panel).toContain("Limpiar chat");
-    expect(panel).toContain("Enviar");
-    expect(panel).toContain("ai_not_configured");
-    expect(panel).toContain("IA no configurada");
-    expect(panel).toContain("OPENAI_API_KEY");
-    expect(panel).toContain("ANTHROPIC_API_KEY");
-    expect(panel).toContain("FWINIT_AI_API_KEY");
-    expect(panel).toContain("design-chat__notice");
-    expect(panel).toContain("messages.scrollTop = messages.scrollHeight");
-    expect((panel.match(/OPENAI_API_KEY/g) || []).length).toBe(1);
-    expect((panel.match(/IA no configurada/g) || []).length).toBe(1);
-    expect(cssBlock(".design-chat__msg--user")).toContain("align-self: flex-end");
-    expect(cssBlock(".design-chat__msg--assistant")).toContain("align-self: flex-start");
-    expect(cssBlock(".design-chat__notice")).toContain("border-left-width: 3px");
-    expect(cssBlock(".design-chat")).toContain("overflow: hidden");
-    expect(cssBlock(".design-chat__messages")).toContain("overflow-y: auto");
-    expect(cssBlock(".design-chat__form")).toContain("margin-top: auto");
-  });
-
-  test("configures the AI provider in a compact local config section", () => {
-    const panel = sourceOf("renderEditorAiPanel");
-    expect(panel).toContain("data-ai-provider");
-    expect(panel).toContain("data-ai-api-key");
-    expect(panel).toContain("data-ai-key-toggle");
-    expect(panel).toContain("data-ai-model");
-    expect(panel).toContain("data-ai-base-url");
-    expect(CLIENT_JS).toContain("OpenAI");
-    expect(CLIENT_JS).toContain("Anthropic");
-    expect(CLIENT_JS).toContain("OpenRouter");
-    expect(CLIENT_JS).toContain("Compatible (OpenCode / otro)");
-    expect(panel).toContain("Guardar configuración");
-    expect(panel).toContain("Quitar");
-    expect(CLIENT_JS).toContain("fwinit:studio:ai");
-    expect(sourceOf("aiConfigStatus")).toContain("IA configurada: ");
-    expect(panel).toContain("IA sin configurar — pegá tu API key y guardá");
-    expect(panel).toContain("Configurar IA");
-    expect(panel).toContain("type: 'password'");
-    expect(sourceOf("maskAiKey")).toContain("…");
-    expect(cssBlock(".design-ai-config")).toContain("border-radius:");
-    expect(cssBlock(".design-chat__msg--user")).toContain("color-mix(");
-  });
-
-  test("posts slug, prompt, history and selection and applies returned actions", () => {
-    const send = sourceOf("sendDesignAi");
-    expect(send).toContain("requestJson('/api/designs/ai'");
-    expect(send).toContain("slug: ed.slug");
-    expect(send).toContain("prompt: text");
-    expect(send).toContain("history: history");
-    expect(send).toContain("selection: selection");
-    expect(send).toContain("readAiConfig()");
-    expect(send).toContain("body.provider = aiConfig.provider");
-    expect(send).toContain("body.apiKey = aiConfig.apiKey");
-    expect(send).toContain("body.model = aiConfig.model");
-    expect(send).toContain("body.baseUrl = aiConfig.baseUrl");
-    expect(send).toContain("applyDesignAiActions(ed.blocks, actions)");
-    expect(send).toContain("pushEditorUndo(ed)");
-    const actions = sourceOf("applyDesignAiActions");
-    expect(actions).toContain("'set_blocks'");
-    expect(actions).toContain("'insert_block'");
-    expect(actions).toContain("'update_block'");
-    expect(actions).toContain("'delete_block'");
-  });
-});
-
 describe("persistence, undo/redo and keyboard (S2/S4)", () => {
   test("loads design.json and autosaves all three files with JSON content type", () => {
     const load = sourceOf("ensureDesignEditorLoaded");
@@ -459,6 +481,16 @@ describe("persistence, undo/redo and keyboard (S2/S4)", () => {
     expect(request).toContain("headers['content-type'] = 'application/json'");
     expect(request).toContain("if (!response.ok)");
     expect(request).toContain("failure.code");
+  });
+
+  test("refreshes the active design when returning focus after an external edit", () => {
+    const refresh = sourceOf("refreshDesignEditorFromServer");
+    expect(refresh).toContain("fetchJson('/api/designs')");
+    expect(refresh).toContain("summary.updatedAt !== ed.updatedAt");
+    expect(refresh).toContain("ensureDesignEditorLoaded(ed.slug)");
+    const boot = sourceOf("boot");
+    expect(boot).toContain("addEventListener('focus'");
+    expect(boot).toContain("visibilitychange");
   });
 
   test("undo/redo snapshots are capped and keyboard shortcuts respect inputs", () => {

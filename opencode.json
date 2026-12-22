@@ -1,0 +1,17 @@
+{
+  "mcp": {
+    "servers": {
+      "fwinit-studio": {
+        "type": "local",
+        "command": [
+          "/usr/lib/bun/1.4.2/bun",
+          "/home/dev-espada/work/pub/01-REPOS/FRAMEWORK-INIT-REPO/cli/src/index.ts",
+          "studio",
+          "mcp",
+          "--project",
+          "/home/dev-espada/work/pub/01-REPOS/FRAMEWORK-INIT-REPO"
+        ]
+      }
+    }
+  }
+}

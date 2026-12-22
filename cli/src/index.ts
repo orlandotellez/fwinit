@@ -9,7 +9,7 @@ import ora from "ora";
 import chalk from "chalk";
 import { readFileSync } from "node:fs";
 import { mkdir, cp, readFile, readdir } from "fs/promises";
-import { join, basename } from "path";
+import { join, basename, resolve } from "path";
 import {
   DASHBOARD_APPS,
   TEMPLATES,
@@ -32,6 +32,8 @@ import {
 import { planAgentBundle } from "./agent-bundle.js";
 import { startStudio } from "./studio/server.js";
 import { openBrowser } from "./studio/open-browser.js";
+import { connectStudioAgents } from "./studio/connect.js";
+import { runStudioMcp } from "./studio/mcp.js";
 import { printStudioSummary, renderStudioSummary } from "./studio/summary.js";
 import type { StudioServer } from "./studio/types.js";
 import { buildSpecsTree } from "./studio/specs.js";
@@ -1348,7 +1350,7 @@ program
     }
   });
 
-program
+const studioCommand = program
   .command("studio")
   .description(
     "Abrir en el navegador las skills instaladas (OpenCode, Pi, Gentle Shell) y las specs/ del proyecto en modo lectura"
@@ -1409,6 +1411,64 @@ program
     } catch (error) {
       console.error(
         chalk.red(`\n✖ Error: no se pudo abrir el studio: ${(error as Error).message}\n`)
+      );
+      process.exit(1);
+    }
+  });
+
+studioCommand
+  .command("mcp")
+  .description(
+    "Servidor MCP por stdio con el contexto de diseño y edición validada para agentes en terminal"
+  )
+  .option("--project <directorio>", "Directorio del proyecto")
+  .action(async (opts: { project?: string }) => {
+    const projectRoot = resolve(opts.project || process.cwd());
+    try {
+      await runStudioMcp({ projectRoot, version: getCliVersion() });
+    } catch (error) {
+      console.error(
+        chalk.red(`\n✖ Error: no se pudo iniciar el MCP del Studio: ${(error as Error).message}\n`)
+      );
+      process.exit(1);
+    }
+  });
+
+studioCommand
+  .command("connect")
+  .description(
+    "Conecta el MCP del Studio a Gentle Shell/Pi (.pi/mcp.json) y OpenCode (opencode.json) del proyecto"
+  )
+  .option("--project <directorio>", "Directorio del proyecto")
+  .option("--agent <agente>", "gentle-shell, opencode o both", "both")
+  .action(async (opts: { project?: string; agent?: string }) => {
+    const projectRoot = resolve(opts.project || process.cwd());
+    try {
+      const result = await connectStudioAgents({
+        projectRoot,
+        agent: opts.agent,
+      });
+      console.log(chalk.bold("\n  fwinit studio connect\n"));
+      for (const file of result.files) {
+        console.log(`  ${chalk.dim("Config")}  ${file}`);
+      }
+      console.log(`  ${chalk.dim("Guía")}    ${result.agentsFile}`);
+      console.log(
+        `  ${chalk.dim("MCP")}     ${result.launch.command} ${result.launch.args.join(" ")}`
+      );
+      console.log(
+        `  ${chalk.dim("Agentes")} ${result.targets
+          .map((target) => (target === "gentle-shell" ? "Gentle Shell/Pi" : "OpenCode"))
+          .join(" y ")}`
+      );
+      console.log(
+        chalk.dim(
+          "\n  Abrí una sesión nueva del agente o recargá MCP. En Gentle Shell/Pi aceptá el proyecto como confiable.\n"
+        )
+      );
+    } catch (error) {
+      console.error(
+        chalk.red(`\n✖ Error: no se pudo conectar el Studio: ${(error as Error).message}\n`)
       );
       process.exit(1);
     }

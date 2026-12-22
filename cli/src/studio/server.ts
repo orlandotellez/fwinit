@@ -1,6 +1,6 @@
 /**
  * Loopback HTTP server for the studio: serves specs, skills and design systems
- * over GET/HEAD and exposes the design editor's confined JSON write and AI routes.
+ * over GET/HEAD and exposes the design editor's confined JSON write routes.
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -25,7 +25,6 @@ import {
   duplicateDesign,
   listDesigns,
   readDesignAsset,
-  readDesignDocument,
   readDesignFile,
   readDesignPreviewFile,
   uploadDesignAsset,
@@ -35,11 +34,6 @@ import { listSkillFiles, readSkillFile, SkillFileError } from "./skill-files.js"
 import { buildSpecsTree, readSpecAsset, readSpecFile, SpecPathError } from "./specs.js";
 import { discoverSkills } from "./skills.js";
 import type {
-  BlockNode,
-  DesignAiAction,
-  DesignAiHistoryMessage,
-  DesignAiProviderId,
-  DesignDocument,
   DesignPaletteToken,
   SkillFileRef,
   StudioOpenOptions,
@@ -47,10 +41,10 @@ import type {
 } from "./types.js";
 import { renderStudioHtml } from "./ui/document.js";
 import { openBrowser } from "./open-browser.js";
+import { regenerateDesignPreviewFiles } from "./mcp.js";
 
 const HOST = "127.0.0.1";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
-const AI_TIMEOUT_MS = 60_000;
 
 const READ_ROUTES = new Set([
   "/",
@@ -72,7 +66,6 @@ const DESIGN_ROUTE_METHODS: Record<string, string[]> = {
   "/api/designs/duplicate": ["POST"],
   "/api/designs/file": ["GET", "HEAD", "PUT"],
   "/api/designs/asset": ["GET", "HEAD", "POST", "DELETE"],
-  "/api/designs/ai": ["POST"],
 };
 
 const WRITE_METHODS = new Set(["POST", "PUT", "DELETE"]);
@@ -186,18 +179,6 @@ const DESIGN_EDITOR_ERROR_STATUS: Record<string, number> = {
   too_large: 413,
 };
 
-const BLOCK_TYPES = new Set([
-  "section",
-  "container",
-  "heading",
-  "text",
-  "button",
-  "input",
-  "card",
-  "image",
-  "divider",
-]);
-
 class BodyError extends Error {
   readonly status: number;
   readonly code: string;
@@ -209,35 +190,6 @@ class BodyError extends Error {
     this.status = status;
   }
 }
-
-class AiProviderError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AiProviderError";
-  }
-}
-
-class AiConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "AiConfigError";
-  }
-}
-
-interface AiProviderConfig {
-  name: DesignAiProviderId;
-  apiKey: string;
-  baseUrl: string;
-  model: string;
-}
-
-const AI_CONFIG_FIELD_MAX = 4096;
-const AI_PROVIDER_IDS = new Set<DesignAiProviderId>([
-  "openai",
-  "anthropic",
-  "openrouter",
-  "compatible",
-]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -373,127 +325,6 @@ function allowedMethodsFor(pathname: string): string[] | null {
   return DESIGN_ROUTE_METHODS[pathname] ?? null;
 }
 
-function resolveAiProvider(): AiProviderConfig | null {
-  const fwinitKey = process.env.FWINIT_AI_API_KEY?.trim();
-  if (fwinitKey) {
-    return {
-      name: "openai",
-      apiKey: fwinitKey,
-      baseUrl: process.env.FWINIT_AI_BASE_URL?.trim() || "https://api.openai.com/v1",
-      model: process.env.FWINIT_AI_MODEL?.trim() || "gpt-4o-mini",
-    };
-  }
-  const openaiKey = process.env.OPENAI_API_KEY?.trim();
-  if (openaiKey) {
-    return {
-      name: "openai",
-      apiKey: openaiKey,
-      baseUrl: process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1",
-      model: process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini",
-    };
-  }
-  const anthropicKey = process.env.ANTHROPIC_API_KEY?.trim();
-  if (anthropicKey) {
-    return {
-      name: "anthropic",
-      apiKey: anthropicKey,
-      baseUrl: "https://api.anthropic.com/v1/messages",
-      model: process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-haiku-latest",
-    };
-  }
-  return null;
-}
-
-function readAiConfigField(
-  record: Record<string, unknown>,
-  field: "provider" | "apiKey" | "model" | "baseUrl"
-): string | undefined {
-  const value = record[field];
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string") {
-    throw new AiConfigError(`El campo ${field} de configuración de IA debe ser string.`);
-  }
-  if (value.length > AI_CONFIG_FIELD_MAX) {
-    throw new AiConfigError(`El campo ${field} de configuración de IA supera 4 KB.`);
-  }
-  return value.trim();
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-function resolveRequestAiProvider(
-  body: Record<string, unknown>
-): AiProviderConfig | null {
-  const rawProvider = readAiConfigField(body, "provider");
-  const apiKey = readAiConfigField(body, "apiKey") ?? "";
-  const rawModel = readAiConfigField(body, "model");
-  const rawBaseUrl = readAiConfigField(body, "baseUrl");
-  if (apiKey === "") return null;
-  const providerId =
-    rawProvider === undefined || rawProvider === "" ? "openai" : rawProvider;
-  if (!AI_PROVIDER_IDS.has(providerId as DesignAiProviderId)) {
-    throw new AiConfigError("Proveedor de IA inválido.");
-  }
-  const provider = providerId as DesignAiProviderId;
-  const baseUrlInput =
-    rawBaseUrl === undefined || rawBaseUrl === "" ? undefined : rawBaseUrl;
-  if (baseUrlInput !== undefined && !isHttpUrl(baseUrlInput)) {
-    throw new AiConfigError(
-      "La baseUrl del proveedor de IA debe ser una URL http o https válida."
-    );
-  }
-  const modelInput =
-    rawModel === undefined || rawModel === "" ? undefined : rawModel;
-  if (provider === "compatible") {
-    if (baseUrlInput === undefined) {
-      throw new AiConfigError("El proveedor compatible requiere baseUrl.");
-    }
-    if (modelInput === undefined) {
-      throw new AiConfigError("El proveedor compatible requiere model.");
-    }
-    return { name: provider, apiKey, baseUrl: baseUrlInput, model: modelInput };
-  }
-  if (provider === "anthropic") {
-    return {
-      name: provider,
-      apiKey,
-      baseUrl: baseUrlInput ?? "https://api.anthropic.com/v1",
-      model:
-        modelInput ??
-        (process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-haiku-latest"),
-    };
-  }
-  if (provider === "openrouter") {
-    return {
-      name: provider,
-      apiKey,
-      baseUrl: baseUrlInput ?? "https://openrouter.ai/api/v1",
-      model: modelInput ?? "openai/gpt-4o-mini",
-    };
-  }
-  return {
-    name: "openai",
-    apiKey,
-    baseUrl:
-      baseUrlInput ??
-      (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"),
-    model:
-      modelInput ?? (process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini"),
-  };
-}
-
-function anthropicMessagesUrl(baseUrl: string): string {
-  const trimmed = baseUrl.replace(/\/+$/g, "");
-  return trimmed.endsWith("/messages") ? trimmed : `${trimmed}/messages`;
-}
-
 interface DesignSystemPreviewMeta {
   title: string;
   palette: DesignPaletteToken[];
@@ -525,334 +356,15 @@ async function previewMetaForSystem(
   };
 }
 
-interface DesignSystemAiContext {
-  id: string;
-  name: string;
-  palette: DesignPaletteToken[];
-  fontFamily: string;
-}
-
-async function designSystemAiContext(
-  designSystem: string | null,
-  repoRoot: string | null
-): Promise<DesignSystemAiContext | null> {
-  if (!designSystem) return null;
-  const id = designSystem.trim().toLowerCase();
-  if (!id) return null;
-  const template = getDesignSystemTemplates().find(
-    (entry) => entry.folder.toLowerCase() === id
-  );
-  const embedded = EMBEDDED_DESIGN_PREVIEWS[id];
-  if (embedded) {
-    return {
-      id,
-      name: template?.name ?? id,
-      palette: embedded.palette.map((entry) => ({ ...entry })),
-      fontFamily: embedded.fontFamily,
-    };
-  }
-  if (!template) return null;
-  const preview = await readDesignPreview(repoRoot ?? undefined, template);
-  return {
-    id,
-    name: template.name,
-    palette: preview.palette.map((entry) => ({ ...entry })),
-    fontFamily: preview.fontFamily ?? "",
-  };
-}
-
-function buildDesignAiSystemPrompt(options: {
-  designName: string;
-  designSystemId: string | null;
-  designSystem: DesignSystemAiContext | null;
-  blocks: BlockNode[];
-  assets: Array<{ path: string; bytes: number }>;
-  stylesCss: string;
-  selectionId: string | null;
-}): string {
-  const palette =
-    options.designSystem && options.designSystem.palette.length > 0
-      ? options.designSystem.palette
-          .map(
-            (entry) => `- ${entry.token} = ${entry.hex} (usar var(${entry.token}))`
-          )
-          .join("\n")
-      : "- (sin tokens definidos)";
-  const fontFamily = options.designSystem?.fontFamily
-    ? options.designSystem.fontFamily
-    : "(sin tipografía definida)";
-  const assets =
-    options.assets.length > 0
-      ? options.assets.map((asset) => `- ${asset.path} (${asset.bytes} bytes)`).join("\n")
-      : "- (sin assets)";
-  const selection = options.selectionId ?? "(ninguna)";
-  const styles =
-    options.stylesCss.trim() === ""
-      ? "(vacío)"
-      : options.stylesCss.slice(0, 8000);
-  const systemId = options.designSystemId ?? "(ninguno)";
-  return [
-    "Sos un diseñador de UI experto y design engineer. Creás y editás interfaces HTML/CSS responsive basadas en bloques y en el sistema de diseño elegido.",
-    "Respondé ÚNICAMENTE con un objeto JSON estricto con la forma { \"message\": string, \"actions\": DesignAiAction[] }. No agregues markdown, comillas triples, texto fuera del JSON ni comentarios.",
-    "Tipos de bloque permitidos: \"section\", \"container\", \"heading\", \"text\", \"button\", \"input\", \"card\", \"image\", \"divider\".",
-    "BlockNode = { \"id\": string, \"type\": uno de los tipos permitidos, \"text\"?: string, \"src\"?: string, \"alt\"?: string, \"children\"?: BlockNode[], \"style\"?: Record<string, string> }.",
-    "style es un objeto de declaraciones CSS como Record<string,string> (por ejemplo { \"color\": \"var(--primary)\", \"padding\": \"1rem\" }); para colores usá tokens del sistema de diseño con var(--token).",
-    "Acciones permitidas en actions: {\"type\":\"set_blocks\",\"blocks\":BlockNode[]}, {\"type\":\"insert_block\",\"parentId\":string|null,\"index\"?:number,\"block\":BlockNode}, {\"type\":\"update_block\",\"id\":string,\"patch\":{\"text\"?:string,\"style\"?:Record<string,string>,\"src\"?:string,\"alt\"?:string}}, {\"type\":\"delete_block\",\"id\":string}.",
-    "Conservá los ids de los bloques existentes y una estructura BlockNode válida; no inventes tipos ni acciones fuera de las permitidas.",
-    "El campo message debe ser breve, claro y en el idioma del usuario.",
-    "",
-    "Contexto del diseño:",
-    `Nombre del diseño: ${options.designName}`,
-    `Sistema de diseño: ${systemId}${options.designSystem ? ` (${options.designSystem.name})` : ""}`,
-    "Paleta del sistema de diseño:",
-    palette,
-    `Tipografía: ${fontFamily}`,
-    `Bloques actuales (design.json): ${JSON.stringify(options.blocks)}`,
-    "Archivos del diseño: design.json, index.html, styles.css",
-    "Assets:",
-    assets,
-    `Selección actual (id de bloque): ${selection}`,
-    "styles.css actual:",
-    styles,
-  ].join("\n");
-}
-
-async function callAiProvider(
-  config: AiProviderConfig,
-  systemPrompt: string,
-  messages: DesignAiHistoryMessage[]
-): Promise<string> {
-  if (config.name === "anthropic") {
-    let response: Response;
-    try {
-      response = await fetch(anthropicMessagesUrl(config.baseUrl), {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-api-key": config.apiKey,
-          "anthropic-version": "2023-06-01",
-        },
-        body: JSON.stringify({
-          model: config.model,
-          max_tokens: 2000,
-          temperature: 0.4,
-          system: systemPrompt,
-          messages,
-        }),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-      });
-    } catch {
-      throw new AiProviderError("No se pudo contactar al proveedor de IA.");
-    }
-    if (!response.ok) {
-      throw new AiProviderError(
-        `El proveedor de IA respondió con HTTP ${response.status}.`
-      );
-    }
-    const data = (await response.json().catch(() => null)) as {
-      content?: Array<{ type?: unknown; text?: unknown }>;
-    } | null;
-    const text = Array.isArray(data?.content)
-      ? data.content
-          .filter(
-            (block) => block?.type === "text" && typeof block.text === "string"
-          )
-          .map((block) => block.text as string)
-          .join("")
-      : "";
-    if (text === "") {
-      throw new AiProviderError("El proveedor de IA devolvió una respuesta vacía.");
-    }
-    return text;
-  }
-
-  const url = `${config.baseUrl.replace(/\/+$/g, "")}/chat/completions`;
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    authorization: `Bearer ${config.apiKey}`,
-  };
-  if (config.name === "openrouter") {
-    headers["HTTP-Referer"] = "http://127.0.0.1";
-    headers["X-Title"] = "fwinit studio";
-  }
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: 2000,
-        temperature: 0.4,
-        messages: [{ role: "system", content: systemPrompt }, ...messages],
-      }),
-      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    });
-  } catch {
-    throw new AiProviderError("No se pudo contactar al proveedor de IA.");
-  }
-  if (!response.ok) {
-    throw new AiProviderError(
-      `El proveedor de IA respondió con HTTP ${response.status}.`
-    );
-  }
-  const data = (await response.json().catch(() => null)) as {
-    choices?: Array<{ message?: { content?: unknown } }>;
-  } | null;
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || content === "") {
-    throw new AiProviderError("El proveedor de IA devolvió una respuesta inválida.");
-  }
-  return content;
-}
-
-function sanitizeBlock(value: unknown, depth = 0): BlockNode | null {
-  if (depth > 50 || !isRecord(value)) return null;
-  if (typeof value.id !== "string" || value.id.trim() === "") return null;
-  if (typeof value.type !== "string" || !BLOCK_TYPES.has(value.type)) return null;
-  const block: BlockNode = {
-    id: value.id,
-    type: value.type as BlockNode["type"],
-  };
-  if (typeof value.text === "string") block.text = value.text;
-  if (typeof value.src === "string") block.src = value.src;
-  if (typeof value.alt === "string") block.alt = value.alt;
-  if (Array.isArray(value.children)) {
-    const children: BlockNode[] = [];
-    for (const child of value.children) {
-      const sanitized = sanitizeBlock(child, depth + 1);
-      if (sanitized === null) return null;
-      children.push(sanitized);
-    }
-    block.children = children;
-  }
-  if (isRecord(value.style)) {
-    const style: Record<string, string> = {};
-    for (const [key, raw] of Object.entries(value.style)) {
-      if (typeof raw === "string") style[key] = raw;
-    }
-    block.style = style;
-  }
-  return block;
-}
-
-function sanitizeBlockList(value: unknown): BlockNode[] | null {
-  if (!Array.isArray(value)) return null;
-  const blocks: BlockNode[] = [];
-  for (const item of value) {
-    const block = sanitizeBlock(item);
-    if (block === null) return null;
-    blocks.push(block);
-  }
-  return blocks;
-}
-
-function sanitizeAiAction(value: unknown): DesignAiAction | null {
-  if (!isRecord(value) || typeof value.type !== "string") return null;
-  if (value.type === "set_blocks") {
-    const blocks = sanitizeBlockList(value.blocks);
-    if (blocks === null) return null;
-    return { type: "set_blocks", blocks };
-  }
-  if (value.type === "insert_block") {
-    if (value.parentId !== null && typeof value.parentId !== "string") return null;
-    const block = sanitizeBlock(value.block);
-    if (block === null) return null;
-    const action: DesignAiAction = {
-      type: "insert_block",
-      parentId: value.parentId,
-      block,
-    };
-    if (value.index !== undefined) {
-      if (
-        typeof value.index !== "number" ||
-        !Number.isInteger(value.index) ||
-        value.index < 0
-      ) {
-        return null;
-      }
-      action.index = value.index;
-    }
-    return action;
-  }
-  if (value.type === "update_block") {
-    if (typeof value.id !== "string" || value.id.trim() === "") return null;
-    if (!isRecord(value.patch)) return null;
-    const patch: { text?: string; style?: Record<string, string>; src?: string; alt?: string } = {};
-    let hasPatch = false;
-    if (value.patch.text !== undefined) {
-      if (typeof value.patch.text !== "string") return null;
-      patch.text = value.patch.text;
-      hasPatch = true;
-    }
-    if (value.patch.src !== undefined) {
-      if (typeof value.patch.src !== "string") return null;
-      patch.src = value.patch.src;
-      hasPatch = true;
-    }
-    if (value.patch.alt !== undefined) {
-      if (typeof value.patch.alt !== "string") return null;
-      patch.alt = value.patch.alt;
-      hasPatch = true;
-    }
-    if (value.patch.style !== undefined) {
-      if (!isRecord(value.patch.style)) return null;
-      const style: Record<string, string> = {};
-      for (const [key, raw] of Object.entries(value.patch.style)) {
-        if (typeof raw !== "string") return null;
-        style[key] = raw;
-      }
-      patch.style = style;
-      hasPatch = true;
-    }
-    if (!hasPatch) return null;
-    return { type: "update_block", id: value.id, patch };
-  }
-  if (value.type === "delete_block") {
-    if (typeof value.id !== "string" || value.id.trim() === "") return null;
-    return { type: "delete_block", id: value.id };
-  }
-  return null;
-}
-
-function stripCodeFences(text: string): string {
-  const trimmed = text.trim();
-  const match = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (match && typeof match[1] === "string") return match[1].trim();
-  return trimmed;
-}
-
-function parseDesignAiText(
-  raw: string,
-  provider: string
-): { reply: string; actions: DesignAiAction[]; provider: string } {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stripCodeFences(raw));
-  } catch {
-    return { reply: raw, actions: [], provider };
-  }
-  if (
-    !isRecord(parsed) ||
-    typeof parsed.message !== "string" ||
-    !Array.isArray(parsed.actions)
-  ) {
-    return { reply: raw, actions: [], provider };
-  }
-  const actions: DesignAiAction[] = [];
-  for (const candidate of parsed.actions) {
-    const action = sanitizeAiAction(candidate);
-    if (action !== null) actions.push(action);
-  }
-  return { reply: parsed.message, actions, provider };
-}
-
 export async function startStudio(options: StudioOpenOptions = {}): Promise<StudioServer> {
   const projectRoot = resolve(options.projectRoot ?? process.cwd());
   const version = options.version ?? "0.0.0";
   const home = options.home;
   let listeningPort = options.port ?? 0;
   const designRepo = createDesignRepo();
+  for (const design of await listDesigns(projectRoot).catch(() => [])) {
+    await regenerateDesignPreviewFiles(projectRoot, design.slug).catch(() => undefined);
+  }
 
   const server = createServer((request, response) => {
     handle(request, response).catch((error: unknown) => {
@@ -1257,100 +769,6 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
         if (sendDesignError(response, error)) return;
         throw error;
       }
-      return;
-    }
-
-    if (pathname === "/api/designs/ai") {
-      let requestProvider: AiProviderConfig | null = null;
-      if (isRecord(body)) {
-        try {
-          requestProvider = resolveRequestAiProvider(body);
-        } catch (error) {
-          if (error instanceof AiConfigError) {
-            sendJson(response, 400, {
-              error: error.message,
-              code: "ai_config_invalid",
-            });
-            return;
-          }
-          throw error;
-        }
-      }
-      const provider = requestProvider ?? resolveAiProvider();
-      if (provider === null) {
-        sendJson(response, 503, {
-          error:
-            "Configurá el proveedor de IA en el panel IA del studio o definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY.",
-          code: "ai_not_configured",
-        });
-        return;
-      }
-      if (!isRecord(body)) {
-        sendJson(response, 400, { error: "Faltan los campos slug y prompt." });
-        return;
-      }
-      if (
-        typeof body.slug !== "string" ||
-        body.slug.trim() === "" ||
-        typeof body.prompt !== "string" ||
-        body.prompt.trim() === ""
-      ) {
-        sendJson(response, 400, { error: "Faltan los campos slug y prompt." });
-        return;
-      }
-      const history: DesignAiHistoryMessage[] = [];
-      if (Array.isArray(body.history)) {
-        for (const entry of body.history) {
-          if (!isRecord(entry)) continue;
-          if (entry.role !== "user" && entry.role !== "assistant") continue;
-          if (typeof entry.content !== "string") continue;
-          history.push({ role: entry.role, content: entry.content });
-        }
-      }
-      const selectionId =
-        isRecord(body.selection) && typeof body.selection.id === "string"
-          ? body.selection.id
-          : null;
-      let context;
-      try {
-        context = await readDesignDocument(projectRoot, body.slug);
-      } catch (error) {
-        if (sendDesignError(response, error)) return;
-        throw error;
-      }
-      const resolved = await designRepo.resolve();
-      const systemContext = await designSystemAiContext(
-        context.meta.designSystem,
-        resolved.repoRoot
-      );
-      const systemPrompt = buildDesignAiSystemPrompt({
-        designName: context.meta.name,
-        designSystemId: context.meta.designSystem,
-        designSystem: systemContext,
-        blocks: context.meta.blocks,
-        assets: context.assets,
-        stylesCss: context.stylesCss,
-        selectionId,
-      });
-      let raw: string;
-      try {
-        raw = await callAiProvider(provider, systemPrompt, [
-          ...history,
-          { role: "user", content: body.prompt },
-        ]);
-      } catch (error) {
-        const message =
-          error instanceof Error ? error.message : "No se pudo contactar al proveedor de IA.";
-        const safeMessage = provider.apiKey
-          ? message.split(provider.apiKey).join("***")
-          : message;
-        sendJson(response, 502, {
-          error: safeMessage,
-          code: "ai_provider_error",
-        });
-        return;
-      }
-      sendJson(response, 200, parseDesignAiText(raw, provider.name));
       return;
     }
 
