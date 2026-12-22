@@ -38,6 +38,7 @@ import type {
   BlockNode,
   DesignAiAction,
   DesignAiHistoryMessage,
+  DesignAiProviderId,
   DesignDocument,
   DesignPaletteToken,
   SkillFileRef,
@@ -216,12 +217,27 @@ class AiProviderError extends Error {
   }
 }
 
+class AiConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AiConfigError";
+  }
+}
+
 interface AiProviderConfig {
-  name: "openai" | "anthropic";
+  name: DesignAiProviderId;
   apiKey: string;
   baseUrl: string;
   model: string;
 }
+
+const AI_CONFIG_FIELD_MAX = 4096;
+const AI_PROVIDER_IDS = new Set<DesignAiProviderId>([
+  "openai",
+  "anthropic",
+  "openrouter",
+  "compatible",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -388,6 +404,96 @@ function resolveAiProvider(): AiProviderConfig | null {
   return null;
 }
 
+function readAiConfigField(
+  record: Record<string, unknown>,
+  field: "provider" | "apiKey" | "model" | "baseUrl"
+): string | undefined {
+  const value = record[field];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string") {
+    throw new AiConfigError(`El campo ${field} de configuración de IA debe ser string.`);
+  }
+  if (value.length > AI_CONFIG_FIELD_MAX) {
+    throw new AiConfigError(`El campo ${field} de configuración de IA supera 4 KB.`);
+  }
+  return value.trim();
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function resolveRequestAiProvider(
+  body: Record<string, unknown>
+): AiProviderConfig | null {
+  const rawProvider = readAiConfigField(body, "provider");
+  const apiKey = readAiConfigField(body, "apiKey") ?? "";
+  const rawModel = readAiConfigField(body, "model");
+  const rawBaseUrl = readAiConfigField(body, "baseUrl");
+  if (apiKey === "") return null;
+  const providerId =
+    rawProvider === undefined || rawProvider === "" ? "openai" : rawProvider;
+  if (!AI_PROVIDER_IDS.has(providerId as DesignAiProviderId)) {
+    throw new AiConfigError("Proveedor de IA inválido.");
+  }
+  const provider = providerId as DesignAiProviderId;
+  const baseUrlInput =
+    rawBaseUrl === undefined || rawBaseUrl === "" ? undefined : rawBaseUrl;
+  if (baseUrlInput !== undefined && !isHttpUrl(baseUrlInput)) {
+    throw new AiConfigError(
+      "La baseUrl del proveedor de IA debe ser una URL http o https válida."
+    );
+  }
+  const modelInput =
+    rawModel === undefined || rawModel === "" ? undefined : rawModel;
+  if (provider === "compatible") {
+    if (baseUrlInput === undefined) {
+      throw new AiConfigError("El proveedor compatible requiere baseUrl.");
+    }
+    if (modelInput === undefined) {
+      throw new AiConfigError("El proveedor compatible requiere model.");
+    }
+    return { name: provider, apiKey, baseUrl: baseUrlInput, model: modelInput };
+  }
+  if (provider === "anthropic") {
+    return {
+      name: provider,
+      apiKey,
+      baseUrl: baseUrlInput ?? "https://api.anthropic.com/v1",
+      model:
+        modelInput ??
+        (process.env.ANTHROPIC_MODEL?.trim() || "claude-3-5-haiku-latest"),
+    };
+  }
+  if (provider === "openrouter") {
+    return {
+      name: provider,
+      apiKey,
+      baseUrl: baseUrlInput ?? "https://openrouter.ai/api/v1",
+      model: modelInput ?? "openai/gpt-4o-mini",
+    };
+  }
+  return {
+    name: "openai",
+    apiKey,
+    baseUrl:
+      baseUrlInput ??
+      (process.env.OPENAI_BASE_URL?.trim() || "https://api.openai.com/v1"),
+    model:
+      modelInput ?? (process.env.OPENAI_MODEL?.trim() || "gpt-4o-mini"),
+  };
+}
+
+function anthropicMessagesUrl(baseUrl: string): string {
+  const trimmed = baseUrl.replace(/\/+$/g, "");
+  return trimmed.endsWith("/messages") ? trimmed : `${trimmed}/messages`;
+}
+
 interface DesignSystemPreviewMeta {
   title: string;
   palette: DesignPaletteToken[];
@@ -517,22 +623,27 @@ async function callAiProvider(
   messages: DesignAiHistoryMessage[]
 ): Promise<string> {
   if (config.name === "anthropic") {
-    const response = await fetch(config.baseUrl, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-api-key": config.apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: config.model,
-        max_tokens: 2000,
-        temperature: 0.4,
-        system: systemPrompt,
-        messages,
-      }),
-      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    });
+    let response: Response;
+    try {
+      response = await fetch(anthropicMessagesUrl(config.baseUrl), {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-api-key": config.apiKey,
+          "anthropic-version": "2023-06-01",
+        },
+        body: JSON.stringify({
+          model: config.model,
+          max_tokens: 2000,
+          temperature: 0.4,
+          system: systemPrompt,
+          messages,
+        }),
+        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      });
+    } catch {
+      throw new AiProviderError("No se pudo contactar al proveedor de IA.");
+    }
     if (!response.ok) {
       throw new AiProviderError(
         `El proveedor de IA respondió con HTTP ${response.status}.`
@@ -556,20 +667,30 @@ async function callAiProvider(
   }
 
   const url = `${config.baseUrl.replace(/\/+$/g, "")}/chat/completions`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${config.apiKey}`,
-    },
-    body: JSON.stringify({
-      model: config.model,
-      max_tokens: 2000,
-      temperature: 0.4,
-      messages: [{ role: "system", content: systemPrompt }, ...messages],
-    }),
-    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-  });
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    authorization: `Bearer ${config.apiKey}`,
+  };
+  if (config.name === "openrouter") {
+    headers["HTTP-Referer"] = "http://127.0.0.1";
+    headers["X-Title"] = "fwinit studio";
+  }
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: config.model,
+        max_tokens: 2000,
+        temperature: 0.4,
+        messages: [{ role: "system", content: systemPrompt }, ...messages],
+      }),
+      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    });
+  } catch {
+    throw new AiProviderError("No se pudo contactar al proveedor de IA.");
+  }
   if (!response.ok) {
     throw new AiProviderError(
       `El proveedor de IA respondió con HTTP ${response.status}.`
@@ -1140,11 +1261,26 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
     }
 
     if (pathname === "/api/designs/ai") {
-      const provider = resolveAiProvider();
+      let requestProvider: AiProviderConfig | null = null;
+      if (isRecord(body)) {
+        try {
+          requestProvider = resolveRequestAiProvider(body);
+        } catch (error) {
+          if (error instanceof AiConfigError) {
+            sendJson(response, 400, {
+              error: error.message,
+              code: "ai_config_invalid",
+            });
+            return;
+          }
+          throw error;
+        }
+      }
+      const provider = requestProvider ?? resolveAiProvider();
       if (provider === null) {
         sendJson(response, 503, {
           error:
-            "Configurá OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY para usar el chat de diseño.",
+            "Configurá el proveedor de IA en el panel IA del studio o definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY.",
           code: "ai_not_configured",
         });
         return;
@@ -1205,8 +1341,11 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
       } catch (error) {
         const message =
           error instanceof Error ? error.message : "No se pudo contactar al proveedor de IA.";
+        const safeMessage = provider.apiKey
+          ? message.split(provider.apiKey).join("***")
+          : message;
         sendJson(response, 502, {
-          error: message,
+          error: safeMessage,
           code: "ai_provider_error",
         });
         return;

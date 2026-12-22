@@ -797,9 +797,24 @@ describe("studio server", () => {
   }
 
   async function startFakeOpenAi(
-    reply: (payload: Record<string, unknown>) => { status: number; body: unknown }
-  ): Promise<{ url: string; close: () => Promise<void>; requests: Array<Record<string, unknown>> }> {
+    reply: (
+      payload: Record<string, unknown>,
+      meta: {
+        path: string;
+        headers: Record<string, string | string[] | undefined>;
+        method: string;
+      }
+    ) => { status: number; body: unknown }
+  ): Promise<{
+    url: string;
+    close: () => Promise<void>;
+    requests: Array<Record<string, unknown>>;
+    paths: string[];
+    headers: Array<Record<string, string | string[] | undefined>>;
+  }> {
     const requests: Array<Record<string, unknown>> = [];
+    const paths: string[] = [];
+    const headers: Array<Record<string, string | string[] | undefined>> = [];
     const server = createHttpServer((request, response) => {
       let raw = "";
       request.on("data", (chunk) => {
@@ -807,8 +822,19 @@ describe("studio server", () => {
       });
       request.on("end", () => {
         const payload = raw === "" ? {} : (JSON.parse(raw) as Record<string, unknown>);
+        const path = request.url ?? "";
+        const requestHeaders: Record<string, string | string[] | undefined> = {};
+        for (const [key, value] of Object.entries(request.headers)) {
+          if (value !== undefined) requestHeaders[key] = value;
+        }
         requests.push(payload);
-        const result = reply(payload);
+        paths.push(path);
+        headers.push(requestHeaders);
+        const result = reply(payload, {
+          path,
+          headers: requestHeaders,
+          method: request.method ?? "",
+        });
         response.writeHead(result.status, { "content-type": "application/json" });
         response.end(JSON.stringify(result.body));
       });
@@ -822,6 +848,8 @@ describe("studio server", () => {
     return {
       url: `http://127.0.0.1:${port}`,
       requests,
+      paths,
+      headers,
       close: () =>
         new Promise<void>((resolveClose) => {
           server.close(() => resolveClose());
@@ -1077,7 +1105,7 @@ describe("studio server", () => {
     expect(response.status).toBe(503);
     expect(body).toEqual({
       error:
-        "Configurá OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY para usar el chat de diseño.",
+        "Configurá el proveedor de IA en el panel IA del studio o definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY.",
       code: "ai_not_configured",
     });
   });
@@ -1212,6 +1240,394 @@ describe("studio server", () => {
       expect(response.status).toBe(502);
       expect(body.code).toBe("ai_provider_error");
       expect(body.error.length).toBeGreaterThan(0);
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("uses request AI config for a compatible provider without env vars", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Request Compatible",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: {
+        choices: [
+          { message: { content: JSON.stringify({ message: "Listo", actions: [] }) } },
+        ],
+      },
+    }));
+    try {
+      setAiEnv({});
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "compatible",
+        apiKey: "sk-test-compatible",
+        model: "fake-model",
+        baseUrl: `${fake.url}/v1`,
+      });
+      const text = await response.text();
+      expect(response.status).toBe(200);
+      expect(text).not.toContain("sk-test-compatible");
+      expect(JSON.parse(text)).toEqual({
+        reply: "Listo",
+        actions: [],
+        provider: "compatible",
+      });
+      expect(fake.paths).toEqual(["/v1/chat/completions"]);
+      expect(fake.headers[0]?.authorization).toBe("Bearer sk-test-compatible");
+      expect(fake.requests[0]?.model).toBe("fake-model");
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("uses openrouter preset defaults and model overrides with request config", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI OpenRouter",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "ok" } }] },
+    }));
+    try {
+      setAiEnv({});
+      const first = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "openrouter",
+        apiKey: "sk-or-test",
+        baseUrl: `${fake.url}/v1`,
+      });
+      const firstText = await first.text();
+      expect(first.status).toBe(200);
+      expect(firstText).not.toContain("sk-or-test");
+      expect((JSON.parse(firstText) as { provider: string }).provider).toBe("openrouter");
+      expect(fake.paths).toEqual(["/v1/chat/completions"]);
+      expect(fake.requests[0]?.model).toBe("openai/gpt-4o-mini");
+      expect(fake.headers[0]?.authorization).toBe("Bearer sk-or-test");
+      expect(fake.headers[0]?.["http-referer"]).toBe("http://127.0.0.1");
+      expect(fake.headers[0]?.["x-title"]).toBe("fwinit studio");
+
+      const second = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "openrouter",
+        apiKey: "sk-or-test",
+        model: "anthropic/claude-3.5-haiku",
+        baseUrl: `${fake.url}/v1`,
+      });
+      expect(second.status).toBe(200);
+      expect(fake.requests[1]?.model).toBe("anthropic/claude-3.5-haiku");
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("calls the anthropic request provider preset", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Request Anthropic",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify({ message: "Hola Anthropic", actions: [] }),
+          },
+        ],
+      },
+    }));
+    try {
+      setAiEnv({});
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "anthropic",
+        apiKey: "sk-ant-test",
+        baseUrl: `${fake.url}/v1`,
+      });
+      const text = await response.text();
+      expect(response.status).toBe(200);
+      expect(text).not.toContain("sk-ant-test");
+      expect(JSON.parse(text)).toEqual({
+        reply: "Hola Anthropic",
+        actions: [],
+        provider: "anthropic",
+      });
+      expect(fake.paths).toEqual(["/v1/messages"]);
+      expect(fake.headers[0]?.["x-api-key"]).toBe("sk-ant-test");
+      expect(fake.headers[0]?.["anthropic-version"]).toBe("2023-06-01");
+      expect(fake.requests[0]?.model).toBe("claude-3-5-haiku-latest");
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("rejects invalid AI request config with 400 and no key echo", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Invalid Config",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const before = await (
+      await fetch(`${studio.address.url}/api/designs/file?slug=${slug}&path=design.json`)
+    ).text();
+    const fake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "no debería llamarse" } }] },
+    }));
+    const oversizedKey = "SECRETKEY".repeat(500);
+    const oversizedModel = "MODELO".repeat(700);
+    const oversizedBaseUrl = `${fake.url}/v1/${'p'.repeat(4097)}`;
+    const cases: Array<{ label: string; payload: Record<string, unknown> }> = [
+      {
+        label: "compatible sin baseUrl",
+        payload: { slug, prompt: "Hola", provider: "compatible", apiKey: "sk-val", model: "m" },
+      },
+      {
+        label: "compatible sin model",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "compatible",
+          apiKey: "sk-val",
+          baseUrl: `${fake.url}/v1`,
+        },
+      },
+      {
+        label: "baseUrl con protocolo inválido",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "compatible",
+          apiKey: "sk-val",
+          model: "m",
+          baseUrl: "ftp://127.0.0.1/v1",
+        },
+      },
+      {
+        label: "baseUrl no URL",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "compatible",
+          apiKey: "sk-val",
+          model: "m",
+          baseUrl: "no-es-url",
+        },
+      },
+      {
+        label: "provider desconocido",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "otro",
+          apiKey: "sk-val",
+          model: "m",
+          baseUrl: `${fake.url}/v1`,
+        },
+      },
+      {
+        label: "provider no string",
+        payload: { slug, prompt: "Hola", provider: 5, apiKey: "sk-val" },
+      },
+      {
+        label: "apiKey no string",
+        payload: { slug, prompt: "Hola", provider: "openai", apiKey: 123 },
+      },
+      {
+        label: "model no string",
+        payload: { slug, prompt: "Hola", provider: "openai", apiKey: "sk-val", model: 42 },
+      },
+      {
+        label: "baseUrl no string",
+        payload: { slug, prompt: "Hola", provider: "openai", apiKey: "sk-val", baseUrl: 7 },
+      },
+      {
+        label: "apiKey gigante",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "openai",
+          apiKey: oversizedKey,
+          baseUrl: `${fake.url}/v1`,
+        },
+      },
+      {
+        label: "model gigante",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "openai",
+          apiKey: "sk-val",
+          model: oversizedModel,
+          baseUrl: `${fake.url}/v1`,
+        },
+      },
+      {
+        label: "baseUrl gigante",
+        payload: {
+          slug,
+          prompt: "Hola",
+          provider: "openai",
+          apiKey: "sk-val",
+          baseUrl: oversizedBaseUrl,
+        },
+      },
+    ];
+    try {
+      setAiEnv({});
+      for (const entry of cases) {
+        const response = await writeJson("/api/designs/ai", "POST", entry.payload);
+        const text = await response.text();
+        expect(response.status, entry.label).toBe(400);
+        const body = JSON.parse(text) as { error: string; code: string };
+        expect(body.code, entry.label).toBe("ai_config_invalid");
+        expect(body.error.length, entry.label).toBeGreaterThan(0);
+        expect(text, entry.label).not.toContain("sk-val");
+        expect(text, entry.label).not.toContain("SECRETKEY");
+      }
+      expect(fake.requests).toHaveLength(0);
+      const after = await (
+        await fetch(`${studio.address.url}/api/designs/file?slug=${slug}&path=design.json`)
+      ).text();
+      expect(after).toBe(before);
+    } finally {
+      await fake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("prefers request AI config over environment variables and defaults to openai", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Request Precedence",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const envFake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "desde env" } }] },
+    }));
+    const requestFake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "desde request" } }] },
+    }));
+    try {
+      setAiEnv({
+        FWINIT_AI_API_KEY: "sk-env-key",
+        FWINIT_AI_BASE_URL: `${envFake.url}/v1`,
+        FWINIT_AI_MODEL: "env-model",
+      });
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        apiKey: "sk-request-key",
+        model: "request-model",
+        baseUrl: `${requestFake.url}/v1`,
+      });
+      const text = await response.text();
+      expect(response.status).toBe(200);
+      expect(text).not.toContain("sk-request-key");
+      expect(text).not.toContain("sk-env-key");
+      expect(JSON.parse(text)).toEqual({
+        reply: "desde request",
+        actions: [],
+        provider: "openai",
+      });
+      expect(envFake.requests).toHaveLength(0);
+      expect(requestFake.requests).toHaveLength(1);
+      expect(requestFake.requests[0]?.model).toBe("request-model");
+      expect(requestFake.headers[0]?.authorization).toBe("Bearer sk-request-key");
+
+      const defaultModel = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        apiKey: "sk-request-key",
+        baseUrl: `${requestFake.url}/v1`,
+      });
+      expect(defaultModel.status).toBe(200);
+      expect(requestFake.requests[1]?.model).toBe("gpt-4o-mini");
+      expect(envFake.requests).toHaveLength(0);
+    } finally {
+      await envFake.close();
+      await requestFake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("falls back to env AI config when the request has no apiKey", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Env Fallback",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const envFake = await startFakeOpenAi(() => ({
+      status: 200,
+      body: { choices: [{ message: { content: "desde env" } }] },
+    }));
+    try {
+      setAiEnv({
+        FWINIT_AI_API_KEY: "sk-env-fallback",
+        FWINIT_AI_BASE_URL: `${envFake.url}/v1`,
+        FWINIT_AI_MODEL: "env-model",
+      });
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "compatible",
+        apiKey: "   ",
+        model: "ignored-model",
+        baseUrl: "http://127.0.0.1:9/v1",
+      });
+      const text = await response.text();
+      expect(response.status).toBe(200);
+      expect(text).not.toContain("sk-env-fallback");
+      expect(JSON.parse(text)).toEqual({
+        reply: "desde env",
+        actions: [],
+        provider: "openai",
+      });
+      expect(envFake.paths).toEqual(["/v1/chat/completions"]);
+      expect(envFake.requests[0]?.model).toBe("env-model");
+      expect(envFake.headers[0]?.authorization).toBe("Bearer sk-env-fallback");
+    } finally {
+      await envFake.close();
+      await writeJson(`/api/designs?slug=${slug}`, "DELETE");
+    }
+  });
+
+  test("maps request AI provider failures to 502 without echoing the key", async () => {
+    const created = await writeJson("/api/designs", "POST", {
+      name: "AI Request Failure",
+    });
+    const { slug } = (await created.json()) as { slug: string };
+    const fake = await startFakeOpenAi(() => ({
+      status: 401,
+      body: { error: { message: "bad key sk-error-secret" } },
+    }));
+    try {
+      setAiEnv({});
+      const response = await writeJson("/api/designs/ai", "POST", {
+        slug,
+        prompt: "Hola",
+        provider: "compatible",
+        apiKey: "sk-error-secret",
+        model: "fake-model",
+        baseUrl: `${fake.url}/v1`,
+      });
+      const text = await response.text();
+      expect(response.status).toBe(502);
+      expect(text).not.toContain("sk-error-secret");
+      const body = JSON.parse(text) as { error: string; code: string };
+      expect(body.code).toBe("ai_provider_error");
+      expect(body.error).toContain("401");
     } finally {
       await fake.close();
       await writeJson(`/api/designs?slug=${slug}`, "DELETE");

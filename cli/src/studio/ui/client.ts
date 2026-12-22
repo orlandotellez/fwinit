@@ -4,6 +4,14 @@ export const CLIENT_JS = `
   'use strict';
 
   var THEME_KEY = 'fwinit:theme';
+  var DESIGN_LAST_KEY = 'fwinit:studio:last-design';
+  var AI_CONFIG_KEY = 'fwinit:studio:ai';
+  var AI_PROVIDERS = [
+    { id: 'openai', label: 'OpenAI', placeholder: 'gpt-4o-mini', defaultModel: 'gpt-4o-mini' },
+    { id: 'anthropic', label: 'Anthropic', placeholder: 'claude-3-5-haiku-latest', defaultModel: 'claude-3-5-haiku-latest' },
+    { id: 'openrouter', label: 'OpenRouter', placeholder: 'openai/gpt-4o-mini', defaultModel: 'openai/gpt-4o-mini' },
+    { id: 'compatible', label: 'Compatible (OpenCode / otro)', placeholder: 'modelo del proveedor', defaultModel: '' }
+  ];
   var metaEl = document.getElementById('studio-meta');
   var meta = metaEl ? JSON.parse(metaEl.textContent || '{}') : {};
 
@@ -40,6 +48,7 @@ export const CLIENT_JS = `
     designNewOpen: false,
     designNewError: null,
     designNewBusy: false,
+    aiConfigOpen: false,
     editor: null,
     doc: null,
     expanded: {},
@@ -111,6 +120,67 @@ export const CLIENT_JS = `
       }
     } catch (error) {}
     return fmtDate(iso);
+  }
+
+  function readLastDesignSlug() {
+    try {
+      var value = localStorage.getItem(DESIGN_LAST_KEY);
+      return value && value.trim() ? value.trim() : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function rememberLastDesignSlug(slug) {
+    if (!slug) return;
+    try { localStorage.setItem(DESIGN_LAST_KEY, String(slug)); } catch (error) {}
+  }
+
+  function clearLastDesignSlug() {
+    try { localStorage.removeItem(DESIGN_LAST_KEY); } catch (error) {}
+  }
+
+  function aiProviderInfo(id) {
+    for (var i = 0; i < AI_PROVIDERS.length; i++) {
+      if (AI_PROVIDERS[i].id === id) return AI_PROVIDERS[i];
+    }
+    return AI_PROVIDERS[0];
+  }
+
+  function readAiConfig() {
+    try {
+      var raw = localStorage.getItem(AI_CONFIG_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      var provider = aiProviderInfo(parsed.provider);
+      return {
+        provider: provider.id,
+        apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+        model: typeof parsed.model === 'string' ? parsed.model : '',
+        baseUrl: typeof parsed.baseUrl === 'string' ? parsed.baseUrl : ''
+      };
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function aiConfigReady(config) {
+    return !!(config && typeof config.apiKey === 'string' && config.apiKey.trim());
+  }
+
+  function maskAiKey(key) {
+    var value = String(key || '');
+    if (!value) return '';
+    if (value.length <= 7) return '••••';
+    return value.slice(0, 3) + '…' + value.slice(-4);
+  }
+
+  function aiConfigStatus(config) {
+    if (!aiConfigReady(config)) return 'IA sin configurar — pegá tu API key y guardá';
+    var info = aiProviderInfo(config.provider);
+    var model = config.model && config.model.trim() ? config.model.trim() : (info.defaultModel || 'modelo por defecto');
+    return 'IA configurada: ' + info.label + ' · ' + model + ' · ' + maskAiKey(config.apiKey);
   }
 
   function shortPath(path) {
@@ -298,6 +368,16 @@ export const CLIENT_JS = `
       if (parts[1] === 'editor') {
         state.designMode = 'editor';
         state.designEditorSlug = parts[2] || null;
+        if (!state.designEditorSlug) {
+          var lastSlug = readLastDesignSlug();
+          if (lastSlug) {
+            state.designEditorSlug = lastSlug;
+            var lastHash = '#/design/editor/' + encodeURIComponent(lastSlug);
+            if (location.hash !== lastHash) {
+              try { history.replaceState(null, '', lastHash); } catch (error) {}
+            }
+          }
+        }
         state.designCatalog = false;
         state.designProjectSystem = null;
         state.designProjectDashboard = null;
@@ -350,8 +430,11 @@ export const CLIENT_JS = `
     render();
     if (state.view === 'specs') loadSpecDoc();
     if (state.view === 'design' && state.designMode === 'editor') {
-      if (state.designEditorSlug) ensureDesignEditorLoaded(state.designEditorSlug);
-      else renderDesignEditor();
+      if (state.designEditorSlug) {
+        ensureDesignEditorLoaded(state.designEditorSlug);
+      } else if (!state.designs && !state.designsError) {
+        loadDesigns().then(refreshDesignViews, refreshDesignViews);
+      }
     } else if (state.view === 'design' && !state.designs && !state.designsError) {
       loadDesigns().then(refreshDesignViews, refreshDesignViews);
     }
@@ -372,6 +455,19 @@ export const CLIENT_JS = `
     return '#/specs/' + path.split('/').map(encodeURIComponent).join('/');
   }
 
+  function designEditorFailed() {
+    var ed = state.editor;
+    return !!(ed && state.designEditorSlug && ed.slug === state.designEditorSlug && ed.loadError);
+  }
+
+  function designStage() {
+    if (state.view !== 'design') return 'ver';
+    if (state.designMode !== 'editor') return 'ver';
+    if (!state.designEditorSlug) return 'picker';
+    if (designEditorFailed()) return 'picker';
+    return 'editor';
+  }
+
   function syncShell() {
     qa('[data-view]').forEach(function (tab) {
       tab.setAttribute('aria-selected', tab.dataset.view === state.view ? 'true' : 'false');
@@ -384,14 +480,18 @@ export const CLIENT_JS = `
       panel.dataset.active = panel.dataset.viewPanel === state.view ? 'true' : 'false';
     });
     var designPanel = q('[data-view-panel="design"]');
-    if (designPanel) designPanel.dataset.designMode = state.view === 'design' ? state.designMode : 'ver';
+    var stage = designStage();
+    if (designPanel) {
+      designPanel.dataset.designMode = state.view === 'design' ? state.designMode : 'ver';
+      designPanel.dataset.designStage = stage;
+    }
     qa('[data-design-mode-button]').forEach(function (button) {
       var active = state.view === 'design' && button.dataset.designModeButton === state.designMode;
       button.setAttribute('aria-selected', active ? 'true' : 'false');
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
     var editorHost = q('[data-design-editor]');
-    if (editorHost) editorHost.hidden = !(state.view === 'design' && state.designMode === 'editor');
+    if (editorHost) editorHost.hidden = stage !== 'editor';
     var skillsCount = q('[data-count="skills"]');
     var specsCount = q('[data-count="specs"]');
     var designCount = q('[data-count="design"]');
@@ -1277,10 +1377,6 @@ export const CLIENT_JS = `
       }
       projectSystems.forEach(function (system, index) {
         var dashboards = system.dashboards || [];
-        var metaChildren = [el('span', { class: 'badge badge--project', text: 'proyecto' })];
-        if (dashboards.length) {
-          metaChildren.push(el('span', { class: 'badge badge--muted', text: String(dashboards.length) + ' dash' }));
-        }
         var isDefaultProject = index === 0 && !state.designCatalog && !state.designSystem && !state.designProjectSystem;
         projectHost.appendChild(el('button', {
           type: 'button',
@@ -1289,8 +1385,13 @@ export const CLIENT_JS = `
           title: 'design-system/' + system.id + '/',
           onclick: function () { navigate(designProjectHash(system.id)); }
         }, [
+          el('span', {
+            class: 'row__lead row__lead--project',
+            'aria-hidden': 'true',
+            html: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M2 6h12M6 6v7.5"/></svg>'
+          }),
           el('span', { class: 'row__name', text: system.name }),
-          el('span', { class: 'row__meta' }, metaChildren)
+          el('span', { class: 'row__meta', text: dashboards.length ? dashboards.length + ' dash' : 'proyecto' })
         ]));
       });
     }
@@ -1316,10 +1417,18 @@ export const CLIENT_JS = `
       'aria-current': state.designCatalog ? 'true' : 'false',
       onclick: function () { navigate('#/design/todos'); }
     }, [
+      el('span', {
+        class: 'row__lead row__lead--catalog',
+        'aria-hidden': 'true',
+        html: '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>'
+      }),
       el('span', { class: 'row__name', text: 'Todos' }),
       el('span', { class: 'row__meta', text: String(systems.length) })
     ]));
     systems.forEach(function (system) {
+      var color = designSystemSwatchColor(system.id);
+      var dot = el('span', { class: 'row__lead-dot' + (color ? '' : ' row__lead-dot--none'), 'aria-hidden': 'true' });
+      if (color) dot.style.background = color;
       container.appendChild(el('button', {
         type: 'button',
         class: 'row row--design',
@@ -1327,25 +1436,46 @@ export const CLIENT_JS = `
         title: system.title || system.description || system.name,
         onclick: function () { navigate(designHash(system.id)); }
       }, [
+        el('span', { class: 'row__lead' }, [dot]),
         el('span', { class: 'row__name', text: system.name }),
-        el('span', {
-          class: 'row__meta',
-          text: system.galleryAvailable ? system.id : system.id + ' · sin galería'
-        })
+        el('span', { class: 'row__meta', text: system.galleryAvailable ? 'galería' : 'sin galería' })
       ]));
     });
   }
 
+  function watchDesignPreviewFrame(preview) {
+    var hide = function (empty) {
+      preview.hidden = true;
+      if (!empty) return;
+      var media = preview.closest ? preview.closest('.design-card__media') : null;
+      var label = media ? media.querySelector('.design-card__fallback-label') : null;
+      if (label) label.textContent = 'Diseño vacío';
+    };
+    preview.addEventListener('error', function () { hide(false); });
+    preview.addEventListener('load', function () {
+      try {
+        var doc = preview.contentDocument;
+        if (!doc || !doc.body) return;
+        if (doc.body.classList.contains('fw-empty') || doc.querySelector('.fw-empty')) {
+          hide(true);
+          return;
+        }
+        if (!doc.querySelector('.fw-block, [data-fw-id], img, video, canvas, svg')) hide(true);
+      } catch (error) {}
+    });
+  }
+
   function designCardPreview(src, label) {
-    return el('div', { class: 'design-card__media', 'aria-hidden': 'true' }, [
-      el('iframe', {
-        class: 'design-card__frame',
-        src: src,
-        title: label,
-        loading: 'lazy',
-        tabindex: '-1'
-      })
-    ]);
+    var preview = el('iframe', {
+      class: 'design-card__frame',
+      src: src,
+      title: label,
+      loading: 'lazy',
+      tabindex: '-1',
+      scrolling: 'no'
+    });
+    watchDesignPreviewFrame(preview);
+    return el('div', { class: 'design-card__media', 'aria-hidden': 'true' }, [preview]);
   }
 
   function designCard(system) {
@@ -1619,11 +1749,31 @@ export const CLIENT_JS = `
     container.appendChild(el('div', { class: 'design-gallery' }, [head, viewport]));
   }
 
+  function designSystemSection(title, subtitle) {
+    var body = el('div', { class: 'design-system-section__body' });
+    var section = el('section', { class: 'design-system-section' }, [
+      el('header', { class: 'design-section__head' }, [
+        el('div', { class: 'design-section__heading' }, [
+          el('h2', { class: 'design-section__title', text: title }),
+          subtitle ? el('p', { class: 'design-section__subtitle', text: subtitle }) : null
+        ])
+      ]),
+      body
+    ]);
+    return { section: section, body: body };
+  }
+
   function renderDesignDetail() {
     var container = q('[data-detail="design"]');
     if (!container) return;
     container.textContent = '';
     delete container.dataset.mode;
+    if (state.view === 'design' && state.designMode === 'editor') {
+      if (designEditorFailed()) renderDesignEditorLoadError(state.editor);
+      else container.appendChild(renderDesignPicker());
+      container.scrollTop = 0;
+      return;
+    }
     if (state.view === 'design' && state.designMode === 'ver') {
       container.appendChild(renderDesignMineBlock());
     }
@@ -1641,12 +1791,20 @@ export const CLIENT_JS = `
       return;
     }
     if (state.designProjectSystem) {
-      renderProjectDesignDetail(container, report, state.designProjectSystem);
+      var projectWrap = designSystemSection('Sistema de diseño del proyecto', 'Galería y dashboards del sistema de diseño de este proyecto.');
+      container.dataset.mode = 'gallery';
+      container.appendChild(projectWrap.section);
+      renderProjectDesignDetail(projectWrap.body, report, state.designProjectSystem);
+      container.scrollTop = 0;
       return;
     }
     var defaultProject = ((report.project || {}).systems || [])[0];
     if (!state.designCatalog && !state.designSystem && defaultProject) {
-      renderProjectDesignDetail(container, report, defaultProject.id);
+      var defaultWrap = designSystemSection('Sistema de diseño del proyecto', 'Galería y dashboards del sistema de diseño de este proyecto.');
+      container.dataset.mode = 'gallery';
+      container.appendChild(defaultWrap.section);
+      renderProjectDesignDetail(defaultWrap.body, report, defaultProject.id);
+      container.scrollTop = 0;
       return;
     }
     if (!report.available) {
@@ -1668,7 +1826,10 @@ export const CLIENT_JS = `
     if (state.designSystem) {
       var system = findDesignSystem(state.designSystem);
       if (system) {
-        renderDesignGallery(container, system);
+        var galleryWrap = designSystemSection(system.title || system.name, 'Sistema de diseño del catálogo del repo.');
+        container.dataset.mode = 'gallery';
+        container.appendChild(galleryWrap.section);
+        renderDesignGallery(galleryWrap.body, system);
         container.scrollTop = 0;
         return;
       }
@@ -1681,17 +1842,14 @@ export const CLIENT_JS = `
     }
     var project = report.project || { found: false, systems: [] };
     var projectSystems = project.systems || [];
-    container.appendChild(el('header', { class: 'design-head' }, [
-      el('p', { class: 'doc-head__path', text: 'material-web/design/' }),
-      el('h1', { class: 'doc-head__title', text: 'Sistemas de diseño' }),
-      el('div', { class: 'doc-head__stats' }, [
-        el('span', {
-          text: String(projectSystems.length) + ' del proyecto · ' + String(systems.length) + ' del catálogo del repo'
-        })
-      ])
-    ]));
+    var catalogWrap = designSystemSection(
+      'Sistemas de diseño',
+      String(projectSystems.length) + ' del proyecto · ' + String(systems.length) + ' del catálogo del repo'
+    );
+    container.dataset.mode = 'gallery';
+    container.appendChild(catalogWrap.section);
     if (!projectSystems.length) {
-      container.appendChild(el('div', { class: 'design-hint' }, [
+      catalogWrap.body.appendChild(el('div', { class: 'design-hint' }, [
         el('p', { class: 'design-hint__title', text: 'Este proyecto no tiene ningún sistema de diseño' }),
         el('p', {
           class: 'design-hint__note',
@@ -1702,7 +1860,7 @@ export const CLIENT_JS = `
     var grid = el('div', { class: 'design-grid' });
     projectSystems.forEach(function (entry) { grid.appendChild(projectDesignCard(entry)); });
     systems.forEach(function (entry) { grid.appendChild(designCard(entry)); });
-    container.appendChild(grid);
+    catalogWrap.body.appendChild(grid);
     container.scrollTop = 0;
   }
 
@@ -2303,7 +2461,7 @@ export const CLIENT_JS = `
 
   function refreshDesignViews() {
     renderDesignList();
-    if (state.view === 'design' && state.designMode === 'ver') renderDesignDetail();
+    if (state.view === 'design' && (state.designMode === 'ver' || designStage() === 'picker')) renderDesignDetail();
   }
 
   function renderDesignsRail() {
@@ -2325,8 +2483,9 @@ export const CLIENT_JS = `
     state.designs.forEach(function (design) {
       var active = state.designEditorSlug === design.slug;
       var swatch = designSystemSwatchColor(design.designSystem);
-      var dot = el('span', { class: 'design-chip__dot' + (swatch ? '' : ' design-chip__dot--none'), 'aria-hidden': 'true' });
+      var dot = el('span', { class: 'row__lead-dot' + (swatch ? '' : ' row__lead-dot--none'), 'aria-hidden': 'true' });
       if (swatch) dot.style.background = swatch;
+      var systemLabel = design.designSystem ? designSystemName(design.designSystem) : 'sin sistema';
       container.appendChild(el('button', {
         type: 'button',
         class: 'row row--design row--design-mine',
@@ -2334,11 +2493,9 @@ export const CLIENT_JS = `
         title: 'design/' + design.slug + '/ · ' + fmtDesignDate(design.updatedAt),
         onclick: function () { navigate('#/design/editor/' + encodeURIComponent(design.slug)); }
       }, [
+        el('span', { class: 'row__lead' }, [dot]),
         el('span', { class: 'row__name', text: design.name || design.slug }),
-        el('span', { class: 'row__meta' }, [
-          dot,
-          el('span', { class: 'row__meta-text', text: designSystemName(design.designSystem) })
-        ])
+        el('span', { class: 'row__meta row__meta-text', text: systemLabel })
       ]));
     });
   }
@@ -2373,9 +2530,10 @@ export const CLIENT_JS = `
       src: designPreviewUrl(design.slug),
       title: 'Vista previa de ' + (design.name || design.slug),
       loading: 'lazy',
-      tabindex: '-1'
+      tabindex: '-1',
+      scrolling: 'no'
     });
-    preview.addEventListener('error', function () { preview.hidden = true; });
+    watchDesignPreviewFrame(preview);
     media.appendChild(preview);
     card.appendChild(media);
     card.appendChild(el('div', { class: 'design-card__body' }, [
@@ -2404,7 +2562,7 @@ export const CLIENT_JS = `
         }),
         el('button', {
           type: 'button',
-          class: 'btn btn--danger btn--sm',
+          class: 'btn btn--ghost btn--danger btn--sm design-card__delete',
           text: 'Borrar',
           onclick: function () { deleteDesignEntry(design); }
         })
@@ -2537,6 +2695,95 @@ export const CLIENT_JS = `
     return section;
   }
 
+  function renderDesignPicker() {
+    var section = el('section', { class: 'design-picker', 'data-design-picker': '' });
+    var heading = el('header', { class: 'design-picker__head' }, [
+      el('div', { class: 'design-picker__heading' }, [
+        el('p', { class: 'doc-head__path', text: 'design/' }),
+        el('h1', { class: 'design-picker__title', text: 'Editor de diseños' }),
+        el('p', { class: 'design-picker__subtitle', text: 'Elegí un diseño para editar o creá uno nuevo.' })
+      ])
+    ]);
+    if (state.designs && state.designs.length) {
+      heading.appendChild(el('button', {
+        type: 'button',
+        class: 'btn btn--primary',
+        text: 'Nuevo diseño',
+        'data-new-design': '',
+        onclick: function () {
+          state.designNewOpen = true;
+          state.designNewError = null;
+          renderDesignDetail();
+        }
+      }));
+    }
+    section.appendChild(heading);
+    if (state.designsActionError) {
+      section.appendChild(el('p', { class: 'design-mine__error', role: 'alert', text: state.designsActionError }));
+    }
+    if (state.designsError && !state.designs) {
+      section.appendChild(el('p', { class: 'design-mine__error', role: 'alert', text: state.designsError.message || 'No se pudieron leer los diseños.' }));
+      return section;
+    }
+    if (!state.designs) {
+      section.appendChild(el('p', { class: 'loading', text: 'Leyendo mis diseños…' }));
+      if (!state.designsLoading) loadDesigns().then(refreshDesignViews, refreshDesignViews);
+      return section;
+    }
+    if (!state.designs.length) {
+      section.appendChild(el('div', { class: 'design-mine__empty design-picker__empty' }, [
+        el('span', {
+          class: 'design-mine__empty-icon',
+          'aria-hidden': 'true',
+          html: '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M8 4.5v15"/><path d="M12 12.5h5M12 15.5h3"/></svg>'
+        }),
+        el('p', { class: 'design-mine__empty-title', text: 'Todavía no tenés diseños' }),
+        el('p', { class: 'design-mine__empty-text', text: 'Creá tu primer diseño para empezar a editarlo con bloques, estilos y el sistema de diseño del proyecto.' })
+      ]));
+      section.appendChild(el('div', { class: 'design-picker__form' }, [renderDesignNewForm()]));
+      return section;
+    }
+    if (state.designNewOpen) section.appendChild(renderDesignNewForm());
+    var grid = el('div', { class: 'design-mine__grid design-picker__grid' });
+    state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
+    section.appendChild(grid);
+    return section;
+  }
+
+  function renderDesignEditorLoadError(ed) {
+    var container = q('[data-detail="design"]');
+    if (!container) return;
+    container.textContent = '';
+    delete container.dataset.mode;
+    var slug = ed && ed.slug ? ed.slug : '';
+    var section = el('section', { class: 'design-picker', 'data-design-picker': '' }, [
+      el('header', { class: 'design-picker__head' }, [
+        el('div', { class: 'design-picker__heading' }, [
+          el('p', { class: 'doc-head__path', text: slug ? 'design/' + slug + '/' : 'design/' }),
+          el('h1', { class: 'design-picker__title', text: 'No se pudo abrir el diseño' })
+        ])
+      ]),
+      emptyState({
+        title: 'Ese diseño ya no está disponible',
+        text: ed && ed.loadError && ed.loadError.message ? ed.loadError.message : 'No se pudo abrir el diseño.',
+        hint: 'Volvé al selector para elegir otro diseño.'
+      }),
+      el('div', { class: 'design-picker__back' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn--primary',
+          text: 'Volver al selector',
+          onclick: function () {
+            clearLastDesignSlug();
+            navigate('#/design/editor');
+          }
+        })
+      ])
+    ]);
+    container.appendChild(section);
+    container.scrollTop = 0;
+  }
+
   function submitDesignNewForm(name, systemId) {
     var trimmed = String(name || '').trim();
     if (!trimmed) {
@@ -2587,8 +2834,7 @@ export const CLIENT_JS = `
 
   function setDesignMode(mode) {
     if (mode === 'editor') {
-      var slug = state.designEditorSlug;
-      if (!slug && state.designs && state.designs.length) slug = state.designs[0].slug;
+      var slug = readLastDesignSlug();
       navigate('#/design/editor' + (slug ? '/' + encodeURIComponent(slug) : ''));
       return;
     }
@@ -2692,6 +2938,9 @@ export const CLIENT_JS = `
       ed.loading = false;
       if (!result.ok) {
         ed.loadError = result.error;
+        if (result.error && result.error.status === 404 && readLastDesignSlug() === slug) {
+          clearLastDesignSlug();
+        }
         renderDesignEditor();
         return;
       }
@@ -2707,6 +2956,7 @@ export const CLIENT_JS = `
         ed.loadError = null;
         ed.saveState = 'saved';
         ed.saveError = null;
+        rememberLastDesignSlug(slug);
         scanEditorAssets(ed);
         renderDesignEditor();
       } catch (error) {
@@ -2936,8 +3186,19 @@ export const CLIENT_JS = `
   function renderDesignEditor() {
     var host = q('[data-design-editor]');
     if (!host) return;
-    if (state.view !== 'design' || state.designMode !== 'editor') {
+    if (state.view !== 'design' || state.designMode !== 'editor' || !state.designEditorSlug) {
       host.hidden = true;
+      if (state.view === 'design' && state.designMode === 'editor' && !state.designEditorSlug) {
+        syncShell();
+        renderDesignDetail();
+      }
+      return;
+    }
+    var ed = state.editor;
+    if (ed && ed.slug === state.designEditorSlug && ed.loadError) {
+      host.hidden = true;
+      syncShell();
+      renderDesignEditorLoadError(ed);
       return;
     }
     host.hidden = false;
@@ -2951,20 +3212,10 @@ export const CLIENT_JS = `
     left.textContent = '';
     right.textContent = '';
     canvasArea.textContent = '';
-    var ed = state.editor;
     if (!ed || !ed.slug) {
-      toolbar.appendChild(el('button', {
-        type: 'button',
-        class: 'btn',
-        text: 'Volver a Ver',
-        dataset: { editorBack: '' },
-        onclick: function () { navigate('#/design'); }
-      }));
-      canvasArea.appendChild(emptyState({
-        title: 'Elegí un diseño para editar',
-        text: 'Abrí un diseño desde Ver o creá uno nuevo con «Nuevo diseño».',
-        hint: 'Ver → Mis diseños'
-      }));
+      host.hidden = true;
+      syncShell();
+      renderDesignDetail();
       return;
     }
     renderEditorToolbar(toolbar, ed);
@@ -3500,6 +3751,31 @@ export const CLIENT_JS = `
     container.appendChild(panel);
   }
 
+  function openAiConfig() {
+    state.aiConfigOpen = true;
+    var details = q('[data-ai-config]');
+    if (details) {
+      details.open = true;
+      if (details.scrollIntoView) details.scrollIntoView({ block: 'nearest' });
+    }
+    var input = q('[data-ai-api-key]');
+    if (input) input.focus();
+  }
+
+  function saveAiConfig(next, ed) {
+    try { localStorage.setItem(AI_CONFIG_KEY, JSON.stringify(next)); } catch (error) {}
+    state.aiConfigOpen = false;
+    if (ed && ed.ai && ed.ai.error && ed.ai.error.code === 'ai_not_configured') ed.ai.error = null;
+    renderDesignEditor();
+  }
+
+  function clearAiConfig(ed) {
+    try { localStorage.removeItem(AI_CONFIG_KEY); } catch (error) {}
+    state.aiConfigOpen = true;
+    if (ed && ed.ai) ed.ai.error = null;
+    renderDesignEditor();
+  }
+
   function renderEditorAiPanel(container, ed) {
     var panel = el('div', { class: 'design-chat' });
     var system = editorCurrentSystem(ed);
@@ -3548,10 +3824,24 @@ export const CLIENT_JS = `
       notice.appendChild(el('p', {
         class: 'design-chat__notice-text',
         text: isNotConfigured
-          ? 'Definí OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY en el entorno y reiniciá el studio.'
+          ? (ed.ai.error.message || 'Configurá el proveedor de IA abajo para chatear.')
           : (ed.ai.error.message || 'Intentá de nuevo en unos segundos.')
       }));
       panel.appendChild(notice);
+    }
+    var storedConfig = readAiConfig();
+    var configured = aiConfigReady(storedConfig);
+    if (!configured) {
+      panel.appendChild(el('div', { class: 'design-chat__setup-hint' }, [
+        el('span', { class: 'design-chat__setup-text', text: 'IA sin configurar — pegá tu API key y guardá' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm design-chat__setup-btn',
+          text: 'Configurar IA',
+          'data-ai-configure': '',
+          onclick: function () { openAiConfig(); }
+        })
+      ]));
     }
     var promptInput = el('textarea', {
       class: 'design-input design-chat__input',
@@ -3597,6 +3887,138 @@ export const CLIENT_JS = `
       })
     ]));
     panel.appendChild(form);
+
+    var config = storedConfig || { provider: 'openai', apiKey: '', model: '', baseUrl: '' };
+    var provider = aiProviderInfo(config.provider);
+    var configDetails = el('details', {
+      class: 'design-ai-config',
+      'data-ai-config': '',
+      open: state.aiConfigOpen ? 'open' : null
+    });
+    configDetails.appendChild(el('summary', { class: 'design-ai-config__summary' }, [
+      el('span', { class: 'design-ai-config__summary-title', text: 'Configuración de IA' }),
+      el('span', {
+        class: 'design-ai-config__status' + (configured ? ' design-ai-config__status--ready' : ''),
+        'data-ai-status': '',
+        text: aiConfigStatus(config)
+      })
+    ]));
+    var providerSelect = el('select', {
+      class: 'design-input design-ai-config__select',
+      'aria-label': 'Proveedor de IA',
+      'data-ai-provider': ''
+    });
+    AI_PROVIDERS.forEach(function (entry) {
+      providerSelect.appendChild(el('option', { value: entry.id, text: entry.label }));
+    });
+    providerSelect.value = provider.id;
+    var apiKeyInput = el('input', {
+      class: 'design-input design-ai-config__key',
+      type: 'password',
+      placeholder: 'Pegá tu API key',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': 'API key',
+      'data-ai-api-key': ''
+    });
+    apiKeyInput.value = config.apiKey || '';
+    var keyToggle = el('button', {
+      type: 'button',
+      class: 'btn btn--ghost btn--sm design-ai-config__toggle',
+      text: 'Mostrar',
+      'aria-label': 'Mostrar API key',
+      'data-ai-key-toggle': '',
+      onclick: function () {
+        var visible = apiKeyInput.type === 'text';
+        apiKeyInput.type = visible ? 'password' : 'text';
+        keyToggle.textContent = visible ? 'Mostrar' : 'Ocultar';
+        keyToggle.setAttribute('aria-label', visible ? 'Mostrar API key' : 'Ocultar API key');
+      }
+    });
+    var modelInput = el('input', {
+      class: 'design-input design-ai-config__model',
+      type: 'text',
+      placeholder: provider.placeholder,
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': 'Modelo',
+      'data-ai-model': ''
+    });
+    modelInput.value = config.model || '';
+    var modelHint = el('span', {
+      class: 'design-field__hint',
+      text: provider.defaultModel ? 'Por defecto: ' + provider.defaultModel : 'Modelo libre para tu proveedor'
+    });
+    var baseUrlInput = el('input', {
+      class: 'design-input design-ai-config__base',
+      type: 'text',
+      placeholder: 'http://localhost:11434/v1',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': 'Base URL',
+      'data-ai-base-url': ''
+    });
+    baseUrlInput.value = config.baseUrl || '';
+    var baseUrlField = el('label', {
+      class: 'design-field design-ai-config__base-field',
+      hidden: provider.id === 'compatible' ? null : 'hidden'
+    }, [
+      el('span', { class: 'design-field__label', text: 'Base URL' }),
+      baseUrlInput
+    ]);
+    providerSelect.addEventListener('change', function () {
+      var next = aiProviderInfo(providerSelect.value);
+      modelInput.placeholder = next.placeholder;
+      modelHint.textContent = next.defaultModel ? 'Por defecto: ' + next.defaultModel : 'Modelo libre para tu proveedor';
+      baseUrlField.hidden = next.id !== 'compatible';
+    });
+    var configForm = el('form', {
+      class: 'design-ai-config__form',
+      onsubmit: function (event) {
+        event.preventDefault();
+        var chosen = aiProviderInfo(providerSelect.value);
+        var model = modelInput.value.trim();
+        if (!model && chosen.defaultModel) model = chosen.defaultModel;
+        saveAiConfig({
+          provider: chosen.id,
+          apiKey: apiKeyInput.value.trim(),
+          model: model,
+          baseUrl: chosen.id === 'compatible' ? baseUrlInput.value.trim() : ''
+        }, ed);
+      }
+    }, [
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Proveedor' }),
+        providerSelect
+      ]),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'API key' }),
+        el('span', { class: 'design-ai-config__key-row' }, [apiKeyInput, keyToggle])
+      ]),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Modelo' }),
+        modelInput,
+        modelHint
+      ]),
+      baseUrlField,
+      el('p', {
+        class: 'design-ai-config__note',
+        text: 'Sin configurar también se usan las variables de entorno (OPENAI_API_KEY, ANTHROPIC_API_KEY o FWINIT_AI_API_KEY).'
+      }),
+      el('div', { class: 'design-ai-config__actions' }, [
+        el('button', { type: 'submit', class: 'btn btn--primary btn--sm', text: 'Guardar configuración' }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm',
+          text: 'Quitar',
+          onclick: function () { clearAiConfig(ed); }
+        })
+      ])
+    ]);
+    configDetails.appendChild(configForm);
+    configDetails.addEventListener('toggle', function () { state.aiConfigOpen = configDetails.open; });
+    panel.appendChild(configDetails);
+
     container.appendChild(panel);
     messages.scrollTop = messages.scrollHeight;
     if (window.requestAnimationFrame) {
@@ -3883,13 +4305,21 @@ export const CLIENT_JS = `
       return { role: message.role, content: message.content };
     });
     var selection = ed.selectedId ? { id: ed.selectedId } : null;
+    var aiConfig = readAiConfig();
+    var body = { slug: ed.slug, prompt: text, history: history, selection: selection };
+    if (aiConfigReady(aiConfig)) {
+      body.provider = aiConfig.provider;
+      body.apiKey = aiConfig.apiKey;
+      body.model = aiConfig.model;
+      body.baseUrl = aiConfig.baseUrl;
+    }
     ed.ai.error = null;
     ed.ai.messages.push({ role: 'user', content: text });
     ed.ai.loading = true;
     renderDesignEditor();
     requestJson('/api/designs/ai', {
       method: 'POST',
-      body: { slug: ed.slug, prompt: text, history: history, selection: selection }
+      body: body
     }).then(function (data) {
       ed.ai.loading = false;
       var reply = data && typeof data.reply === 'string' ? data.reply : 'Listo.';
@@ -3992,7 +4422,7 @@ export const CLIENT_JS = `
     }
     if (state.view === 'design') {
       renderDesignList();
-      if (state.designMode === 'editor') renderDesignEditor();
+      if (state.designMode === 'editor' && state.designEditorSlug) renderDesignEditor();
       else renderDesignDetail();
       return;
     }
@@ -4042,7 +4472,7 @@ export const CLIENT_JS = `
     var finish = function () {
       renderDesignList();
       if (state.view === 'design') {
-        if (state.designMode === 'editor') renderDesignEditor();
+        if (state.designMode === 'editor' && state.designEditorSlug) renderDesignEditor();
         else renderDesignDetail();
       }
       syncShell();
@@ -4093,6 +4523,16 @@ export const CLIENT_JS = `
     qa('[data-design-mode-button]').forEach(function (button) {
       button.addEventListener('click', function () { setDesignMode(button.dataset.designModeButton); });
     });
+    var railNew = q('[data-design-rail-new]');
+    if (railNew) {
+      railNew.addEventListener('click', function () {
+        state.designNewOpen = true;
+        state.designNewError = null;
+        if (state.view === 'design' && state.designMode === 'ver') renderDesignDetail();
+        else if (state.view === 'design' && state.designMode === 'editor' && designStage() === 'picker') renderDesignDetail();
+        else render();
+      });
+    }
     var viewSelect = q('[data-view-select]');
     if (viewSelect) {
       viewSelect.addEventListener('change', function () {

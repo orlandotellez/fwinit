@@ -234,6 +234,12 @@ export interface DesignAiResponse {
   provider: string;
 }
 
+export type DesignAiProviderId =
+  | "openai"
+  | "anthropic"
+  | "openrouter"
+  | "compatible";
+
 export interface DesignSystemEntry {
   id: string;
   name: string;

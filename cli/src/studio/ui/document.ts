@@ -157,7 +157,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
     </aside>
   </section>
 
-  <section class="view view--design" data-view-panel="design" data-active="false" aria-label="Sistemas de diseño">
+  <section class="view view--design" data-view-panel="design" data-active="false" data-design-stage="ver" aria-label="Sistemas de diseño">
     <aside class="rail">
       <div class="rail__head">
         <p class="rail__title">Design</p>
@@ -170,7 +170,10 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <div class="rail__body">
         <div class="rail__group" data-design-project-group hidden></div>
         <div class="rail__section" data-design-mine-group>
-          <p class="rail__section-title">Mis diseños</p>
+          <div class="rail__section-head">
+            <p class="rail__section-title">Mis diseños</p>
+            <button type="button" class="rail__action" data-design-rail-new aria-label="Crear nuevo diseño">+ Nuevo</button>
+          </div>
           <div data-list="designs">
             <p class="loading">Leyendo mis diseños…</p>
           </div>

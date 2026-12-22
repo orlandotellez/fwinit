@@ -83,7 +83,7 @@ describe("Mis diseños in Ver (S1)", () => {
     expect(option).toContain("label.toLowerCase() === String(id).toLowerCase()");
     expect(cssBlock(".design-card__media")).toContain("aspect-ratio: 16 / 10");
     expect(cssBlock(".design-card__media")).toContain("pointer-events: none");
-    expect(cssBlock(".design-mine__grid")).toContain("minmax(min(100%, 260px), 1fr)");
+    expect(cssBlock(".design-mine__grid")).toContain("minmax(min(100%, 280px), 1fr)");
   });
 
   test("offers Nuevo diseño with an inline card, swatch and design-system form", () => {
@@ -119,6 +119,46 @@ describe("Mis diseños in Ver (S1)", () => {
     expect(STUDIO_CSS).toContain(".design-mine__empty");
     expect(cssBlock(".design-mine__empty")).toContain("border: 1px dashed");
     expect(cssBlock(".design-gallery")).toContain("max-width: 1200px");
+  });
+});
+
+describe("Design rail and editor picker (S1/S2)", () => {
+  test("the rail groups sections with a quick create action and clear active rows", () => {
+    expect(html).toContain("data-design-rail-new");
+    expect(html).toContain("+ Nuevo");
+    expect(CLIENT_JS).toContain("row__lead");
+    expect(sourceOf("renderDesignsRail")).toContain("'sin sistema'");
+    expect(sourceOf("renderDesignsRail")).toContain("row__lead-dot");
+    expect(STUDIO_CSS).toContain(".rail__section-head");
+    expect(cssBlock(".rail__action")).toContain("border-radius: var(--shape-full)");
+    expect(cssBlock(".row--design[aria-current='true']")).toContain("background:");
+    expect(STUDIO_CSS).toContain(".row--design[aria-current='true']::before");
+  });
+
+  test("Mis diseños previews scale down a larger iframe without scrollbars", () => {
+    const card = sourceOf("designMineCard");
+    expect(card).toContain("scrolling: 'no'");
+    expect(sourceOf("watchDesignPreviewFrame")).toContain(".fw-empty");
+    const frameCss = cssBlock(".design-card__frame");
+    expect(frameCss).toContain("width: 200%");
+    expect(frameCss).toContain("height: 200%");
+    expect(frameCss).toContain("transform: scale(0.5)");
+    expect(frameCss).toContain("transform-origin: top left");
+  });
+
+  test("opens a clean design picker when no editor slug is selected", () => {
+    expect(CLIENT_JS).toContain("fwinit:studio:last-design");
+    expect(CLIENT_JS).toContain("function renderDesignPicker(");
+    const picker = sourceOf("renderDesignPicker");
+    expect(picker).toContain("Editor de diseños");
+    expect(picker).toContain("Elegí un diseño para editar");
+    expect(picker).toContain("renderDesignNewForm()");
+    expect(picker).toContain("designMineCard(design)");
+    expect(sourceOf("setDesignMode")).not.toContain("state.designs[0].slug");
+    expect(sourceOf("setDesignMode")).toContain("readLastDesignSlug()");
+    expect(CLIENT_JS).toContain("Volver al selector");
+    expect(STUDIO_CSS).toContain(".view--design[data-design-mode='editor'][data-design-stage='editor']");
+    expect(cssBlock(".design-picker")).toContain("max-width: 1200px");
   });
 });
 
@@ -354,6 +394,29 @@ describe("AI chat panel (S3)", () => {
     expect(cssBlock(".design-chat__form")).toContain("margin-top: auto");
   });
 
+  test("configures the AI provider in a compact local config section", () => {
+    const panel = sourceOf("renderEditorAiPanel");
+    expect(panel).toContain("data-ai-provider");
+    expect(panel).toContain("data-ai-api-key");
+    expect(panel).toContain("data-ai-key-toggle");
+    expect(panel).toContain("data-ai-model");
+    expect(panel).toContain("data-ai-base-url");
+    expect(CLIENT_JS).toContain("OpenAI");
+    expect(CLIENT_JS).toContain("Anthropic");
+    expect(CLIENT_JS).toContain("OpenRouter");
+    expect(CLIENT_JS).toContain("Compatible (OpenCode / otro)");
+    expect(panel).toContain("Guardar configuración");
+    expect(panel).toContain("Quitar");
+    expect(CLIENT_JS).toContain("fwinit:studio:ai");
+    expect(sourceOf("aiConfigStatus")).toContain("IA configurada: ");
+    expect(panel).toContain("IA sin configurar — pegá tu API key y guardá");
+    expect(panel).toContain("Configurar IA");
+    expect(panel).toContain("type: 'password'");
+    expect(sourceOf("maskAiKey")).toContain("…");
+    expect(cssBlock(".design-ai-config")).toContain("border-radius:");
+    expect(cssBlock(".design-chat__msg--user")).toContain("color-mix(");
+  });
+
   test("posts slug, prompt, history and selection and applies returned actions", () => {
     const send = sourceOf("sendDesignAi");
     expect(send).toContain("requestJson('/api/designs/ai'");
@@ -361,6 +424,11 @@ describe("AI chat panel (S3)", () => {
     expect(send).toContain("prompt: text");
     expect(send).toContain("history: history");
     expect(send).toContain("selection: selection");
+    expect(send).toContain("readAiConfig()");
+    expect(send).toContain("body.provider = aiConfig.provider");
+    expect(send).toContain("body.apiKey = aiConfig.apiKey");
+    expect(send).toContain("body.model = aiConfig.model");
+    expect(send).toContain("body.baseUrl = aiConfig.baseUrl");
     expect(send).toContain("applyDesignAiActions(ed.blocks, actions)");
     expect(send).toContain("pushEditorUndo(ed)");
     const actions = sourceOf("applyDesignAiActions");
