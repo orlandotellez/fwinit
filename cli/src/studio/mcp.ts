@@ -45,6 +45,18 @@ export interface StudioMcpOptions {
 
 type DesignSystemSource = "project" | "embedded";
 
+interface DesignSystemResponsiveRules {
+  breakpointPx: number | null;
+  desktop: string;
+  mobile: string;
+  source: string;
+}
+
+interface DesignSystemGalleryPointer {
+  path: string | null;
+  bytes: number | null;
+}
+
 interface DesignSystemContext {
   id: string;
   name: string;
@@ -54,6 +66,12 @@ interface DesignSystemContext {
   fontFamily: string | null;
   source: DesignSystemSource;
   files: string[];
+  responsive: DesignSystemResponsiveRules | null;
+  gallery: DesignSystemGalleryPointer;
+}
+
+interface McpSessionState {
+  readGalleries: Set<string>;
 }
 
 interface StoredDocument {
@@ -87,7 +105,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "studio_context",
     description:
-      "Devuelve el contexto del Studio: diseños del proyecto, sistemas de diseño disponibles con su paleta y tipografía, y el sistema activo de un diseño.",
+      "Devuelve el contexto del Studio: diseños del proyecto, sistemas de diseño disponibles con su paleta, tipografía, reglas de composición y responsive parseadas de su galería y el puntero a la galería (ruta y tamaño), y el sistema activo de un diseño.",
     inputSchema: {
       type: "object",
       properties: {
@@ -98,7 +116,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "read_design",
     description:
-      "Lee un diseño completo: metadatos, design.json, styles.css, assets y el contexto de su sistema de diseño.",
+      "Lee un diseño completo: metadatos, design.json, styles.css, assets y el contexto de su sistema de diseño con las reglas de composición y responsive parseadas de su galería.",
     inputSchema: {
       type: "object",
       properties: {
@@ -132,9 +150,21 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
     },
   },
   {
+    name: "read_design_system_gallery",
+    description:
+      "Devuelve la galería completa (HTML íntegro, sin truncar) de design-system/<system>/index.html y marca esa lectura en la sesión del MCP. Es obligatoria antes de write_design para todo sistema con galería en el proyecto.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        system: { type: "string", description: "Id del sistema de diseño; por defecto, el del diseño indicado en slug." },
+        slug: { type: "string", description: "Slug opcional del diseño para resolver su sistema de diseño." },
+      },
+    },
+  },
+  {
     name: "write_design",
     description:
-      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño.",
+      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño. Rechaza el guardado si esta sesión no leyó completa la galería del sistema activo cuando el proyecto la tiene.",
     inputSchema: {
       type: "object",
       properties: {
@@ -147,7 +177,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
 ];
 
 const INSTRUCTIONS =
-  "Local MCP server for the fwinit Studio. Use studio_context and read_design to inspect the active design system (design/system.md when present, design-system palette and fontFamily) before editing; keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync.";
+  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html). Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync.";
 
 const PREVIEW_SHELL_CSS = [
   "*,*::before,*::after{box-sizing:border-box}",
@@ -196,15 +226,159 @@ function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function decodeEntities(text: string): string {
+function decodeHtmlEntities(text: string): string {
   return text
-    .replace(/<[^>]*>/g, "")
+    .replace(/&nbsp;/g, " ")
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
+    .replace(/&#39;/g, "'");
+}
+
+function decodeEntities(text: string): string {
+  return decodeHtmlEntities(text.replace(/<[^>]*>/g, "")).trim();
+}
+
+const VOID_HTML_TAGS = new Set([
+  "area",
+  "base",
+  "br",
+  "circle",
+  "col",
+  "embed",
+  "hr",
+  "img",
+  "input",
+  "line",
+  "link",
+  "meta",
+  "param",
+  "path",
+  "polygon",
+  "polyline",
+  "rect",
+  "source",
+  "stop",
+  "track",
+  "use",
+  "wbr",
+]);
+
+function htmlToPlainText(html: string): string {
+  const text = html
+    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<[^>]*>/g, " ");
+  return decodeHtmlEntities(text)
+    .replace(/\s+/g, " ")
+    .replace(/\(\s+/g, "(")
+    .replace(/\s+([.,;:)])/g, "$1")
     .trim();
+}
+
+interface ResponsiveRuleBlock {
+  label: string;
+  html: string;
+}
+
+function parseResponsiveRules(
+  html: string,
+  source: string
+): DesignSystemResponsiveRules | null {
+  const anchor = /(?:reglas|contrato)\s+responsive/i.exec(html);
+  if (!anchor) return null;
+  const windowHtml = html.slice(anchor.index, Math.min(html.length, anchor.index + 12000));
+  const tokenPattern = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)\b([^>]*)>/g;
+  const stack: string[] = [];
+  const found: { desktop: ResponsiveRuleBlock | null; mobile: ResponsiveRuleBlock | null } = {
+    desktop: null,
+    mobile: null,
+  };
+  let active: {
+    kind: "desktop" | "mobile";
+    labelTag: string;
+    labelText: string;
+    parentDepth: number;
+    labelOpen: boolean;
+    bodyStart: number | null;
+    bodyEnd: number | null;
+  } | null = null;
+  let match: RegExpExecArray | null;
+  while ((match = tokenPattern.exec(windowHtml)) !== null) {
+    const closing = match[1] === "/";
+    const tag = match[2].toLowerCase();
+    const attrs = match[3] ?? "";
+    const tokenStart = match.index;
+    const tokenEnd = match.index + match[0].length;
+    if (!closing) {
+      if (active === null && (tag === "h3" || tag === "h4" || tag === "strong")) {
+        const rest = windowHtml.slice(tokenEnd);
+        const lead = /^\s*(escritorio|desktop|m[oó]vil|mobile)\b/i.exec(rest);
+        if (lead) {
+          const kind = /^(escritorio|desktop)$/i.test(lead[1]) ? "desktop" : "mobile";
+          if (found[kind] === null) {
+            const closeIndex = rest.toLowerCase().indexOf(`</${tag}>`);
+            const labelRaw = closeIndex === -1 ? rest.slice(0, 60) : rest.slice(0, closeIndex);
+            active = {
+              kind,
+              labelTag: tag,
+              labelText: htmlToPlainText(labelRaw),
+              parentDepth: stack.length - 1,
+              labelOpen: true,
+              bodyStart: null,
+              bodyEnd: null,
+            };
+            if (!attrs.trim().endsWith("/")) stack.push(tag);
+            continue;
+          }
+        }
+      }
+      if (!attrs.trim().endsWith("/") && !VOID_HTML_TAGS.has(tag)) stack.push(tag);
+      continue;
+    }
+    if (active !== null && active.labelOpen && active.labelTag === tag) {
+      active.labelOpen = false;
+      active.bodyStart = tokenEnd;
+    }
+    const index = stack.lastIndexOf(tag);
+    if (index !== -1) {
+      while (stack.length > index) {
+        stack.pop();
+        if (
+          active !== null &&
+          active.bodyStart !== null &&
+          active.bodyEnd === null &&
+          stack.length === active.parentDepth
+        ) {
+          active.bodyEnd = tokenStart;
+        }
+      }
+    }
+    if (active !== null && active.bodyStart !== null && active.bodyEnd !== null) {
+      found[active.kind] = {
+        label: active.labelText,
+        html: windowHtml.slice(active.bodyStart, active.bodyEnd),
+      };
+      active = null;
+    }
+  }
+  if (found.desktop === null || found.mobile === null) return null;
+  const desktop = htmlToPlainText(found.desktop.html);
+  const mobile = htmlToPlainText(found.mobile.html);
+  if (desktop === "" || mobile === "") return null;
+  let breakpointPx: number | null = null;
+  for (const label of [found.desktop.label, found.mobile.label]) {
+    const px = /(\d{3,4})\s*px/i.exec(label);
+    if (px) {
+      breakpointPx = Number(px[1]);
+      break;
+    }
+  }
+  if (breakpointPx === null) {
+    const media = /@media\s*\(\s*(?:max|min)-width\s*:\s*(\d{3,4})px/i.exec(windowHtml);
+    if (media) breakpointPx = Number(media[1]);
+  }
+  return { breakpointPx, desktop, mobile, source };
 }
 
 function htmlTitle(html: string): string | null {
@@ -337,17 +511,20 @@ interface DesignJsonDescriptor {
 
 async function readProjectSystemData(projectRoot: string, id: string): Promise<{
   html: string | null;
+  htmlBytes: number | null;
   stylesCss: string | null;
   descriptor: DesignJsonDescriptor;
   files: string[];
 }> {
   const files: string[] = [];
   let html: string | null = null;
+  let htmlBytes: number | null = null;
   let stylesCss: string | null = null;
   let descriptor: DesignJsonDescriptor = {};
   try {
     const file = await readProjectDesignFile(projectRoot, id, "index.html");
     html = Buffer.from(file.data).toString("utf8");
+    htmlBytes = file.data.byteLength;
     files.push("index.html");
   } catch (error) {
     if (!(error instanceof ProjectDesignPathError)) throw error;
@@ -376,7 +553,7 @@ async function readProjectSystemData(projectRoot: string, id: string): Promise<{
   } catch (error) {
     if (!(error instanceof ProjectDesignPathError)) throw error;
   }
-  return { html, stylesCss, descriptor, files };
+  return { html, htmlBytes, stylesCss, descriptor, files };
 }
 
 async function buildSystemContext(
@@ -415,6 +592,7 @@ async function buildSystemContext(
       embedded?.brief ??
       template?.description ??
       title;
+    const galleryPath = project.html !== null ? `design-system/${id}/index.html` : null;
     return {
       id,
       name: template?.name ?? hint?.name ?? id,
@@ -424,6 +602,14 @@ async function buildSystemContext(
       fontFamily,
       source: "project",
       files: project.files,
+      responsive:
+        project.html !== null && galleryPath !== null
+          ? parseResponsiveRules(project.html, galleryPath)
+          : null,
+      gallery: {
+        path: galleryPath,
+        bytes: project.htmlBytes,
+      },
     };
   }
   if (embedded || template) {
@@ -437,6 +623,8 @@ async function buildSystemContext(
       fontFamily: embedded?.fontFamily ?? null,
       source: "embedded",
       files: [],
+      responsive: null,
+      gallery: { path: null, bytes: null },
     };
   }
   return null;
@@ -480,6 +668,8 @@ function publicSystemEntry(context: DesignSystemContext): Omit<DesignSystemConte
     palette: context.palette,
     fontFamily: context.fontFamily,
     source: context.source,
+    responsive: context.responsive,
+    gallery: context.gallery,
   };
 }
 
@@ -681,9 +871,14 @@ async function readDesignFileTool(
   return { slug, ...file };
 }
 
+function normalizeSystemId(system: string): string {
+  return system.trim().toLowerCase();
+}
+
 async function readDesignSystemFileTool(
   projectRoot: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  session: McpSessionState
 ): Promise<Record<string, unknown>> {
   const system = requireString(args, "system");
   const path = requireString(args, "path");
@@ -696,6 +891,9 @@ async function readDesignSystemFileTool(
     .split(/[\\/]+/)
     .filter((segment) => segment !== "" && segment !== ".")
     .join("/");
+  if (normalized === "index.html") {
+    session.readGalleries.add(normalizeSystemId(system));
+  }
   return {
     system,
     path: normalized,
@@ -703,6 +901,93 @@ async function readDesignSystemFileTool(
     html: file.html,
     content: Buffer.from(file.data).toString("utf8"),
   };
+}
+
+async function resolveGallerySystem(
+  projectRoot: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const system = args.system;
+  if (system !== undefined && system !== null) {
+    if (typeof system !== "string") throw new Error("system debe ser un string.");
+    if (system.trim() !== "") return system.trim();
+  }
+  const slug = args.slug;
+  if (slug !== undefined && slug !== null) {
+    if (typeof slug !== "string") throw new Error("slug debe ser un string.");
+    if (slug.trim() !== "") {
+      const documentContext = await readDesignDocument(projectRoot, slug.trim());
+      const designSystem = documentContext.meta.designSystem;
+      if (typeof designSystem === "string" && designSystem.trim() !== "") {
+        return designSystem.trim();
+      }
+      throw new Error(`El diseño ${slug.trim()} no tiene sistema de diseño.`);
+    }
+  }
+  throw new Error("Falta el parámetro system.");
+}
+
+async function readDesignSystemGalleryTool(
+  projectRoot: string,
+  args: Record<string, unknown>,
+  session: McpSessionState
+): Promise<Record<string, unknown>> {
+  const system = await resolveGallerySystem(projectRoot, args);
+  const file = await readProjectDesignFile(projectRoot, system, "index.html");
+  const content = Buffer.from(file.data).toString("utf8");
+  session.readGalleries.add(normalizeSystemId(system));
+  return {
+    system,
+    path: "index.html",
+    galleryPath: `design-system/${system}/index.html`,
+    contentType: file.contentType,
+    bytes: file.data.byteLength,
+    content,
+  };
+}
+
+async function projectSystemHasGallery(projectRoot: string, system: string): Promise<boolean> {
+  if (!SYSTEM_ID_PATTERN.test(system)) return false;
+  try {
+    await readProjectDesignFile(projectRoot, system, "index.html");
+    return true;
+  } catch (error) {
+    if (error instanceof ProjectDesignPathError) return false;
+    throw error;
+  }
+}
+
+async function resolveDesignSystemForWrite(
+  projectRoot: string,
+  slug: string,
+  document: Record<string, unknown>
+): Promise<string | null> {
+  if (typeof document.designSystem === "string" && document.designSystem.trim() !== "") {
+    return document.designSystem.trim();
+  }
+  try {
+    const stored = await readDesignFile(projectRoot, slug, "design.json");
+    const parsed = JSON.parse(stored.content) as unknown;
+    if (isRecord(parsed) && typeof parsed.designSystem === "string" && parsed.designSystem.trim() !== "") {
+      return parsed.designSystem.trim();
+    }
+  } catch {}
+  return null;
+}
+
+async function enforceGalleryRead(
+  projectRoot: string,
+  slug: string,
+  document: Record<string, unknown>,
+  session: McpSessionState
+): Promise<void> {
+  const system = await resolveDesignSystemForWrite(projectRoot, slug, document);
+  if (system === null) return;
+  if (session.readGalleries.has(normalizeSystemId(system))) return;
+  if (!(await projectSystemHasGallery(projectRoot, system))) return;
+  throw new Error(
+    `La galería del sistema de diseño ${system} (design-system/${system}/index.html) todavía no se leyó completa en esta sesión del MCP. Llamá a studio_context y después a read_design_system_gallery con system "${system}" (o a read_design_system_file con path "index.html") para leer la galería completa de ${system}, y reintentá write_design.`
+  );
 }
 
 export async function regenerateDesignPreviewFiles(
@@ -750,13 +1035,15 @@ export async function regenerateDesignPreviewFiles(
 
 async function writeDesignTool(
   projectRoot: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  session: McpSessionState
 ): Promise<Record<string, unknown>> {
   const slug = requireString(args, "slug");
   const document = args.document;
   if (!isRecord(document)) {
     throw new Error("document debe ser un objeto JSON.");
   }
+  await enforceGalleryRead(projectRoot, slug, document, session);
   if (typeof document.name !== "string" || document.name.trim() === "") {
     throw new Error("document.name debe ser un string no vacío.");
   }
@@ -774,7 +1061,8 @@ async function writeDesignTool(
 async function executeTool(
   projectRoot: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  session: McpSessionState
 ): Promise<Record<string, unknown>> {
   switch (name) {
     case "studio_context":
@@ -784,9 +1072,11 @@ async function executeTool(
     case "read_design_file":
       return readDesignFileTool(projectRoot, args);
     case "read_design_system_file":
-      return readDesignSystemFileTool(projectRoot, args);
+      return readDesignSystemFileTool(projectRoot, args, session);
+    case "read_design_system_gallery":
+      return readDesignSystemGalleryTool(projectRoot, args, session);
     case "write_design":
-      return writeDesignTool(projectRoot, args);
+      return writeDesignTool(projectRoot, args, session);
     default:
       throw new Error(`Herramienta desconocida: ${name}`);
   }
@@ -801,7 +1091,8 @@ function toolErrorResult(message: string): Record<string, unknown> {
 
 async function handleToolCall(
   projectRoot: string,
-  params: unknown
+  params: unknown,
+  session: McpSessionState
 ): Promise<Record<string, unknown>> {
   const record = isRecord(params) ? params : {};
   const name = typeof record.name === "string" ? record.name : "";
@@ -812,7 +1103,7 @@ async function handleToolCall(
   }
   const args = isRecord(rawArgs) ? rawArgs : {};
   try {
-    const payload = await executeTool(projectRoot, name, args);
+    const payload = await executeTool(projectRoot, name, args, session);
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -839,6 +1130,7 @@ async function handleMessage(
   line: string,
   projectRoot: string,
   version: string,
+  session: McpSessionState,
   onRequest?: (method: string, params: Record<string, unknown>) => Promise<void> | void
 ): Promise<JsonRpcResponse | null> {
   let parsed: unknown;
@@ -886,7 +1178,7 @@ async function handleMessage(
     return { jsonrpc: "2.0", id, result: { tools: TOOL_DEFINITIONS } };
   }
   if (method === "tools/call") {
-    const result = await handleToolCall(projectRoot, parsed.params);
+    const result = await handleToolCall(projectRoot, parsed.params, session);
     return { jsonrpc: "2.0", id, result };
   }
   return jsonRpcError(id, -32601, "Method not found");
@@ -963,6 +1255,7 @@ export async function runStudioMcp(options: StudioMcpOptions = {}): Promise<void
     }
     await writeSession();
   };
+  const mcpSession: McpSessionState = { readGalleries: new Set() };
   const usesProcessStreams = !options.input && !options.output;
   await writeSession();
   if (usesProcessStreams) process.once("exit", clearSession);
@@ -974,6 +1267,7 @@ export async function runStudioMcp(options: StudioMcpOptions = {}): Promise<void
       normalized,
       projectRoot,
       version,
+      mcpSession,
       trackRequest
     );
     if (response !== null) await writeResponse(output, response);

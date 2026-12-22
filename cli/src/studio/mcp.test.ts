@@ -1,14 +1,34 @@
 /** End-to-end stdio JSON-RPC tests for the studio MCP server tools. */
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { readdirSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough, Writable } from "node:stream";
+import { renderStudioInstructions } from "./connect.js";
 import { createDesign } from "./designs.js";
 import { readStudioMcpStatus } from "./mcp-status.js";
 import { runStudioMcp } from "./mcp.js";
 
 const cleaned: string[] = [];
+const REPO_ROOT = join(import.meta.dir, "..", "..", "..");
+const REAL_GALLERIES: Array<{ id: string; breakpointPx: number }> = [
+  { id: "md3", breakpointPx: 900 },
+  { id: "hig", breakpointPx: 860 },
+  { id: "skillset", breakpointPx: 768 },
+  { id: "skeleton", breakpointPx: 760 },
+  { id: "pastel", breakpointPx: 820 },
+  { id: "console", breakpointPx: 820 },
+  { id: "fluent", breakpointPx: 860 },
+  { id: "cajora", breakpointPx: 960 },
+];
+
+function gallerySourcePath(id: string): string {
+  const dir = join(REPO_ROOT, "galleries", `${id}-gallery`);
+  const file = readdirSync(dir).find((name) => /^01-galeria-.*\.html$/.test(name));
+  if (!file) throw new Error(`missing gallery html for ${id}`);
+  return join(dir, file);
+}
 
 async function makeDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
@@ -63,22 +83,43 @@ function callToolLine(id: number, name: string, args: unknown): string {
   return request(id, "tools/call", { name, arguments: args });
 }
 
+interface ToolCall {
+  id: number;
+  name: string;
+  args: unknown;
+}
+
+interface ToolCallOutcome {
+  response: JsonRpcResponse;
+  payload: Record<string, unknown> | null;
+  text: string;
+}
+
+async function callTools(projectRoot: string, calls: ToolCall[]): Promise<ToolCallOutcome[]> {
+  const responses = await runSession(
+    projectRoot,
+    calls.map((call) => callToolLine(call.id, call.name, call.args))
+  );
+  return responses.map((response) => {
+    const result = response.result as
+      | { content: Array<{ type: string; text: string }>; isError?: boolean }
+      | undefined;
+    const text = result?.content?.[0]?.text ?? "";
+    let payload: Record<string, unknown> | null = null;
+    if (result && !result.isError) {
+      payload = JSON.parse(text) as Record<string, unknown>;
+    }
+    return { response, payload, text };
+  });
+}
+
 async function callTool(
   projectRoot: string,
   name: string,
   args: unknown
-): Promise<{ response: JsonRpcResponse; payload: Record<string, unknown> | null; text: string }> {
-  const responses = await runSession(projectRoot, [callToolLine(1, name, args)]);
-  const response = responses[0];
-  const result = response.result as
-    | { content: Array<{ type: string; text: string }>; isError?: boolean }
-    | undefined;
-  const text = result?.content?.[0]?.text ?? "";
-  let payload: Record<string, unknown> | null = null;
-  if (result && !result.isError) {
-    payload = JSON.parse(text) as Record<string, unknown>;
-  }
-  return { response, payload, text };
+): Promise<ToolCallOutcome> {
+  const [outcome] = await callTools(projectRoot, [{ id: 1, name, args }]);
+  return outcome;
 }
 
 async function seedProject(prefix = "fwinit-mcp-project-"): Promise<string> {
@@ -160,6 +201,7 @@ describe("studio MCP stdio protocol", () => {
       "read_design",
       "read_design_file",
       "read_design_system_file",
+      "read_design_system_gallery",
       "studio_context",
       "write_design",
     ]);
@@ -275,6 +317,13 @@ describe("studio MCP tools", () => {
         palette: Array<{ token: string; hex: string }>;
         fontFamily: string | null;
         source: string;
+        responsive: {
+          breakpointPx: number | null;
+          desktop: string;
+          mobile: string;
+          source: string;
+        } | null;
+        gallery: { path: string | null; bytes: number | null };
       }>;
     };
     expect(payload.projectRoot).toBe(root);
@@ -291,9 +340,15 @@ describe("studio MCP tools", () => {
     expect(custom?.palette).toContainEqual({ token: "--surface", hex: "#F8FAFC" });
     expect(custom?.fontFamily).toContain("Inter");
 
+    expect(custom?.responsive).toBeNull();
+    expect(custom?.gallery.path).toBe("design-system/mi-marca/index.html");
+    expect(custom?.gallery.bytes).toBeGreaterThan(0);
+
     const embedded = payload.designSystems.find((entry) => entry.id === "md3");
     expect(embedded?.source).toBe("embedded");
     expect(embedded?.palette.length).toBeGreaterThan(0);
+    expect(embedded?.responsive).toBeNull();
+    expect(embedded?.gallery).toEqual({ path: null, bytes: null });
 
     const withSlug = await callTool(root, "studio_context", { slug: created.slug });
     const slugPayload = withSlug.payload as {
@@ -466,7 +521,15 @@ describe("studio MCP tools", () => {
       activeScreenId: "inicio",
     };
 
-    const written = await callTool(root, "write_design", { slug: created.slug, document });
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "mi-marca" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+      { id: 3, name: "write_design", args: { slug: created.slug, document: { blocks: [] } } },
+      { id: 4, name: "write_design", args: { slug: created.slug, document: { name: "Sin bloques" } } },
+    ]);
+    const written = session[1];
+    const invalidName = session[2];
+    const invalidBlocks = session[3];
     expect(written.response.error).toBeUndefined();
     const payload = written.payload as { slug: string; files: string[]; updatedAt: string };
     expect(payload.slug).toBe(created.slug);
@@ -518,20 +581,187 @@ describe("studio MCP tools", () => {
     const beforeHtml = await readFile(join(dir, "index.html"), "utf8");
     const beforeCss = await readFile(join(dir, "styles.css"), "utf8");
 
-    const invalidName = await callTool(root, "write_design", {
-      slug: created.slug,
-      document: { blocks: [] },
-    });
     expect((invalidName.response.result as { isError?: boolean }).isError).toBe(true);
-
-    const invalidBlocks = await callTool(root, "write_design", {
-      slug: created.slug,
-      document: { name: "Sin bloques" },
-    });
     expect((invalidBlocks.response.result as { isError?: boolean }).isError).toBe(true);
 
     expect(await readFile(join(dir, "design.json"), "utf8")).toBe(beforeJson);
     expect(await readFile(join(dir, "index.html"), "utf8")).toBe(beforeHtml);
     expect(await readFile(join(dir, "styles.css"), "utf8")).toBe(beforeCss);
+  });
+
+  test("studio_context parses responsive rules and the gallery pointer from all eight real galleries", async () => {
+    const root = await makeDir("fwinit-mcp-galleries-");
+    for (const { id } of REAL_GALLERIES) {
+      await mkdir(join(root, "design-system", id), { recursive: true });
+      await copyFile(gallerySourcePath(id), join(root, "design-system", id, "index.html"));
+    }
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      designSystems: Array<{
+        id: string;
+        source: string;
+        responsive: {
+          breakpointPx: number | null;
+          desktop: string;
+          mobile: string;
+          source: string;
+        } | null;
+        gallery: { path: string | null; bytes: number | null };
+      }>;
+    };
+    for (const { id, breakpointPx } of REAL_GALLERIES) {
+      const entry = payload.designSystems.find((item) => item.id === id);
+      expect(entry?.source, id).toBe("project");
+      expect(entry?.responsive?.breakpointPx, id).toBe(breakpointPx);
+      expect(entry?.responsive?.source, id).toBe(`design-system/${id}/index.html`);
+      expect(entry?.responsive?.desktop.toLowerCase() ?? "", id).toContain("barra lateral");
+      expect(entry?.responsive?.mobile.toLowerCase() ?? "", id).toContain("hamburguesa");
+      const fileBytes = (await readFile(join(root, "design-system", id, "index.html"))).byteLength;
+      expect(entry?.gallery.path, id).toBe(`design-system/${id}/index.html`);
+      expect(entry?.gallery.bytes, id).toBe(fileBytes);
+    }
+
+    const created = await createDesign(root, { name: "Landing MD3", designSystem: "md3" });
+    const read = await callTool(root, "read_design", { slug: created.slug });
+    const readPayload = read.payload as {
+      designSystem: {
+        responsive: { breakpointPx: number | null; desktop: string; mobile: string } | null;
+        gallery: { path: string | null; bytes: number | null };
+      };
+    };
+    expect(readPayload.designSystem.responsive?.breakpointPx).toBe(900);
+    expect(readPayload.designSystem.responsive?.mobile.toLowerCase()).toContain("hamburguesa");
+    expect(readPayload.designSystem.gallery.path).toBe("design-system/md3/index.html");
+  });
+
+  test("write_design rejects until the session reads the gallery and succeeds after read_design_system_gallery", async () => {
+    const root = await seedProject();
+    const created = await createDesign(root, { name: "Landing", designSystem: "mi-marca" });
+    const document = {
+      name: "Landing con galería",
+      designSystem: "mi-marca",
+      blocks: [{ id: "blk-1", type: "heading", text: "Hola" }],
+    };
+    const before = await readFile(join(root, "design", created.slug, "design.json"), "utf8");
+    const blockedSession = await callTool(root, "write_design", { slug: created.slug, document });
+    const blocked = blockedSession.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(blocked.isError).toBe(true);
+    expect(blocked.content[0].text).toContain("mi-marca");
+    expect(blocked.content[0].text).toContain("studio_context");
+    expect(blocked.content[0].text).toContain("read_design_system_gallery");
+    expect(await readFile(join(root, "design", created.slug, "design.json"), "utf8")).toBe(before);
+
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "mi-marca" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    const gallery = session[0].payload as {
+      system: string;
+      galleryPath: string;
+      bytes: number;
+      content: string;
+    };
+    expect(gallery.system).toBe("mi-marca");
+    expect(gallery.galleryPath).toBe("design-system/mi-marca/index.html");
+    const galleryBytes = (await readFile(join(root, "design-system", "mi-marca", "index.html"))).byteLength;
+    expect(gallery.bytes).toBe(galleryBytes);
+    expect(gallery.content).toContain("--primary: #0f766e");
+    expect(gallery.content).toContain("</html>");
+
+    const written = session[1].payload as { slug: string; files: string[] };
+    expect(written.slug).toBe(created.slug);
+    expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
+
+    const freshSession = await callTool(root, "write_design", {
+      slug: created.slug,
+      document: { ...document, name: "Otra sesión" },
+    });
+    expect((freshSession.response.result as { isError?: boolean }).isError).toBe(true);
+  });
+
+  test("read_design_system_file with index.html also satisfies the gallery gate", async () => {
+    const root = await seedProject();
+    const created = await createDesign(root, { name: "Landing", designSystem: "mi-marca" });
+    const document = { name: "Landing archivo", designSystem: "mi-marca", blocks: [] };
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_file", args: { system: "mi-marca", path: "index.html" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    const written = session[1].payload as { slug: string; files: string[] };
+    expect(written.slug).toBe(created.slug);
+    expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
+
+    const otherRead = await callTool(root, "read_design_system_file", {
+      system: "mi-marca",
+      path: "design.json",
+    });
+    expect(otherRead.payload).not.toBeNull();
+    const bySlug = await callTool(root, "read_design_system_gallery", { slug: created.slug });
+    expect((bySlug.payload as { system: string }).system).toBe("mi-marca");
+  });
+
+  test("a system without a gallery file in the project is not blocked and reports no responsive rules", async () => {
+    const root = await seedProject();
+    await mkdir(join(root, "design-system", "sin-galeria"), { recursive: true });
+    await writeFile(
+      join(root, "design-system", "sin-galeria", "design.json"),
+      JSON.stringify({ title: "Sin Galería" }),
+      "utf8"
+    );
+    await writeFile(
+      join(root, "design-system", "sin-galeria", "styles.css"),
+      ":root { --primary: #112233; }\n",
+      "utf8"
+    );
+    const created = await createDesign(root, { name: "Landing sin galería", designSystem: "sin-galeria" });
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      designSystems: Array<{
+        id: string;
+        responsive: unknown;
+        gallery: { path: string | null; bytes: number | null };
+      }>;
+    };
+    const entry = payload.designSystems.find((item) => item.id === "sin-galeria");
+    expect(entry?.responsive).toBeNull();
+    expect(entry?.gallery).toEqual({ path: null, bytes: null });
+
+    const written = await callTool(root, "write_design", {
+      slug: created.slug,
+      document: { name: "Landing sin galería", designSystem: "sin-galeria", blocks: [] },
+    });
+    expect((written.payload as { files: string[] }).files).toEqual([
+      "design.json",
+      "index.html",
+      "styles.css",
+    ]);
+
+    const missingGallery = await callTool(root, "read_design_system_gallery", { system: "sin-galeria" });
+    expect((missingGallery.response.result as { isError?: boolean }).isError).toBe(true);
+  });
+
+  test("MCP instructions and the connect AGENTS block state the mandatory gallery read rule", async () => {
+    const root = await seedProject();
+    const responses = await runSession(root, [request(1, "initialize", {})]);
+    const instructions = (responses[0].result as { instructions: string }).instructions;
+    for (const needle of ["studio_context", "read_design_system_gallery", "390", "820", "1440", "mobile-first"]) {
+      expect(instructions).toContain(needle);
+    }
+    const agents = renderStudioInstructions();
+    for (const needle of [
+      "studio_context",
+      "read_design_system_gallery",
+      "read_design_system_file",
+      "obligatorio",
+      "mobile-first",
+      "390",
+      "820",
+      "1440",
+    ]) {
+      expect(agents).toContain(needle);
+    }
   });
 });

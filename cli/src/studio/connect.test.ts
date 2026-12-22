@@ -53,6 +53,11 @@ describe("studio MCP connection config", () => {
       expect(agents).toContain("<!-- fwinit-studio:start -->");
       expect(agents).toContain("studio_context");
       expect(agents).toContain("write_design");
+      expect(agents).toContain("read_design_system_gallery");
+      expect(agents).toContain("read_design_system_file");
+      expect(agents).toContain("obligatorio");
+      expect(agents).toContain("mobile-first");
+      expect(agents).toContain("390, 820 y 1440");
       expect((agents.match(/fwinit-studio:start/g) || []).length).toBe(1);
 
       const pi = JSON.parse(await readFile(join(root, ".pi", "mcp.json"), "utf8"));

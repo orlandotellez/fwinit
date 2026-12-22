@@ -68,6 +68,7 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
   - Never delete downloaded dashboards. Confirm with the user before overwriting a different unrelated slug.
 - **Only write under `design-system/<slug>/`.** Never modify application source code, configs, specs or tests.
 - **Write artifacts in the project's language.** English repo → English; Spanish repo → neutral Spanish.
+- **Diseñar con el Studio (MCP `fwinit-studio`) es otra tarea:** antes de crear, revisar o modificar un diseño con el MCP, llamá a `studio_context`, después leé la galería completa del sistema de diseño activo con `read_design_system_gallery` (`design-system/<slug>/index.html`, HTML íntegro sin truncar) — es obligatorio y `write_design` rechaza el guardado hasta esa lectura —, construí mobile-first y verificá a 390, 820 y 1440 px.
 - **Review before reporting:** `index.html` parses as HTML, contains no external URLs, `design.json.artboards[0].file` is `index.html`, and `design-system/<slug>/dashboard/` (if it existed) is untouched.
 - **Mobile self-check before finishing:** confirm the generated CSS really covers ≤ 860px: header on one line with title truncating instead of overlapping the theme control, TOC as a horizontal scrollable pill row under the header, stacked/single-column sections, internal scroll for wide tables, and no horizontal body overflow at 360px.
 
