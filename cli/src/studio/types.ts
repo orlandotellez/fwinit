@@ -204,6 +204,7 @@ export interface DesignDocument {
   blocks: BlockNode[];
   screens?: DesignScreen[];
   activeScreenId?: string;
+  html?: boolean;
 }
 
 export interface DesignSummary {
@@ -212,6 +213,7 @@ export interface DesignSummary {
   designSystem: string | null;
   createdAt: string;
   updatedAt: string;
+  html?: boolean;
 }
 
 export interface DesignMeta extends DesignSummary {

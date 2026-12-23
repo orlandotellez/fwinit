@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1071,6 +1071,69 @@ describe("studio server", () => {
       method: "DELETE",
       headers: { "content-type": "application/json" },
     });
+  });
+
+  test("serves HTML-authored designs as-is without regenerating their preview", async () => {
+    const root = await makeDir("fwinit-studio-html-design-");
+    const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Panel HTML</title>
+<style>@media (max-width: 860px) { .sidebar { display: none; } }</style>
+</head>
+<body><aside class="sidebar">Sidebar</aside><script>window.__panel = true;</script></body>
+</html>
+`;
+    await mkdir(join(root, "design", "panel-html"), { recursive: true });
+    await writeFile(join(root, "design", "panel-html", "index.html"), html, "utf8");
+    await writeFile(
+      join(root, "design", "panel-html", "design.json"),
+      `${JSON.stringify({ title: "Panel HTML", html: true }, null, 2)}\n`,
+      "utf8"
+    );
+    const htmlStudio = await startStudio({
+      port: 0,
+      projectRoot: root,
+      home,
+      open: false,
+      version: "9.9.9",
+    });
+    try {
+      const preview = await fetch(`${htmlStudio.address.url}/design-preview/panel-html/index.html`);
+      expect(preview.status).toBe(200);
+      expect(preview.headers.get("content-type")).toBe("text/html; charset=utf-8");
+      expect(preview.headers.get("x-frame-options")).toBe("SAMEORIGIN");
+      expect(await preview.text()).toBe(html);
+
+      const repeated = await fetch(`${htmlStudio.address.url}/design-preview/panel-html/index.html`);
+      expect(await repeated.text()).toBe(html);
+      expect(await readFile(join(root, "design", "panel-html", "index.html"), "utf8")).toBe(html);
+
+      const savedJson = JSON.parse(
+        await readFile(join(root, "design", "panel-html", "design.json"), "utf8")
+      ) as Record<string, unknown>;
+      expect(savedJson.html).toBe(true);
+      expect(savedJson.title).toBe("Panel HTML");
+      expect(savedJson.blocks).toBeUndefined();
+
+      const list = (await (await fetch(`${htmlStudio.address.url}/api/designs`)).json()) as {
+        designs: Array<{ slug: string; name: string; html?: boolean }>;
+      };
+      expect(list.designs.find((entry) => entry.slug === "panel-html")).toMatchObject({
+        slug: "panel-html",
+        name: "Panel HTML",
+        html: true,
+      });
+
+      const file = (await (
+        await fetch(`${htmlStudio.address.url}/api/designs/file?slug=panel-html&path=index.html`)
+      ).json()) as { content: string };
+      expect(file.content).toBe(html);
+    } finally {
+      await htmlStudio.close();
+    }
   });
 
   test("extends the design catalog with palette tokens and fontFamily", async () => {

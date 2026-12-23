@@ -2780,37 +2780,20 @@ textarea.design-input {
 
 .design-editor__body {
   display: grid;
-  grid-template-columns: minmax(230px, 270px) minmax(0, 1fr) minmax(290px, 350px);
+  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
 }
 
 .design-editor[data-left-collapsed='true'] .design-editor__body {
-  grid-template-columns: 34px minmax(0, 1fr) minmax(290px, 350px);
-}
-
-.design-editor[data-right-collapsed='true'] .design-editor__body {
-  grid-template-columns: minmax(230px, 270px) minmax(0, 1fr) 34px;
-}
-
-.design-editor[data-left-collapsed='true'][data-right-collapsed='true'] .design-editor__body {
-  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  grid-template-columns: 34px minmax(0, 1fr);
 }
 
 .design-editor[data-left-collapsed='true'] .design-editor__left {
   display: flex;
   justify-content: center;
   padding: 6px 2px;
-}
-
-.design-editor[data-right-collapsed='true'] .design-editor__right {
-  align-items: center;
-  padding: 6px 2px;
-}
-
-.design-editor__right-head {
-  justify-content: flex-end;
 }
 
 .design-editor__panel-toggle {
@@ -2840,13 +2823,6 @@ textarea.design-input {
 
 .design-editor__left {
   border-right: var(--hairline-strong);
-}
-
-.design-editor__right {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-left: var(--hairline-strong);
 }
 
 .design-editor__tabs {
@@ -3349,7 +3325,8 @@ textarea.design-input {
 .design-canvas__frame {
   flex: 0 0 auto;
   width: 100%;
-  min-height: 480px;
+  height: 100%;
+  min-height: 560px;
   border: 1px solid var(--outline-variant);
   border-radius: var(--shape-l);
   background: var(--surface-container-lowest);
@@ -3359,6 +3336,15 @@ textarea.design-input {
     width var(--dur-medium) var(--ease-emphasized),
     border-radius var(--dur-medium) var(--ease-emphasized),
     box-shadow var(--dur-medium) var(--ease-emphasized);
+}
+
+.design-canvas__iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  border: 0;
+  background: var(--surface-container-lowest);
 }
 
 .design-canvas__frame[data-viewport='desktop'] {
@@ -3375,7 +3361,7 @@ textarea.design-input {
 }
 
 .design-canvas__frame[data-viewport='mobile'] {
-  width: 380px;
+  width: 390px;
   max-width: 100%;
   border-radius: var(--shape-xl);
   box-shadow: var(--elev-4);
@@ -3571,7 +3557,7 @@ textarea.design-input {
 
 @media (max-width: 1100px) {
   .design-editor__body {
-    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr) minmax(240px, 300px);
+    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
   }
 
   .design-new-form {
@@ -3602,21 +3588,15 @@ textarea.design-input {
 @media (max-width: 820px) {
   .design-editor__body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(320px, 1fr) auto;
+    grid-template-rows: auto minmax(320px, 1fr);
     overflow-y: auto;
   }
 
-  .design-editor[data-left-collapsed='true'] .design-editor__body,
-  .design-editor[data-right-collapsed='true'] .design-editor__body,
-  .design-editor[data-left-collapsed='true'][data-right-collapsed='true'] .design-editor__body {
+  .design-editor[data-left-collapsed='true'] .design-editor__body {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .design-editor__panel {
-    overflow: visible;
-  }
-
-  .design-editor__right {
     overflow: visible;
   }
 
@@ -3627,11 +3607,6 @@ textarea.design-input {
   .design-editor__left {
     border-right: 0;
     border-bottom: var(--hairline-strong);
-  }
-
-  .design-editor__right {
-    border-left: 0;
-    border-top: var(--hairline-strong);
   }
 
   .design-mine {

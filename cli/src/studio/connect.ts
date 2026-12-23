@@ -44,8 +44,9 @@ export function renderStudioInstructions(): string {
     "6. Usá únicamente la paleta/tokens y la tipografía del sistema de diseño que devuelve el MCP. En `style` escribí colores con `var(--token)`; no inventes valores ni reemplaces el sistema de diseño.",
     "7. Construí siempre mobile-first y verificá el diseño a 390, 820 y 1440 px.",
     "8. Editá el documento de bloques (`section`, `container`, `heading`, `text`, `button`, `input`, `card`, `image`, `divider`) y sus pantallas (`screens` / `activeScreenId`). Mantené ids únicos.",
-    "9. Guardá siempre con `write_design` (valida `design.json` y regenera `styles.css` e `index.html`); no escribas esos archivos a mano.",
-    "10. Al terminar, respondé breve qué cambiaste y el slug; el Studio abierto recarga el diseño al volver el foco.",
+    "9. Cuando el contrato de la galería necesita `@media` o JS reales (sidebar sticky, menú hamburguesa con `dialog`, bottom nav + FAB) los bloques no alcanzan: nunca sustituyas el contrato en silencio; guardá el diseño como HTML autocontenido con `document.html` (CSS/JS inline) y `write_design` lo escribe tal cual en `design/<slug>/index.html` con un `design.json` mínimo `{ title, html: true }`.",
+    "10. Guardá siempre con `write_design` (valida `design.json` y regenera `styles.css` e `index.html`, salvo en diseños HTML que se guardan verbatim); no escribas esos archivos a mano.",
+    "11. Al terminar, respondé breve qué cambiaste y el slug; el Studio abierto recarga el diseño al volver el foco.",
     STUDIO_INSTRUCTIONS_END,
   ].join("\n");
 }

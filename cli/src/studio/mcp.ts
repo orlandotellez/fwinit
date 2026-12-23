@@ -116,6 +116,7 @@ interface StoredDocument {
   blocks: DesignBlock[];
   screens?: DesignScreen[];
   activeScreenId?: string;
+  html?: boolean;
 }
 
 interface JsonRpcResponse {
@@ -215,12 +216,16 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "write_design",
     description:
-      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño. Cuando el proyecto tiene al menos un sistema instalado, rechaza el guardado (sin tocar el documento) si el sistema del diseño no está instalado en el proyecto. Rechaza el guardado si esta sesión no leyó completa la galería del sistema activo cuando el proyecto la tiene. También rechaza el guardado, sin tocar el documento, si el proyecto tiene imágenes de referencia del shell del sistema y esta sesión no las vio todas con read_design_system_reference.",
+      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño. Un documento con document.html (string no vacío, HTML autocontenido con CSS/JS inline, @media, dialog, etc.) se guarda tal cual en design/<slug>/index.html con un design.json mínimo { title, html: true } sin validar bloques ni regenerar el preview; usalo cuando el contrato de la galería exija @media o JS reales (sidebar sticky, hamburguesa, bottom nav + FAB) y nunca sustituyas el contrato en silencio. Cuando el proyecto tiene al menos un sistema instalado, rechaza el guardado (sin tocar el documento) si el sistema del diseño no está instalado en el proyecto. Rechaza el guardado si esta sesión no leyó completa la galería del sistema activo cuando el proyecto la tiene. También rechaza el guardado, sin tocar el documento, si el proyecto tiene imágenes de referencia del shell del sistema y esta sesión no las vio todas con read_design_system_reference.",
     inputSchema: {
       type: "object",
       properties: {
         slug: { type: "string", description: "Slug del diseño." },
-        document: { type: "object", description: "Documento completo de design.json." },
+        document: {
+          type: "object",
+          description:
+            "Documento completo de design.json; o { title, designSystem, html } con el HTML autocontenido del diseño.",
+        },
       },
       required: ["slug", "document"],
     },
@@ -228,40 +233,18 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
 ];
 
 const INSTRUCTIONS =
-  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect projectSystems and recommendedSystem (systems installed in the project have installedInProject=true and their gallery at design-system/<id>/index.html), the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and the shell reference images (desktop sidebar and mobile navigation) that studio_context already returns as image blocks for the recommended/active system: look at them on this first call, because viewing them in studio_context already counts as seen in this session. Use read_design_system_reference to re-read or fetch those shell reference images for a system (reference.desktop and reference.mobile in studio_context/read_design, design-system/<id>/reference/desktop-shell.png and mobile-shell.png); write_design rejects the write until this session has viewed all existing reference images of the project system when the project has them. Then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). When the project has any installed system (projectSystems non-empty), use only a project-installed system; never choose another system for aesthetic reasons. If there is no design yet, ask the user to create it in Studio (Nuevo diseño) or use only a project-installed system. Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html), and rejects any design whose system is not installed in the project when the project has at least one installed system. Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync.";
+  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect projectSystems and recommendedSystem (systems installed in the project have installedInProject=true and their gallery at design-system/<id>/index.html), the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and the shell reference images (desktop sidebar and mobile navigation) that studio_context already returns as image blocks for the recommended/active system: look at them on this first call, because viewing them in studio_context already counts as seen in this session. Use read_design_system_reference to re-read or fetch those shell reference images for a system (reference.desktop and reference.mobile in studio_context/read_design, design-system/<id>/reference/desktop-shell.png and mobile-shell.png); write_design rejects the write until this session has viewed all existing reference images of the project system when the project has them. Then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). When the project has any installed system (projectSystems non-empty), use only a project-installed system; never choose another system for aesthetic reasons. If there is no design yet, ask the user to create it in Studio (Nuevo diseño) or use only a project-installed system. Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html), and rejects any design whose system is not installed in the project when the project has at least one installed system. Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync. When the gallery contract needs real @media or JS (sticky sidebar, hamburger drawer with dialog, bottom nav + FAB) the block model cannot express it: never substitute the contract silently; write the design as a self-contained HTML document with document.html (CSS/JS inline) and write_design stores it verbatim in design/<slug>/index.html with a minimal design.json { title, html: true }.";
 
 const PREVIEW_SHELL_CSS = [
   "*,*::before,*::after{box-sizing:border-box}",
   "html,body{height:100%;margin:0}",
   "body{font-family:var(--fw-font,system-ui,sans-serif);background:var(--surface-container-low,#f6f1ea);color:var(--on-surface,#1d1b20);overflow:hidden}",
   ".pv-app{display:flex;height:100vh;height:100dvh}",
-  ".pv-sidebar{flex:none;width:260px;height:100%;overflow-y:auto;padding:20px 16px;background:var(--surface,#fff);border-right:1px solid var(--outline-variant,#e3ded7);scrollbar-width:thin}",
-  ".pv-brand{display:grid;gap:4px;padding:4px 6px 16px}",
-  ".pv-name{font-size:20px;font-weight:700;letter-spacing:-.01em}",
-  ".pv-sub{font-size:11px;color:var(--on-surface-variant,#756c66);font-family:var(--font-mono,monospace)}",
-  ".pv-nav{display:grid;gap:14px}",
-  ".pv-group{display:grid;gap:2px}",
-  ".pv-group-title{margin:0;padding:4px 8px;color:var(--on-surface-variant,#756c66);font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-family:var(--font-mono,monospace)}",
-  ".pv-link{display:flex;align-items:center;gap:8px;width:100%;padding:7px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--on-surface-variant,#756c66);font:inherit;font-size:13px;text-align:left;cursor:pointer}",
-  ".pv-link:hover{background:color-mix(in srgb,var(--on-surface,#1d1b20) 6%,transparent);color:var(--on-surface,#1d1b20)}",
-  '.pv-link[aria-current="true"]{border-color:var(--primary,#6750a4);background:var(--primary-container,#eaddff);color:var(--on-primary-container,#21005d);font-weight:600}',
-  ".pv-link-mark{flex:none;font-family:var(--font-mono,monospace);opacity:.7}",
-  ".pv-link-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".pv-main{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;position:relative}",
-  ".pv-top{position:absolute;top:12px;right:12px;z-index:20;display:flex;justify-content:flex-end;align-items:center;padding:0}",
-  ".pv-mode{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--outline-variant,#e3ded7);border-radius:999px;background:var(--surface,#fff)}",
-  ".pv-mode-btn{padding:5px 12px;border:0;border-radius:999px;background:transparent;color:var(--on-surface-variant,#756c66);font:inherit;font-size:12px;font-weight:600;cursor:pointer}",
-  '.pv-mode-btn[aria-pressed="true"]{background:var(--primary,#6750a4);color:var(--on-primary,#fff)}',
   ".pv-stage{flex:1;min-height:0;display:flex;justify-content:center;padding:0;overflow:hidden}",
   ".pv-frame{width:100%;max-width:none;height:100%;overflow:auto;border:0;border-radius:0;background:var(--surface,#fff);box-shadow:none;scrollbar-width:thin}",
   ".pv-screen{min-height:100%;background:var(--surface,#fff);color:var(--on-surface,#1d1b20);font-family:var(--fw-font,system-ui,sans-serif);line-height:1.5}",
   ".pv-screen[hidden]{display:none}",
-  'body[data-preview-mode="app"] .pv-sidebar{display:none}',
-  'body[data-preview-mode="app"] .pv-main{display:block}',
-  'body[data-preview-mode="app"] .pv-top{position:fixed;top:12px;right:12px;z-index:20;padding:0}',
-  'body[data-preview-mode="app"] .pv-stage{padding:0;height:100vh}',
-  'body[data-preview-mode="app"] .pv-frame{max-width:none;width:100%;height:100vh;border:0;border-radius:0;box-shadow:none}',
-  'body[data-preview-mode="app"] .pv-screen{min-height:100vh}',
 ].join("\n");
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -935,29 +918,6 @@ function renderStudioPreviewHtml(options: {
   let validActive = options.activeScreenId;
   const hasActive = list.some((screen) => screen.id === validActive);
   if (!hasActive) validActive = list[0]?.id;
-  const groups: Array<{ name: string; screens: DesignScreen[] }> = [];
-  const groupMap = new Map<string, { name: string; screens: DesignScreen[] }>();
-  for (const screen of list) {
-    const groupName = screen.group || "Pantallas";
-    let group = groupMap.get(groupName);
-    if (!group) {
-      group = { name: groupName, screens: [] };
-      groupMap.set(groupName, group);
-      groups.push(group);
-    }
-    group.screens.push(screen);
-  }
-  const navHtml = groups
-    .map((group) => {
-      const rows = group.screens
-        .map((screen) => {
-          const active = screen.id === validActive;
-          return `<button type="button" class="pv-link" data-pv-target="${escapeHtml(screen.id)}" aria-current="${active ? "true" : "false"}"><span class="pv-link-mark" aria-hidden="true">–</span><span class="pv-link-name">${escapeHtml(screen.name || screen.id)}</span></button>`;
-        })
-        .join("\n");
-      return `<section class="pv-group"><h2 class="pv-group-title">${escapeHtml(group.name)}</h2>\n${rows}\n</section>`;
-    })
-    .join("\n");
   const screensHtml = list
     .map((screen) => {
       const body = (screen.blocks || [])
@@ -969,23 +929,13 @@ function renderStudioPreviewHtml(options: {
     .join("\n");
   const script = [
     "(function(){",
-    '  var links = Array.prototype.slice.call(document.querySelectorAll("[data-pv-target]"));',
     '  var screens = Array.prototype.slice.call(document.querySelectorAll("[data-pv-screen]"));',
     "  function showScreen(id) {",
     '    screens.forEach(function(screen){ screen.hidden = screen.getAttribute("data-pv-screen") !== id; });',
-    '    links.forEach(function(link){ link.setAttribute("aria-current", link.getAttribute("data-pv-target") === id ? "true" : "false"); });',
     "  }",
-    '  links.forEach(function(link){ link.addEventListener("click", function(){ showScreen(link.getAttribute("data-pv-target")); }); });',
+    "  window.fwPreviewShowScreen = showScreen;",
     '  Array.prototype.slice.call(document.querySelectorAll("[data-fw-screen]")).forEach(function(block){',
     '    block.addEventListener("click", function(){ var id = block.getAttribute("data-fw-screen"); if (id) showScreen(id); });',
-    "  });",
-    '  var modeButtons = Array.prototype.slice.call(document.querySelectorAll("[data-pv-mode]"));',
-    "  modeButtons.forEach(function(button){",
-    "    button.addEventListener(\"click\", function(){",
-    '      var mode = button.getAttribute("data-pv-mode");',
-    '      document.body.setAttribute("data-preview-mode", mode);',
-    '      modeButtons.forEach(function(other){ other.setAttribute("aria-pressed", other === button ? "true" : "false"); });',
-    "    });",
     "  });",
     "})();",
   ].join("\n");
@@ -1000,16 +950,9 @@ function renderStudioPreviewHtml(options: {
 ${PREVIEW_SHELL_CSS}
 </style>
 </head>
-<body data-preview-mode="design" data-design="${escapeHtml(options.slug)}">
+<body data-design="${escapeHtml(options.slug)}">
 <div class="pv-app">
-<aside class="pv-sidebar">
-<header class="pv-brand"><span class="pv-name">${escapeHtml(options.name || options.slug)}</span><span class="pv-sub">${list.length} pantallas</span></header>
-<nav class="pv-nav" aria-label="Pantallas">
-${navHtml}
-</nav>
-</aside>
 <main class="pv-main">
-<div class="pv-top"><div class="pv-mode" role="group" aria-label="Modo de preview"><button type="button" class="pv-mode-btn" data-pv-mode="design" aria-pressed="true">Diseño</button><button type="button" class="pv-mode-btn" data-pv-mode="app" aria-pressed="false">App</button></div></div>
 <div class="pv-stage"><div class="pv-frame">
 ${screensHtml}
 </div></div>
@@ -1348,6 +1291,13 @@ export async function regenerateDesignPreviewFiles(
 ): Promise<{ slug: string; files: string[]; updatedAt: string }> {
   const storedFile = await readDesignFile(projectRoot, slug, "design.json");
   const saved = JSON.parse(storedFile.content) as StoredDocument;
+  if (saved.html === true) {
+    return {
+      slug,
+      files: ["design.json", "index.html"],
+      updatedAt: storedFile.updatedAt,
+    };
+  }
   const systemContext = await resolveSystemContext(projectRoot, saved.designSystem);
   const systemInfo: DesignSystemInfo | null = systemContext
     ? {
@@ -1385,6 +1335,24 @@ export async function regenerateDesignPreviewFiles(
   };
 }
 
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+
+function htmlDesignTitle(
+  document: Record<string, unknown>,
+  html: string,
+  slug: string
+): string {
+  if (typeof document.title === "string" && document.title.trim() !== "") {
+    return document.title.trim();
+  }
+  if (typeof document.name === "string" && document.name.trim() !== "") {
+    return document.name.trim();
+  }
+  const titleFromHtml = htmlTitle(html);
+  if (titleFromHtml !== null) return titleFromHtml;
+  return slug;
+}
+
 async function writeDesignTool(
   projectRoot: string,
   args: Record<string, unknown>,
@@ -1398,6 +1366,31 @@ async function writeDesignTool(
   await enforceInstalledProjectSystem(projectRoot, slug, document);
   await enforceGalleryRead(projectRoot, slug, document, session);
   await enforceReferenceRead(projectRoot, slug, document, session);
+  if (document.html !== undefined && document.html !== null) {
+    if (typeof document.html !== "string" || document.html.trim() === "") {
+      throw new Error("document.html debe ser un string no vacío.");
+    }
+    if (Buffer.byteLength(document.html, "utf8") > MAX_HTML_BYTES) {
+      throw new Error("index.html supera el límite de 2 MB.");
+    }
+    const title = htmlDesignTitle(document, document.html, slug);
+    const designSystem = await resolveDesignSystemForWrite(projectRoot, slug, document);
+    const htmlResult = await writeDesignFile(projectRoot, slug, "index.html", document.html);
+    const payload: Record<string, unknown> = { title, html: true };
+    if (designSystem !== null) payload.designSystem = designSystem;
+    await writeDesignFile(
+      projectRoot,
+      slug,
+      "design.json",
+      `${JSON.stringify(payload, null, 2)}\n`
+    );
+    return {
+      slug,
+      html: true,
+      files: ["design.json", "index.html"],
+      updatedAt: htmlResult.updatedAt,
+    };
+  }
   if (typeof document.name !== "string" || document.name.trim() === "") {
     throw new Error("document.name debe ser un string no vacío.");
   }

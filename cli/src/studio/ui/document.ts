@@ -192,9 +192,8 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
     <section class="design-editor" data-design-editor hidden aria-label="Editor de diseños">
       <div class="design-editor__toolbar" data-editor-toolbar></div>
       <div class="design-editor__body">
-        <aside class="design-editor__panel design-editor__left" data-editor-left aria-label="Bloques, capas y assets"></aside>
+        <aside class="design-editor__panel design-editor__left" data-editor-left aria-label="Navegación del diseño"></aside>
         <div class="design-editor__canvas-area" data-editor-canvas-area></div>
-        <aside class="design-editor__panel design-editor__right" data-editor-right aria-label="Estilos"></aside>
       </div>
     </section>
   </section>

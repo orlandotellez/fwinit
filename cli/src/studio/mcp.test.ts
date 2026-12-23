@@ -622,15 +622,12 @@ describe("studio MCP tools", () => {
 
     const html = await readFile(join(dir, "index.html"), "utf8");
     expect(html).toContain('<link rel="stylesheet" href="styles.css" />');
-    expect(html).toContain('class="pv-sidebar"');
-    expect(html).toContain('class="pv-group-title">Público</h2>');
-    expect(html).toContain('class="pv-group-title">Admin</h2>');
-    expect(html).toContain('data-pv-target="inicio"');
-    expect(html).toContain('data-pv-target="detalle"');
+    expect(html).not.toContain('class="pv-sidebar"');
+    expect(html).not.toContain("pv-top");
+    expect(html).not.toContain("data-pv-mode");
     expect(html).toContain('data-pv-screen="detalle"');
     expect(html).toContain('data-fw-screen="detalle"');
-    expect(html).toContain('data-pv-mode="design"');
-    expect(html).toContain('data-pv-mode="app"');
+    expect(html).toContain("window.fwPreviewShowScreen = showScreen;");
     expect(html).toContain("Hola mundo");
     expect(html).toContain("Contenido de detalle");
     expect(html).toContain("Administración");
@@ -1144,6 +1141,116 @@ describe("studio MCP tools", () => {
     expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
   });
 
+  test("write_design saves an HTML-authored design verbatim with a minimal design.json", async () => {
+    const root = await seedProject();
+    const created = await createDesign(root, { name: "Panel HTML", designSystem: "mi-marca" });
+    const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Panel HTML</title>
+<style>
+:root { --primary: #0F766E; --surface: #F8FAFC; }
+@media (max-width: 860px) { .sidebar { transform: translateX(-100%); } }
+</style>
+</head>
+<body>
+<aside class="sidebar">Sidebar</aside>
+<dialog id="menu">Menú</dialog>
+<button type="button" onclick="document.getElementById('menu').showModal()">Menú</button>
+<script>window.__htmlDesign = true;</script>
+</body>
+</html>
+`;
+    const document = {
+      title: "Panel HTML",
+      designSystem: "mi-marca",
+      html,
+      blocks: [{ id: "ignored", type: "heading", text: "No debería renderizarse" }],
+    };
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "mi-marca" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+      { id: 3, name: "read_design", args: { slug: created.slug } },
+      { id: 4, name: "read_design_file", args: { slug: created.slug, path: "index.html" } },
+      {
+        id: 5,
+        name: "write_design",
+        args: { slug: created.slug, document: { title: "Panel HTML", designSystem: "mi-marca", html: "" } },
+      },
+      {
+        id: 6,
+        name: "write_design",
+        args: { slug: created.slug, document: { title: "Panel HTML", designSystem: "mi-marca", html: "   " } },
+      },
+    ]);
+    const written = session[1];
+    expect(written.response.error).toBeUndefined();
+    const payload = written.payload as { slug: string; files: string[]; updatedAt: string };
+    expect(payload.slug).toBe(created.slug);
+    expect(payload.files).toEqual(["design.json", "index.html"]);
+    expect(payload.updatedAt).toBeString();
+
+    const dir = join(root, "design", created.slug);
+    expect(await readFile(join(dir, "index.html"), "utf8")).toBe(html);
+    const saved = JSON.parse(await readFile(join(dir, "design.json"), "utf8")) as Record<string, unknown>;
+    expect(saved.html).toBe(true);
+    expect(saved.title).toBe("Panel HTML");
+    expect(saved.blocks).toBeUndefined();
+    expect(saved.name).toBeUndefined();
+
+    const read = session[2].payload as { document: { html?: boolean; blocks?: unknown[] } };
+    expect(read.document.html).toBe(true);
+    expect(read.document.blocks).toEqual([]);
+    const file = session[3].payload as { content: string };
+    expect(file.content).toBe(html);
+
+    for (const invalid of [session[4], session[5]]) {
+      expect((invalid.response.result as { isError?: boolean }).isError).toBe(true);
+    }
+    expect(await readFile(join(dir, "index.html"), "utf8")).toBe(html);
+    const afterInvalid = JSON.parse(await readFile(join(dir, "design.json"), "utf8")) as Record<string, unknown>;
+    expect(afterInvalid.html).toBe(true);
+  });
+
+  test("write_design applies the installed-system, gallery and reference gates to HTML designs", async () => {
+    const root = await makeDir("fwinit-mcp-html-gates-");
+    await installGallerySystem(root, "md3", true);
+    const created = await createDesign(root, { name: "Panel MD3", designSystem: "md3" });
+    const html = "<!doctype html><html lang=\"es\"><body><h1>Panel MD3</h1></body></html>";
+    const document = { title: "Panel MD3", designSystem: "md3", html };
+    const gated = await callTool(root, "write_design", { slug: created.slug, document });
+    expect((gated.response.result as { isError?: boolean }).isError).toBe(true);
+    const dir = join(root, "design", created.slug);
+    const beforeHtml = await readFile(join(dir, "index.html"), "utf8");
+    const beforeJson = await readFile(join(dir, "design.json"), "utf8");
+    expect(beforeHtml).not.toBe(html);
+
+    const galleryOnly = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    expect((galleryOnly[1].response.result as { isError?: boolean }).isError).toBe(true);
+    expect(await readFile(join(dir, "index.html"), "utf8")).toBe(beforeHtml);
+    expect(await readFile(join(dir, "design.json"), "utf8")).toBe(beforeJson);
+
+    const full = await callTools(root, [
+      { id: 1, name: "studio_context", args: { slug: created.slug } },
+      { id: 2, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 3, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    expect((full[2].response.result as { isError?: boolean }).isError).toBeUndefined();
+    expect(await readFile(join(dir, "index.html"), "utf8")).toBe(html);
+
+    const wrongSystem = await callTool(root, "write_design", {
+      slug: created.slug,
+      document: { title: "Panel HIG", designSystem: "hig", html },
+    });
+    expect((wrongSystem.response.result as { isError?: boolean }).isError).toBe(true);
+    expect(await readFile(join(dir, "index.html"), "utf8")).toBe(html);
+  });
+
   test("MCP instructions and the connect AGENTS block state the mandatory gallery read rule", async () => {
     const root = await seedProject();
     const responses = await runSession(root, [request(1, "initialize", {})]);
@@ -1158,7 +1265,7 @@ describe("studio MCP tools", () => {
       "mobile-first",
       "projectSystems",
       "recommendedSystem",
-      "Nuevo diseño",
+      "document.html",
     ]) {
       expect(instructions).toContain(needle);
     }
@@ -1180,6 +1287,7 @@ describe("studio MCP tools", () => {
       "installedInProject",
       "criterio estético",
       "Nuevo diseño",
+      "document.html",
     ]) {
       expect(agents).toContain(needle);
     }

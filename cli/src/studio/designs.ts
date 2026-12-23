@@ -372,6 +372,24 @@ async function readStoredDesign(design: ResolvedDesign): Promise<StoredDesign> {
   if (!isRecord(parsed)) {
     fail("invalid", "design.json", "design.json debe ser un objeto JSON.");
   }
+  const fallbackTime = info.mtime.toISOString();
+  if (parsed.html === true) {
+    const parsedTitle = typeof parsed.title === "string" ? parsed.title.trim() : "";
+    const parsedName = typeof parsed.name === "string" ? parsed.name.trim() : "";
+    const name = parsedTitle !== "" ? parsedTitle : parsedName !== "" ? parsedName : design.slug;
+    const designSystem = typeof parsed.designSystem === "string" ? parsed.designSystem : null;
+    const createdAt = typeof parsed.createdAt === "string" ? parsed.createdAt : fallbackTime;
+    const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : fallbackTime;
+    const document: DesignDocument = {
+      name,
+      designSystem,
+      createdAt,
+      updatedAt,
+      blocks: [],
+      html: true,
+    };
+    return { raw: text, document };
+  }
   if (typeof parsed.name !== "string") {
     fail("invalid", "design.json", "design.json debe tener name string.");
   }
@@ -384,7 +402,6 @@ async function readStoredDesign(design: ResolvedDesign): Promise<StoredDesign> {
       ? parsed.activeScreenId
       : undefined;
   const designSystem = typeof parsed.designSystem === "string" ? parsed.designSystem : null;
-  const fallbackTime = info.mtime.toISOString();
   const createdAt = typeof parsed.createdAt === "string" ? parsed.createdAt : fallbackTime;
   const updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : fallbackTime;
   const document: DesignDocument = {
@@ -397,6 +414,12 @@ async function readStoredDesign(design: ResolvedDesign): Promise<StoredDesign> {
   if (screens !== undefined) document.screens = screens;
   if (activeScreenId !== undefined) document.activeScreenId = activeScreenId;
   return { raw: text, document };
+}
+
+function htmlDesignPayload(document: DesignDocument): Record<string, unknown> {
+  const payload: Record<string, unknown> = { title: document.name, html: true };
+  if (document.designSystem !== null) payload.designSystem = document.designSystem;
+  return payload;
 }
 
 function normalizeStoredScreens(value: unknown): DesignScreen[] | undefined {
@@ -439,13 +462,15 @@ async function touchDesignUpdatedAt(design: ResolvedDesign, updatedAt: string): 
 }
 
 function toSummary(design: ResolvedDesign, document: DesignDocument): DesignSummary {
-  return {
+  const summary: DesignSummary = {
     slug: design.slug,
     name: document.name,
     designSystem: document.designSystem,
     createdAt: document.createdAt,
     updatedAt: document.updatedAt,
   };
+  if (document.html === true) summary.html = true;
+  return summary;
 }
 
 function escapeHtml(value: string): string {
@@ -634,6 +659,23 @@ export async function duplicateDesign(
 
   await copyDirectoryContents(source.real, dir);
   const now = new Date().toISOString();
+  if (stored.document.html === true) {
+    const document: DesignDocument = {
+      name,
+      designSystem: stored.document.designSystem,
+      createdAt: now,
+      updatedAt: now,
+      blocks: [],
+      html: true,
+    };
+    await writeFile(
+      join(dir, "design.json"),
+      `${JSON.stringify(htmlDesignPayload(document), null, 2)}\n`,
+      "utf8"
+    );
+    const resolvedCopy = await resolveDesignDir(projectRoot, slug);
+    return toSummary(resolvedCopy, document);
+  }
   const document: DesignDocument = {
     name,
     designSystem: stored.document.designSystem,
@@ -698,6 +740,33 @@ export async function writeDesignFile(
     }
     if (!isRecord(parsed)) {
       fail("invalid", "design.json", "design.json debe ser un objeto JSON.");
+    }
+    if (parsed.html === true) {
+      const parsedTitle = typeof parsed.title === "string" ? parsed.title.trim() : "";
+      if (parsedTitle === "") {
+        fail("invalid", "design.json", "design.json html debe tener title string.");
+      }
+      const existing = await readStoredDesign(design).catch(() => null);
+      const document: DesignDocument = {
+        name: parsedTitle,
+        designSystem:
+          typeof parsed.designSystem === "string"
+            ? parsed.designSystem
+            : existing?.document.designSystem ?? null,
+        createdAt:
+          typeof parsed.createdAt === "string"
+            ? parsed.createdAt
+            : existing?.document.createdAt ?? now,
+        updatedAt: now,
+        blocks: [],
+        html: true,
+      };
+      await writeFile(
+        target,
+        `${JSON.stringify(htmlDesignPayload(document), null, 2)}\n`,
+        "utf8"
+      );
+      return { ok: true, bytes, updatedAt: now };
     }
     if (typeof parsed.name !== "string") {
       fail("invalid", "design.json", "design.json debe tener name string.");
