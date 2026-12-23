@@ -1,6 +1,6 @@
 # Referencia de estilo: ejemplo de requisitos del producto (CURSINET)
 
-Este archivo es un **ejemplo de salida** — muestra cómo debe sentirse y estructurarse `docs/03-requisitos-del-producto.md` (los requisitos del producto en lenguaje no técnico). Corresponde al template de 12 secciones del SKILL.md de create-specs. Es un proyecto real distinto al que se esté especificando: se usa como molde de estilo, redacción y formato, nunca como contenido copiable.
+Este archivo es un **ejemplo de salida** — muestra cómo debe sentirse y estructurarse `docs/02-requisitos-del-producto.md` (los requisitos del producto en lenguaje no técnico). Corresponde al template de 11 secciones (sin tecnologías) del SKILL.md de create-specs. Es un proyecto real distinto al que se esté especificando: se usa como molde de estilo, redacción y formato, nunca como contenido copiable.
 
 ---
 
@@ -67,49 +67,15 @@ Esta forma de organizar el backend se llama Clean Architecture (Arquitectura Lim
 
 **Frontend: organización por módulos**
 
-El frontend está construido con Next.js y organizado por módulos funcionales, es decir, cada parte de la aplicación (inicio, cursos, reproductor de lecciones, pagos, panel de administración) tiene su propio espacio de código, lo que facilita encontrar y modificar cada funcionalidad.
+El frontend está organizado por módulos funcionales, es decir, cada parte de la aplicación (inicio, cursos, reproductor de lecciones, pagos, panel de administración) tiene su propio espacio de código, lo que facilita encontrar y modificar cada funcionalidad.
 
 - **Páginas**: las distintas secciones visibles como el sitio público, el login, el panel del estudiante, del instructor y del administrador.
 - **Módulos funcionales**: bloques de funcionalidad como inicio, catálogo de cursos, reproductor de lecciones y pagos.
 - **Código compartido**: componentes visuales, funciones y utilidades que se usan en todo el sistema.
 
-## 4. Tecnologías Utilizadas
+## 4. Base de Datos
 
-A continuación se resumen las principales herramientas usadas para construir la plataforma, explicadas de forma sencilla.
-
-**Backend**
-
-| Tecnología | ¿Para qué se usa? |
-|------------|-------------------|
-| .NET / C# | Lenguaje y framework principal para construir toda la lógica del servidor. |
-| PostgreSQL | Base de datos donde se guarda toda la información del sistema. |
-| Entity Framework Core | Herramienta que conecta el código con la base de datos. |
-| JWT | Tecnología usada para manejar el inicio de sesión de forma segura. |
-| BCrypt | Se usa para proteger las contraseñas de los usuarios. |
-| Cloudflare R2 (Minio SDK) | Almacenamiento de imágenes de los cursos. |
-| SendGrid | Envío de correos electrónicos (verificación, recuperación de contraseña, etc.). |
-| QuestPDF | Generación de los certificados en formato PDF. |
-
-**Frontend**
-
-| Tecnología | ¿Para qué se usa? |
-|------------|-------------------|
-| Next.js / React | Framework principal para construir toda la interfaz visual. |
-| TypeScript | Lenguaje que ayuda a evitar errores en el código. |
-| Zustand | Manejo del estado de la aplicación (por ejemplo, saber qué usuario está conectado). |
-| Zod | Validación de formularios. |
-| Tailwind CSS / CSS Modules | Estilos y diseño visual de la plataforma. |
-| Plyr | Reproductor de videos de YouTube dentro de las lecciones. |
-| PayPal SDK | Botón e integración de pagos con PayPal. |
-| @dnd-kit | Permite arrastrar y soltar para reordenar módulos y lecciones. |
-
-**Infraestructura**
-
-El sistema se despliega usando Docker, lo que permite empaquetar toda la aplicación (backend, base de datos, etc.) para que funcione igual en cualquier servidor. Además, se apoya en servicios externos como PayPal para pagos, SendGrid para correos y Cloudflare R2 para almacenamiento de imágenes.
-
-## 5. Base de Datos
-
-CURSINET utiliza PostgreSQL como motor de base de datos, con un total de 32 tablas que representan toda la información del sistema: usuarios, cursos, pagos, progreso, certificados, etc. A continuación se agrupan las tablas por tema para entenderlas más fácilmente.
+CURSINET guarda toda su información en 32 tablas que representan: usuarios, cursos, pagos, progreso, certificados, etc.: usuarios, cursos, pagos, progreso, certificados, etc. A continuación se agrupan las tablas por tema para entenderlas más fácilmente.
 
 **Usuarios y autenticación** — Guardan la información de las cuentas, sesiones activas, verificación de correo y configuración de seguridad de cada usuario: `Users`, `Accounts`, `Sessions`, `Verifications`, `UserTwoFactor`, `UserNotificationPreferences`.
 
@@ -132,7 +98,7 @@ CURSINET utiliza PostgreSQL como motor de base de datos, con un total de 32 tabl
 - En vez de borrar información de forma definitiva, se marca como "eliminada" (borrado lógico), para poder recuperarla si es necesario.
 - Existen reglas que evitan duplicados, por ejemplo, que un mismo estudiante se inscriba dos veces al mismo curso.
 
-## 6. Módulos Principales del Sistema
+## 5. Módulos Principales del Sistema
 
 El sistema está dividido en distintos módulos, cada uno encargado de una funcionalidad específica. A continuación, un resumen de los más importantes:
 
@@ -153,7 +119,7 @@ El sistema está dividido en distintos módulos, cada uno encargado de una funci
 - **Subida de archivos** — Permite subir imágenes para los cursos (portada, vista previa), validando el tipo y tamaño del archivo.
 - **Webhooks de PayPal** — Recibe avisos automáticos de PayPal cuando un pago se completa, se reembolsa o es rechazado, y actualiza el estado correspondiente en el sistema.
 
-## 7. Pantallas Principales (Frontend)
+## 6. Pantallas Principales
 
 **Zona pública**
 
@@ -187,9 +153,9 @@ El sistema está dividido en distintos módulos, cada uno encargado de una funci
 - Gestión de sus cursos.
 - Editor de currículum: permite crear y organizar módulos y lecciones arrastrando y soltando.
 
-## 8. Autenticación y Seguridad
+## 7. Autenticación y Seguridad
 
-CURSINET utiliza un sistema de tokens (JWT) para mantener la sesión del usuario de forma segura. Cuando un usuario inicia sesión, el sistema le entrega dos tipos de token:
+CURSINET mantiene la sesión del usuario con tokens de acceso seguros. Cuando un usuario inicia sesión, el sistema le entrega dos tipos de token:
 
 - **Token de acceso**: dura poco tiempo (15 minutos) y se usa para autenticar cada petición.
 - **Token de actualización (refresh)**: dura más tiempo (7 días) y permite renovar el token de acceso sin que el usuario tenga que volver a iniciar sesión.
@@ -203,19 +169,19 @@ Además de los cuatro roles (Estudiante, Instructor, Moderador, Administrador), 
 **Otras medidas de seguridad**
 
 - Límite de intentos de inicio de sesión para evitar ataques de fuerza bruta.
-- Las contraseñas nunca se guardan en texto plano, sino cifradas con BCrypt.
+- Las contraseñas nunca se guardan en texto plano, sino cifradas de forma segura.
 - Verificación de correo electrónico mediante un código de 6 dígitos.
 - Bloqueo temporal de la cuenta tras varios intentos fallidos.
 - Registro de auditoría de eventos importantes como inicios de sesión y cambios de contraseña.
 
-## 9. Servicios Externos
+## 8. Servicios Externos
 
 - **PayPal** — Se utiliza para procesar los pagos de los cursos y las suscripciones, incluyendo la creación de órdenes, confirmación de pagos, reembolsos y la recepción de notificaciones automáticas (webhooks) cuando ocurre un evento importante, como un pago completado.
 - **Cloudflare R2** — Es el servicio donde se guardan las imágenes de los cursos (portadas y vistas previas), similar a un servicio de almacenamiento en la nube.
 - **SendGrid** — Servicio utilizado para enviar correos electrónicos automáticos, como la verificación de cuenta o la recuperación de contraseña. En ambiente de pruebas, estos correos simplemente se muestran en consola en lugar de enviarse.
 - **QuestPDF** — Herramienta usada para generar los certificados de finalización de curso en formato PDF, con un diseño profesional.
 
-## 10. Flujos Principales del Sistema
+## 9. Flujos Principales del Sistema
 
 **Flujo de compra de un curso**
 
@@ -253,7 +219,7 @@ Además de los cuatro roles (Estudiante, Instructor, Moderador, Administrador), 
 4. Los tokens se guardan en cookies seguras.
 5. En cada petición posterior, el sistema valida automáticamente la sesión y la renueva si es necesario.
 
-## 11. Casos de Uso por Tipo de Usuario
+## 10. Casos de Uso por Tipo de Usuario
 
 **Visitante (sin cuenta)**
 
@@ -290,7 +256,7 @@ Además de los cuatro roles (Estudiante, Instructor, Moderador, Administrador), 
 - Ver analíticas avanzadas, como ingresos recurrentes.
 - Moderar contenido del sistema.
 
-## 12. Resumen General del Sistema
+## 11. Resumen General del Sistema
 
 | Aspecto | Detalle |
 |---------|---------|
@@ -303,8 +269,6 @@ Además de los cuatro roles (Estudiante, Instructor, Moderador, Administrador), 
 | Almacenamiento de imágenes | Cloudflare R2 |
 | Envío de correos | SendGrid |
 | Certificados | Generados automáticamente en PDF |
-| Seguridad de sesión | JWT + Tokens de actualización + Cookies seguras |
-| Tecnología del frontend | Next.js + React + TypeScript |
-| Despliegue | Docker y Docker Compose |
+| Sesión segura | Tokens de acceso con renovación automática |
 
 **En conclusión**, CURSINET es una plataforma completa y ordenada, que cubre todo el proceso de un curso en línea: desde que el instructor lo crea, hasta que el estudiante lo compra, lo estudia y obtiene su certificado. Su organización por capas y módulos permite que el sistema sea fácil de mantener, seguro y preparado para seguir creciendo.

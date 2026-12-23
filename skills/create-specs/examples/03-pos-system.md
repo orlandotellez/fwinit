@@ -12,9 +12,9 @@ Uso: pegá este prompt después de `/create-specs`.
 >
 > El repositorio **puede tener ya un árbol `specs/`** generado previamente. Antes de escribir nada:
 >
-> 1. Leé `specs/docs/01-descripcion-proyecto.md` y `specs/docs/02-ejecucion-local.md` si existen, para no duplicar ni contradecir lo ya escrito.
+> 1. Leé `specs/docs/01-descripcion-proyecto.md` si existe, para no duplicar ni contradecir lo ya escrito.
 > 2. **No borres ni sobrescribas** archivos de specs existentes sin aprobación explícita. Actualizá en el lugar, agregá lo que falta y creá solo los archivos nuevos que la descripción de abajo justifique.
-> 3. El árbol final debe quedar con esta forma: `docs/` (01-descripcion-proyecto, 02-ejecucion-local, 03-requisitos-del-producto) y `modules/backend/`, `modules/db/`, `modules/frontend/`, `modules/api/` — solo documentación, sin `tasks/`.
+> 3. El árbol final debe quedar con esta forma: `docs/` (01-descripcion-proyecto, 02-requisitos-del-producto) y `modules/backend.md`, `modules/db.md`, `modules/frontend.md` y `modules/api.md` (opcional) — solo documentación, sin `tasks/`.
 >
 > ---
 >
@@ -313,7 +313,7 @@ Uso: pegá este prompt después de `/create-specs`.
 >
 > El color no distingue marcas ni rellena espacio: el chrome de la aplicación es neutro y el color aparece únicamente donde hay significado (estado de stock, resultado de una operación, serie de un gráfico). En la pantalla de caja la legibilidad de los números es prioridad: cifras tabulares alineadas a la derecha, importes con separador de miles y 2 decimales siempre, nunca truncados (`1250.50`, no `1.2k`).
 >
-> **Regla**: en este prompt los colores se nombran de forma natural — **no definas valores hex aquí**. Al generar las specs, traducí esta descripción al sistema de diseño en `specs/frontend/02-design.md`: roles semánticos (`base`, `surface`, `surface-elevated`, `border`, `text`, `text-secondary`, `text-muted`, `accent`, `success`, `error`, `warning`, `info`) con valores concretos y coherentes, contraste AA en todo el texto, y una escala derivada de esos roles para hover, focus y estados activos. Ese archivo debe quedar consumible por el skill de diseño del repo, que lee los tokens desde ahí.
+> **Regla**: en este prompt los colores se nombran de forma natural — **no definas valores hex aquí**. Al generar las specs, traducí esta descripción al sistema de diseño en `specs/modules/frontend.md` (sección Diseño): roles semánticos (`base`, `surface`, `surface-elevated`, `border`, `text`, `text-secondary`, `text-muted`, `accent`, `success`, `error`, `warning`, `info`) con valores concretos y coherentes, contraste AA en todo el texto, y una escala derivada de esos roles para hover, focus y estados activos. Ese archivo debe quedar consumible por el skill de diseño del repo, que lee los tokens desde ahí.
 >
 > ### Requisitos de densidad y accesibilidad operativa
 >
@@ -369,6 +369,6 @@ Uso: pegá este prompt después de `/create-specs`.
 > - No inventar funcionalidades fuera de los módulos declarados. Explícitamente **fuera de alcance**: pagos en línea o pasarelas, marketplace, app móvil nativa, e-commerce público, suscripciones y facturación del software, multi-idioma, modo offline, y comisiones por vendedor.
 > - Los flujos críticos se recorren de punta a punta en las specs: **crear tienda → el admin inicia sesión → crea cajeros → carga productos y proveedores → registra un lote de entrada → vende un producto regular y un servicio con override → el stock de todos los productos baja correctamente → la venta aparece en el reporte y en la tendencia de ingresos**.
 > - La documentación de `modules/` cubre backend, db y frontend de cada área, y los docs de db incluyen los índices y las restricciones únicas que sostienen las invariantes de datos de arriba.
-> - `docs/03-requisitos-del-producto.md` se escribe al final, en lenguaje de negocio, con la tabla de roles, las pantallas, las tecnologías por capa, el resumen de endpoints y tablas, y los flujos paso a paso.
+> - `docs/02-requisitos-del-producto.md` se escribe al final, en lenguaje de negocio, con la tabla de roles, las pantallas, el resumen de endpoints y tablas, y los flujos paso a paso.
 
 
