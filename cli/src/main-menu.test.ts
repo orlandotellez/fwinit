@@ -31,17 +31,18 @@ describe("renderMainMenu wide layout", () => {
     expect(plain[0]).toBe("? ¿Qué querés hacer?");
     expect(plain.filter((line) => line.includes("? ¿Qué querés hacer?")).length).toBe(1);
     expect(plain[1]).toBe("");
-    const optionsRow = plain.findIndex((line) => line.includes("❯ Crear proyecto"));
+    const optionsRow = plain.findIndex((line) => line.includes("❯ Ver todos los proyectos"));
     const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
     expect(optionsRow).toBe(2);
     expect(boxTop).toBe(optionsRow);
     const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
     const left = plain
-      .slice(optionsRow, optionsRow + 4)
+      .slice(optionsRow, optionsRow + MAIN_MENU_OPTIONS.length)
       .map((line) => line.slice(0, boxCol).trim())
       .filter(Boolean);
     expect(left).toEqual([
-      "❯ Crear proyecto",
+      "❯ Ver todos los proyectos",
+      "Crear proyecto",
       "Instalar Sistema de diseño",
       "Instalar Skills",
       "Abrir Studio",
@@ -54,7 +55,7 @@ describe("renderMainMenu wide layout", () => {
   });
 
   test("draws the detail box for the highlighted option", () => {
-    const text = render(0).map(strip).join("\n");
+    const text = render(1).map(strip).join("\n");
     expect(text).toContain("┌─ Detalle ");
     expect(text).toContain("└");
     expect(text).toContain("│");
@@ -66,8 +67,8 @@ describe("renderMainMenu wide layout", () => {
   });
 
   test("updates the detail box when the selection changes", () => {
-    const project = render(0).map(strip).join("\n");
-    const design = render(1).map(strip).join("\n");
+    const project = render(1).map(strip).join("\n");
+    const design = render(2).map(strip).join("\n");
     expect(design).not.toBe(project);
     for (const system of [
       "MD3",
@@ -85,7 +86,7 @@ describe("renderMainMenu wide layout", () => {
     expect(design).toContain("8 apps");
     expect(design).toContain("template.json");
 
-    const skills = render(2).map(strip).join("\n");
+    const skills = render(3).map(strip).join("\n");
     expect(skills).toContain("create-specs");
     expect(skills).toContain("create-specs-from-code");
     expect(skills).toContain("create-prompt");
@@ -96,17 +97,46 @@ describe("renderMainMenu wide layout", () => {
     expect(skills).toContain("Gentle Shell");
     expect(skills).toContain("Agent Skills");
 
-    const studio = render(3).map(strip).join("\n");
+    const studio = render(4).map(strip).join("\n");
     expect(studio).toContain("visor local");
     expect(studio).toContain("solo lectura");
     expect(studio).toContain("specs/");
     expect(studio).toContain("navegador");
+
+    const lobby = render(0).map(strip).join("\n");
+    expect(lobby).toContain("lobby");
+    expect(lobby).toContain("proyectos fwinit registrados");
+    expect(lobby).toContain("Enter abre el menú del proyecto");
+  });
+});
+
+describe("MAIN_MENU_OPTIONS", () => {
+  test("includes Ver todos los proyectos with the lobby action and keeps the existing items", () => {
+    const actions = MAIN_MENU_OPTIONS.map((option) => option.action);
+    expect(actions).toContain("lobby");
+    expect(actions).toContain("project");
+    expect(actions).toContain("design");
+    expect(actions).toContain("skills");
+    expect(actions).toContain("studio");
+    const lobby = MAIN_MENU_OPTIONS.find((option) => option.action === "lobby");
+    expect(lobby?.name).toBe("Ver todos los proyectos");
+    expect(lobby?.description).toContain("lobby");
+    expect(lobby?.description).toContain("terminal");
+    expect(lobby?.bullets.length).toBeGreaterThan(0);
+    const names = MAIN_MENU_OPTIONS.map((option) => option.name);
+    expect(names).toEqual([
+      "Ver todos los proyectos",
+      "Crear proyecto",
+      "Instalar Sistema de diseño",
+      "Instalar Skills",
+      "Abrir Studio",
+    ]);
   });
 });
 
 describe("renderMainMenu narrow layout", () => {
   test("stacks the title, list and detail box", () => {
-    const plain = render(0, 60, 30).map(strip);
+    const plain = render(1, 60, 30).map(strip);
     expect(plain[0]).toBe("? ¿Qué querés hacer?");
     const lastOption = plain.findIndex((line) =>
       line.includes("Abrir Studio")
@@ -123,7 +153,11 @@ describe("renderMainMenu narrow layout", () => {
 describe("renderMainMenu bounds and color", () => {
   test("never emits a line wider than the terminal or taller than the rows", () => {
     for (const columns of [40, 60, 77, 78, 80, 100, 140]) {
-      for (let selectedIndex = 0; selectedIndex < 4; selectedIndex += 1) {
+      for (
+        let selectedIndex = 0;
+        selectedIndex < MAIN_MENU_OPTIONS.length;
+        selectedIndex += 1
+      ) {
         const lines = render(selectedIndex, columns, 30, false);
         expect(lines.length).toBeLessThanOrEqual(30);
         for (const line of lines) {
@@ -144,7 +178,7 @@ describe("renderMainMenu bounds and color", () => {
 
   test("paints the whole active row with the brand accent when color is on", () => {
     chalk.level = 3;
-    const lines = render(1, 100, 40, true);
+    const lines = render(2, 100, 40, true);
     const active = lines.find((line) =>
       strip(line).includes("❯ Instalar Sistema de diseño")
     );

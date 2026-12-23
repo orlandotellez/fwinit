@@ -23,8 +23,15 @@ bun add -g fwinit
 
 ```bash
 # Menú interactivo (pantalla completa): Crear proyecto, Instalar Sistema de
-# diseño, Instalar Skills o Abrir Studio
+# diseño, Instalar Skills, Abrir Studio o Ver todos los proyectos
+# Si el cwd todavía no es un proyecto fwinit, abre el Lobby de proyectos
 fwinit
+
+# Lobby de proyectos fwinit registrados (cards en la terminal)
+fwinit lobby
+
+# Lobby en lista plana (sin TUI; también sin TTY o con NO_COLOR)
+fwinit lobby --plain
 
 # Crear un solo template (backend o frontend)
 fwinit fastify mi-api
@@ -90,6 +97,29 @@ fwinit studio
 fwinit --help
 ```
 
+### Lobby de proyectos
+
+`fwinit` sin argumentos abre el **Lobby** cuando el directorio actual no es un proyecto fwinit; si el cwd ya fluye como proyecto fwinit, arranca directo en el menú del proyecto (que incluye el ítem **Ver todos los proyectos** para abrir el lobby en la terminal). El lobby lee el mismo registro `projects.json` que fwinit Studio (`~/.config/fwinit-studio/projects.json`, o `FWINIT_PROJECTS_FILE`).
+
+Cada proyecto se muestra como una card con nombre, badge `fwinit`/`sin fwinit`, ruta corta con `~`, contadores (`specs N · designs N · sistema instalado`), última apertura y marca `(actual)` si es el proyecto del cwd. El grid usa 3 columnas en terminales anchas (~106+ columnas), 2 desde ~70 y 1 cuando la terminal es angosta.
+
+```
+FWINIT / lobby · 3 proyectos
+
+┌────────────────────────────────────┐  ┌────────────────────────────────────┐  ┌────────────────────────────────────┐
+│ ▸ mi-api (actual)           fwinit │  │   panel-md3                 fwinit │  │   viejo                 sin fwinit │
+│ ~/work/mi-api                      │  │ ~/work/panel-md3                   │  │ ~/work/viejo                       │
+│ specs 3 · designs 0 · —            │  │ specs 1 · designs 2 · md3          │  │ specs 0 · designs 0 · —            │
+│ abierto hace 2h                    │  │ abierto 2024-05-01                 │  │ abierto 2024-04-20                 │
+└────────────────────────────────────┘  └────────────────────────────────────┘  └────────────────────────────────────┘
+
+↑↓←→ mover · Enter entrar · c crear · a agregar · x quitar · / filtrar · q salir
+```
+
+- **Teclas**: `↑↓←→` / `h j k l` / `Tab` mover por el grid, `Enter` entrar al proyecto elegido, `c` crear un proyecto con el flujo del CLI (y registrarlo y abrirlo), `a` agregar un proyecto por ruta (acepta `~`), `x` quitar el proyecto seleccionado (confirmación `y/N`), `/` filtrar por nombre o ruta (se escribe el filtro; `Esc` lo limpia), `q` o `Esc` salir.
+- **Enter (abrir proyecto)**: ejecuta el menú del proyecto en el CLI apuntando a esa raíz (cambia el cwd de forma temporal y lo restaura al salir), actualiza `lastOpenedAt` y al volver del menú regresa al Lobby. Si la ruta ya no existe, avisa en línea y ofrece quitar el proyecto.
+- **Fallback**: sin TTY, con `NO_COLOR`/`--no-color` o con `fwinit lobby --plain` se imprime la lista plana (`NAME  PATH  specs=N designs=N system=<id|->`), sin secuencias ANSI.
+
 ### Modo interactivo (TUI en pantalla completa)
 
 `fwinit` sin argumentos abre el menú principal en **pantalla alternativa** (como `htop`/`vim`): no se ven los comandos previos del shell ni la salida va scrolleando; cada paso se redibuja en el lugar. Al terminar (o cancelar con `Esc`) se restaura la terminal y el resultado final queda impreso en el scrollback normal.
@@ -106,6 +136,7 @@ fwinit --help
 - **Instalar Sistema de diseño**: elegís uno de los 8 sistemas y crea un proyecto nuevo con el sistema completo (8 apps + `template.json`) en la raíz.
 - **Instalar Skills**: instalar o eliminar el bundle en las ubicaciones globales de OpenCode, Pi, Gentle Shell y Agent Skills.
 - **Abrir Studio**: corre el studio local en la misma sesión; `Abrir de nuevo en el navegador`, `Cerrar el studio` o `Esc` para volver al menú.
+- **Ver todos los proyectos**: abre el Lobby de proyectos en la terminal (cards con `↑↓←→`/`Enter`) sin abrir el navegador; al salir del lobby se vuelve al menú del proyecto.
 - **Paneles de selección**: todos los selectores muestran a la izquierda el título + nombres y a la derecha el cuadro **Detalle** de la opción resaltada (paleta/tipografía reales para sistemas de diseño, descripción y destino para dashboards, rutas para destinos de skills). En terminal angosta (< ~78 columnas) el detalle se apila debajo. La fila activa va entera en el acento rojizo de la marca; las demás conservan el color de su tecnología.
 - **Teclas**: `↑↓` / `j k` mover, `Enter` seleccionar/confirmar, `Esc` volver al paso anterior/menú (en el menú raíz cancela y sale), `Ctrl+C` sale de forma limpia restaurando la terminal. En selección múltiple: `Espacio` marca/desmarca, `a` selecciona todas / ninguna.
 - **Paso de skills del proyecto** (antes del Resumen): `¿Querés que el proyecto incluya las Skills?` (default sí) y, si aceptás, multi-selector con `OpenCode` (`.opencode/`), `Pi` (`.pi/`) y `Gentle Shell` (`.agents/`). Si decís no o no marcás ninguno, no se crean esas carpetas.

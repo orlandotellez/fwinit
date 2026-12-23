@@ -72,20 +72,54 @@ pub fn launch(app: &AppHandle) {
     }
 }
 
+fn projects_config_path(app: &AppHandle) -> Result<(PathBuf, Option<PathBuf>), String> {
+    let legacy = app
+        .path()
+        .app_config_dir()
+        .ok()
+        .map(|dir| dir.join("projects.json"));
+    let base = if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                app.path()
+                    .home_dir()
+                    .ok()
+                    .map(|home| home.join("AppData").join("Roaming"))
+            })
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| app.path().home_dir().ok().map(|home| home.join(".config")))
+    };
+    let base = match base {
+        Some(dir) => dir,
+        None => app
+            .path()
+            .app_config_dir()
+            .map_err(|error| format!("No se pudo resolver el directorio de configuración: {error}"))?,
+    };
+    let dir = base.join("fwinit-studio");
+    fs::create_dir_all(&dir).map_err(|error| {
+        format!(
+            "No se pudo crear el directorio de configuración {}: {error}",
+            dir.display()
+        )
+    })?;
+    Ok((dir.join("projects.json"), legacy))
+}
+
 fn start(app: &AppHandle) -> Result<(), String> {
     let program = resolve_sidecar(app)?;
     let token = generate_token();
-    let config_dir = app
-        .path()
-        .app_config_dir()
-        .map_err(|error| format!("No se pudo resolver app_config_dir: {error}"))?;
-    fs::create_dir_all(&config_dir).map_err(|error| {
-        format!(
-            "No se pudo crear el directorio de configuración {}: {error}",
-            config_dir.display()
-        )
-    })?;
-    let projects_config = config_dir.join("projects.json");
+    let (projects_config, legacy_config) = projects_config_path(app)?;
+    if !projects_config.exists() {
+        if let Some(legacy) = legacy_config.filter(|path| path.is_file()) {
+            let _ = fs::copy(&legacy, &projects_config);
+        }
+    }
     let resources_dir = resolve_resources_dir(app);
     let projects_arg = projects_config.to_string_lossy().into_owned();
     let resources_arg = resources_dir.to_string_lossy().into_owned();

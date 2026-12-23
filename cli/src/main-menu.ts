@@ -23,14 +23,25 @@ export type { ChoiceItem, ChoicePanelRenderOptions } from "./choice-menu.js";
 export const MENU_TWO_COLUMN_MIN_COLUMNS = CHOICE_TWO_COLUMN_MIN_COLUMNS;
 export const MENU_LEFT_WIDTH = CHOICE_LEFT_WIDTH;
 
+export type MainMenuAction = MenuAction | "lobby";
+
 export interface MainMenuOption {
   name: string;
-  action: MenuAction;
+  action: MainMenuAction;
   description: string;
   bullets: readonly string[];
 }
 
 export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
+  {
+    name: "Ver todos los proyectos",
+    action: "lobby",
+    description: "Abre el lobby de proyectos fwinit registrados en la terminal.",
+    bullets: [
+      "Muestra una card por proyecto con specs, diseños y sistema instalado.",
+      "Enter abre el menú del proyecto elegido; c crea, a agrega, x quita y / filtra.",
+    ],
+  },
   {
     name: "Crear proyecto",
     action: "project",
@@ -86,7 +97,7 @@ export interface MainMenuPromptOptions {
   renderFrame?: (lines: readonly string[]) => void;
 }
 
-function mainMenuItems(color: boolean): ChoiceItem<MenuAction>[] {
+function mainMenuItems(color: boolean): ChoiceItem<MainMenuAction>[] {
   return MAIN_MENU_OPTIONS.map((option) => ({
     value: option.action,
     label: option.name,
@@ -101,7 +112,7 @@ function mainMenuItems(color: boolean): ChoiceItem<MenuAction>[] {
 }
 
 export function renderMainMenu(options: MainMenuRenderOptions): string[] {
-  return renderChoicePanel<MenuAction>({
+  return renderChoicePanel<MainMenuAction>({
     title: "¿Qué querés hacer?",
     items: mainMenuItems(options.color),
     selectedIndex: options.selectedIndex,
@@ -116,7 +127,7 @@ export async function promptMainMenu(
   options: MainMenuPromptOptions = {}
 ): Promise<StepResult<MenuAction>> {
   const color = options.color ?? chalk.level > 0;
-  return promptChoice<MenuAction>({
+  const result = await promptChoice<MainMenuAction>({
     title: "¿Qué querés hacer?",
     items: mainMenuItems(color),
     defaultValue: options.defaultValue,
@@ -125,4 +136,7 @@ export async function promptMainMenu(
     size: options.size,
     renderFrame: options.renderFrame,
   });
+  return result.kind === "back"
+    ? result
+    : { kind: "value", value: result.value as MenuAction };
 }

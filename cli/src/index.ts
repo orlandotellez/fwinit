@@ -7,8 +7,10 @@
 import { Command } from "commander";
 import ora from "ora";
 import chalk from "chalk";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, resolve } from "node:path";
+import { emitKeypressEvents } from "node:readline";
 import {
   DASHBOARD_APPS,
   TEMPLATES,
@@ -121,6 +123,24 @@ import {
 } from "./session.js";
 import { readDesignPreview, renderDesignPreviewCard } from "./design-preview.js";
 import type { ProjectTreeSelection } from "./project-tree.js";
+import {
+  filterLobbyProjects,
+  lobbyGridGeometry,
+  loadLobbyProjects,
+  moveLobbySelection,
+  renderLobby,
+  renderLobbyPlain,
+  shouldStartInLobby,
+  shouldUseInteractiveLobby,
+  type LobbyInput,
+  type LobbyNavKey,
+  type LobbyProject,
+} from "./lobby.js";
+import {
+  registerProject,
+  removeProject,
+  updateLastOpened,
+} from "./studio/projects.js";
 import {
   renderProjectSummaryCard,
   renderSuccessCard,
@@ -821,6 +841,399 @@ program
         );
       });
       console.log();
+    }
+  });
+
+interface LobbyKey {
+  input: string;
+  name?: string;
+  ctrl: boolean;
+  shift: boolean;
+}
+
+interface LobbyKeyQueue {
+  next(): Promise<LobbyKey>;
+  suspend(): void;
+  resume(): void;
+  dispose(): void;
+}
+
+function createLobbyKeyQueue(stream: typeof process.stdin): LobbyKeyQueue {
+  const buffered: LobbyKey[] = [];
+  const waiters: Array<(key: LobbyKey) => void> = [];
+  let attached = false;
+  const onKeypress = (
+    input: string,
+    key?: { name?: string; ctrl?: boolean; shift?: boolean }
+  ): void => {
+    const event: LobbyKey = {
+      input,
+      name: key?.name,
+      ctrl: key?.ctrl === true,
+      shift: key?.shift === true,
+    };
+    const waiter = waiters.shift();
+    if (waiter !== undefined) waiter(event);
+    else buffered.push(event);
+  };
+  const queue: LobbyKeyQueue = {
+    next() {
+      const ready = buffered.shift();
+      if (ready !== undefined) return Promise.resolve(ready);
+      return new Promise<LobbyKey>((resolveKey) => waiters.push(resolveKey));
+    },
+    suspend() {
+      if (!attached) return;
+      attached = false;
+      stream.removeListener("keypress", onKeypress);
+      if (typeof stream.setRawMode === "function") stream.setRawMode(false);
+      stream.pause();
+    },
+    resume() {
+      if (attached) return;
+      attached = true;
+      emitKeypressEvents(stream);
+      if (typeof stream.setRawMode === "function") stream.setRawMode(true);
+      stream.resume();
+      stream.on("keypress", onKeypress);
+    },
+    dispose() {
+      attached = false;
+      stream.removeListener("keypress", onKeypress);
+      if (typeof stream.setRawMode === "function") stream.setRawMode(false);
+      stream.pause();
+      buffered.length = 0;
+    },
+  };
+  return queue;
+}
+
+function expandHomePath(input: string): string {
+  const trimmed = input.trim();
+  if (trimmed === "~") return homedir();
+  if (trimmed.startsWith("~/")) return resolve(homedir(), trimmed.slice(2));
+  return resolve(trimmed);
+}
+
+async function runLobbyLoop(
+  externalScreen?: ScreenController
+): Promise<void> {
+  const screen =
+    externalScreen ??
+    createScreen(process.stdout, {
+      fullscreen: program.opts<{ fullscreen?: boolean }>().fullscreen !== false,
+    });
+  if (!screen.fullscreenEnabled()) {
+    for (const line of renderLobbyPlain(await loadLobbyProjects())) {
+      console.log(line);
+    }
+    return;
+  }
+
+  const color = chalk.level > 0;
+  const reader = createLobbyKeyQueue(process.stdin);
+  let projects = await loadLobbyProjects();
+  let filter = "";
+  let filterMode = false;
+  let selectedIndex = 0;
+  let input: LobbyInput | undefined;
+  let message: string | undefined;
+
+  const visible = (): LobbyProject[] => filterLobbyProjects(projects, filter);
+  const gridColumns = (): number =>
+    lobbyGridGeometry(screen.size().columns, visible().length).columns;
+  const clampSelection = (): void => {
+    const count = visible().length;
+    selectedIndex =
+      count === 0 ? 0 : Math.min(Math.max(0, selectedIndex), count - 1);
+  };
+  const draw = (): void => {
+    const size = screen.size();
+    const color = chalk.level > 0;
+    const banner =
+      program.opts().banner !== false
+        ? renderBanner({
+            version: getCliVersion(),
+            mode: resolveBannerMode({
+              columns: size.columns > 0 ? size.columns : 80,
+              isTTY: process.stdout.isTTY === true,
+              color,
+            }),
+            color,
+          }).split("\n")
+        : [];
+    const lines = renderLobby(
+      { projects, selectedIndex, filter, filterActive: filterMode },
+      { columns: size.columns, color, message, input, banner }
+    );
+    screen.render(fitFrameLines(lines, size, { reserveLastRow: true }));
+  };
+  const reload = async (selectId?: string): Promise<void> => {
+    projects = await loadLobbyProjects();
+    if (selectId !== undefined) {
+      const index = projects.findIndex((entry) => entry.id === selectId);
+      if (index >= 0) selectedIndex = index;
+    }
+    clampSelection();
+  };
+
+  const askRemove = (project: LobbyProject): void => {
+    input = {
+      mode: "remove",
+      text: "",
+      target: project.name,
+      targetId: project.id,
+    };
+  };
+
+  const pauseForFlow = (): void => {
+    reader.suspend();
+    screen.leave();
+  };
+  const resumeAfterFlow = (): void => {
+    reader.resume();
+    screen.enter();
+  };
+
+  const openProject = async (project: LobbyProject): Promise<void> => {
+    if (!existsSync(project.path)) {
+      message = `La ruta ya no existe: ${project.shortPath}`;
+      askRemove(project);
+      return;
+    }
+    try {
+      await updateLastOpened(project.id);
+    } catch {}
+    message = undefined;
+    input = undefined;
+    const originalCwd = process.cwd();
+    pauseForFlow();
+    try {
+      process.chdir(project.path);
+      await runCreateCommand(undefined, undefined, undefined, {
+        fromLobby: true,
+        returnOnCancel: true,
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    } finally {
+      process.chdir(originalCwd);
+    }
+    resumeAfterFlow();
+    await reload(project.id);
+  };
+
+  const createFromLobby = async (): Promise<void> => {
+    message = undefined;
+    input = undefined;
+    pauseForFlow();
+    const created: { path?: string } = {};
+    try {
+      await runCreateCommand(undefined, undefined, undefined, {
+        fromLobby: true,
+        returnOnCancel: true,
+        onCreated: (projectPath) => {
+          created.path = projectPath;
+        },
+      });
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    let createdId: string | undefined;
+    if (created.path !== undefined && existsSync(created.path)) {
+      try {
+        const record = await registerProject(created.path);
+        await updateLastOpened(record.id);
+        createdId = record.id;
+      } catch (error) {
+        message = (error as Error).message;
+      }
+    }
+    resumeAfterFlow();
+    await reload(createdId);
+    if (createdId !== undefined) {
+      const target = projects.find((entry) => entry.id === createdId);
+      if (target !== undefined) await openProject(target);
+    }
+  };
+
+  screen.enter();
+  reader.resume();
+  try {
+    for (;;) {
+      clampSelection();
+      draw();
+      const key = await reader.next();
+      if ((key.ctrl && key.name === "c") || key.input === "\u0003") break;
+
+      if (input?.mode === "add") {
+        if (key.name === "return" || key.name === "enter") {
+          const raw = input.text.trim();
+          input = undefined;
+          if (raw !== "") {
+            try {
+              const record = await registerProject(expandHomePath(raw));
+              await updateLastOpened(record.id);
+              filter = "";
+              filterMode = false;
+              message = undefined;
+              await reload(record.id);
+            } catch (error) {
+              message = (error as Error).message;
+            }
+          }
+          continue;
+        }
+        if (key.name === "escape") {
+          input = undefined;
+          continue;
+        }
+        if (key.name === "backspace" || key.input === "\u007f") {
+          input = { ...input, text: [...input.text].slice(0, -1).join("") };
+          continue;
+        }
+        if (!key.ctrl && key.input !== "") {
+          input = { ...input, text: `${input.text}${key.input}` };
+        }
+        continue;
+      }
+
+      if (input?.mode === "remove") {
+        const targetId = input.targetId;
+        if (key.input === "y" || key.input === "Y") {
+          input = undefined;
+          if (targetId !== undefined) {
+            try {
+              await removeProject(targetId);
+              message = undefined;
+              await reload();
+            } catch (error) {
+              message = (error as Error).message;
+            }
+          }
+          continue;
+        }
+        if (
+          key.input === "n" ||
+          key.input === "N" ||
+          key.name === "escape" ||
+          key.name === "return" ||
+          key.name === "enter"
+        ) {
+          input = undefined;
+        }
+        continue;
+      }
+
+      if (filterMode) {
+        if (key.name === "return" || key.name === "enter") {
+          filterMode = false;
+          selectedIndex = 0;
+          continue;
+        }
+        if (key.name === "escape") {
+          filterMode = false;
+          filter = "";
+          selectedIndex = 0;
+          continue;
+        }
+        if (key.name === "backspace" || key.input === "\u007f") {
+          filter = [...filter].slice(0, -1).join("");
+          selectedIndex = 0;
+          continue;
+        }
+        if (!key.ctrl && key.input !== "") {
+          filter = `${filter}${key.input}`;
+          selectedIndex = 0;
+        }
+        continue;
+      }
+
+      const count = visible().length;
+      const cols = gridColumns();
+      const name = key.name;
+      const char = key.ctrl ? "" : key.input;
+      const nav = (direction: LobbyNavKey): boolean => {
+        if (name === direction || char === { up: "k", down: "j", left: "h", right: "l" }[direction]) {
+          selectedIndex = moveLobbySelection(selectedIndex, count, cols, direction);
+          return true;
+        }
+        return false;
+      };
+      if (nav("up") || nav("down") || nav("left") || nav("right")) {
+        continue;
+      }
+      if (name === "tab") {
+        if (count > 0) {
+          selectedIndex = key.shift
+            ? (selectedIndex - 1 + count) % count
+            : (selectedIndex + 1) % count;
+        }
+        continue;
+      }
+      if (name === "escape" || char === "q") break;
+      if (name === "return" || name === "enter") {
+        const selected = visible()[selectedIndex];
+        if (selected !== undefined) await openProject(selected);
+        continue;
+      }
+      if (char === "c") {
+        await createFromLobby();
+        continue;
+      }
+      if (char === "a") {
+        message = undefined;
+        input = { mode: "add", text: "" };
+        continue;
+      }
+      if (char === "x") {
+        const selected = visible()[selectedIndex];
+        if (selected !== undefined) {
+          message = undefined;
+          askRemove(selected);
+        }
+        continue;
+      }
+      if (char === "/") {
+        message = undefined;
+        filterMode = true;
+        continue;
+      }
+    }
+  } finally {
+    reader.dispose();
+    screen.leave();
+  }
+}
+
+program
+  .command("lobby")
+  .description(
+    "Abrir el lobby de proyectos fwinit registrados (cards en la terminal)"
+  )
+  .option("--plain", "Imprimir la lista plana sin interfaz interactiva")
+  .action(async (opts: { plain?: boolean }) => {
+    try {
+      applyColorFlag();
+      if (
+        opts.plain === true ||
+        !shouldUseInteractiveLobby({
+          isTTY: hasInteractiveTTY(),
+          color: chalk.level > 0,
+        })
+      ) {
+        for (const line of renderLobbyPlain(await loadLobbyProjects())) {
+          console.log(line);
+        }
+        return;
+      }
+      await runLobbyLoop();
+    } catch (error) {
+      if (isExitPromptError(error)) {
+        process.exit(130);
+      }
+      console.error(chalk.red(`\n\u2716 Error: ${(error as Error).message}\n`));
+      process.exit(1);
     }
   });
 
@@ -1598,16 +2011,49 @@ program
     "--project-skills <valores>",
     "Skills del proyecto a instalar: all, none o lista (opencode, pi, gentle-shell)"
   )
-  .action(
-    async (
-      templateArg?: string,
-      projectNameArg?: string,
-      thirdArg?: string
-    ) => {
+  .action((templateArg?: string, projectNameArg?: string, thirdArg?: string) =>
+    runCreateCommand(templateArg, projectNameArg, thirdArg)
+  );
+
+interface CreateCommandOptions {
+  fromLobby?: boolean;
+  returnOnCancel?: boolean;
+  onCreated?: (projectPath: string) => void;
+}
+
+async function runCreateCommand(
+  templateArg?: string,
+  projectNameArg?: string,
+  thirdArg?: string,
+  options: CreateCommandOptions = {}
+): Promise<void> {
       let screenRef: ScreenController | undefined;
       let sessionRef: FullscreenSession | undefined;
       try {
         applyColorFlag();
+        const noArgs =
+          templateArg === undefined &&
+          projectNameArg === undefined &&
+          thirdArg === undefined;
+        if (
+          noArgs &&
+          options.fromLobby !== true &&
+          shouldStartInLobby(process.cwd())
+        ) {
+          if (
+            shouldUseInteractiveLobby({
+              isTTY: hasInteractiveTTY(),
+              color: chalk.level > 0,
+            })
+          ) {
+            await runLobbyLoop();
+            return;
+          }
+          for (const line of renderLobbyPlain(await loadLobbyProjects())) {
+            console.log(line);
+          }
+          return;
+        }
         const screen = createScreen(process.stdout, {
           fullscreen: program.opts<{ fullscreen?: boolean }>().fullscreen !== false,
         });
@@ -1627,6 +2073,7 @@ program
           program.opts().banner !== false
         ) {
           const version = getCliVersion();
+          const projectTitle = basename(process.cwd());
           const context = contextLine({
             version,
             cwd: process.cwd(),
@@ -1644,11 +2091,13 @@ program
             headerLines.push(
               ...renderBanner({ version, mode, color }).split("\n"),
               "",
+              chalk.bold(projectTitle),
               context,
               separatorRow()
             );
           } else {
             printBanner({ version });
+            console.log(chalk.bold(projectTitle));
             console.log(context);
             console.log(separatorRow());
             console.log();
@@ -2052,13 +2501,14 @@ program
         };
 
         let committed = false;
-        let menuDefaultAction: MenuAction | undefined;
+        let menuDefaultAction: MenuAction | "lobby" | undefined;
         const commit = async (
           answers: Readonly<FlowAnswers>
         ): Promise<void> => {
           if (committed) return;
           committed = true;
           await createFromSelection(selection(answers), creationIO());
+          options.onCreated?.(getProjectPath(selection(answers).projectName));
         };
 
         const askStep = async (
@@ -2098,8 +2548,8 @@ program
             case "menu": {
               const fullscreen = screen.fullscreenEnabled();
               return selectMenuAction({
-                defaultValue:
-                  (previous as MenuAction | undefined) ?? menuDefaultAction,
+                defaultValue: ((previous as MenuAction | "lobby" | undefined) ??
+                  menuDefaultAction) as MenuAction | undefined,
                 canGoBack: context.canGoBack,
                 color: chalk.level > 0,
                 renderFrame: fullscreen
@@ -2376,13 +2826,16 @@ program
 
           if (outcome.kind === "cancelled") {
             session.end();
+            if (options.returnOnCancel === true) return;
             console.log(chalk.dim("\n  Cancelado.\n"));
             process.exit(0);
             return;
           }
 
           const answers = outcome.answers;
-          const action = answers.action ?? forcedAction ?? "project";
+          const action = (answers.action ?? forcedAction ?? "project") as
+            | MenuAction
+            | "lobby";
           menuDefaultAction = action;
 
           if (action === "skills") {
@@ -2397,6 +2850,10 @@ program
             const result = await runStudioFromMenu({ session, headerLines });
             if (result === "back") continue;
             return;
+          }
+          if (action === "lobby") {
+            await runLobbyLoop(screen);
+            continue;
           }
           if (action === "design") {
             const result = await runDesignFlow(
@@ -2431,7 +2888,6 @@ program
         );
         process.exit(1);
       }
-    }
-  );
+}
 
 program.parse();
