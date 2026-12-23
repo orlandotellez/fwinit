@@ -2,8 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'astro/config';
+import { loadEnv } from 'vite';
 
-const site = process.env.PUBLIC_SITE_URL;
+const fileEnv = loadEnv(process.env.NODE_ENV ?? 'development', process.cwd(), '');
+const site = process.env.PUBLIC_SITE_URL || fileEnv.PUBLIC_SITE_URL;
 
 if (!site) {
   throw new Error(
@@ -15,7 +17,8 @@ if (!site) {
       '',
       '  PUBLIC_SITE_URL=https://tu-dominio.example npm run build',
       '',
-      'En desarrollo copiá `.env.example` a `.env` (Astro lee ese archivo solo).',
+      'O ponela en el archivo de entorno local copiado del ejemplo (loadEnv la lee',
+      'también cuando el build corre sin variables exportadas en la terminal).',
     ].join('\n'),
   );
 }

@@ -2,9 +2,9 @@
 
 CLI para crear proyectos desde templates. Instalás una vez y scaffoldás proyectos con un comando: un solo template, un proyecto full stack completo (backend + frontend + base de datos), un sistema de diseño entero o un dashboard de ejemplo.
 
-![fwinit TUI: menú de inicio, plantillas, sistema de diseño con su galería, dashboard de ejemplo, skills del proyecto y resumen con árbol](https://raw.githubusercontent.com/orlandotellez/fwinit/main/docs/fwinit-demo.gif)
+![fwinit TUI: flujo de crear proyecto — alcance, backend, frontend, sistema de diseño con galería, dashboard de ejemplo, nombre, package manager, layout, git, skills y resumen con árbol](https://raw.githubusercontent.com/orlandotellez/fwinit/main/docs/fwinit-demo.gif)
 
-Sesión real del menú interactivo (`fwinit`): **Crear proyecto** → backend y frontend con su detalle y badges → sistema de diseño con paleta/tipografía reales → dashboard de ejemplo → skills del proyecto (Espacio y `a` para seleccionar destinos) → **Resumen** con ficha y árbol de directorios que se va a generar → proyecto creado.
+Flujo completo de **Crear proyecto** (`fwinit` → Crear proyecto): alcance **Full stack** → backend (Fastify) → frontend (Astro) → sistema de diseño (**MD3**, con su galería) → dashboard de ejemplo (**Barbería**) → nombre → package manager (`pnpm`) → layout por capas (`backend/` + `frontend/`) → git → skills del proyecto → agentes destino (`OpenCode` + `Pi`) → **Resumen** con ficha, preview del sistema y árbol de directorios → proyecto creado.
 
 **Lobby de proyectos (`fwinit` fuera de un proyecto):** cards de todos tus proyectos fwinit registrados con specs, diseños y sistema instalado; Enter entra al menú del proyecto y **Ver todos los proyectos** vuelve a desplegar el lobby.
 
