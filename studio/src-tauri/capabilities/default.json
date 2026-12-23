@@ -1,0 +1,14 @@
+{
+  "identifier": "default",
+  "description": "Permisos mínimos de la ventana principal de fwinit Studio",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:*/*"]
+  },
+  "permissions": [
+    "core:default",
+    "dialog:allow-open",
+    "updater:default",
+    "process:default"
+  ]
+}

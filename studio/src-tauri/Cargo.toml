@@ -1,0 +1,26 @@
+[package]
+name = "fwinit-studio-desktop"
+version = "1.0.0"
+description = "fwinit Studio desktop launcher"
+authors = ["fwinit"]
+edition = "2021"
+
+[lib]
+name = "fwinit_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+serde_json = "1"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

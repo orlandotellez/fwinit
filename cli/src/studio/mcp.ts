@@ -3,8 +3,8 @@ import { rmSync } from "node:fs";
 import { mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
-import { localRepoRoot } from "../downloader.js";
 import { getDesignSystemTemplates } from "../templates.js";
+import { resolveResourcesRoot } from "./resources.js";
 import {
   ProjectDesignPathError,
   listInstalledProjectSystems,
@@ -591,8 +591,8 @@ async function readProjectSystemData(projectRoot: string, id: string): Promise<{
 }
 
 function repoRootForReferences(): string | null {
-  const root = localRepoRoot();
-  return typeof root === "string" && root.trim() !== "" ? resolve(root) : null;
+  const root = resolveResourcesRoot();
+  return root === null ? null : resolve(root);
 }
 
 function isPathWithin(root: string, candidate: string): boolean {

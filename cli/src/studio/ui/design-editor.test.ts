@@ -302,7 +302,7 @@ describe("editor toolbar and layout (S2)", () => {
     expect(toolbar).toContain("Tablet");
     expect(toolbar).toContain("Móvil");
     expect(toolbar).toContain("Abrir preview");
-    expect(toolbar).toContain("'/design-preview/'");
+    expect(toolbar).toContain("designPreviewUrl(ed.slug)");
     expect(toolbar).toContain("saveStateText(ed)");
     expect(toolbar).not.toContain("Deshacer");
     expect(toolbar).not.toContain("Rehacer");

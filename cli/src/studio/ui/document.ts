@@ -67,7 +67,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
 <a class="skip" href="#main">Saltar al contenido</a>
 <header class="topbar">
   <div class="topbar__inner">
-    <a class="brand" href="#/specs" aria-label="fwinit studio, inicio">
+    <a class="brand" href="#/projects" aria-label="Ir a proyectos">
       <span class="ascii-logo">
         <span class="visually-hidden">fwinit</span>
         <pre class="ascii-logo__art" aria-hidden="true">${escapeHtml(ASCII_LOGO)}</pre>
@@ -196,6 +196,12 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
         <div class="design-editor__canvas-area" data-editor-canvas-area></div>
       </div>
     </section>
+  </section>
+
+  <section class="view view--projects" data-view-panel="projects" data-active="false" aria-label="Proyectos">
+    <div class="projects-pane" data-projects-host>
+      <p class="loading">Leyendo los proyectos…</p>
+    </div>
   </section>
 </main>
 

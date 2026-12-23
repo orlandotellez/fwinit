@@ -39,6 +39,43 @@ import {
   type ChoiceItem,
 } from "./choice-menu.js";
 
+export const SCOPE_PROMPT_TITLE = "¿Qué tipo de proyecto querés crear?";
+
+export function templatePromptTitle(layer: TemplateLayer): string {
+  return layer === "backend"
+    ? "¿Qué backend querés usar?"
+    : "¿Qué frontend querés usar?";
+}
+
+export const PROJECT_DESIGN_SYSTEM_TITLE = "¿Qué sistema de diseño querés usar?";
+
+export function designDashboardTitle(template: Template): string {
+  return `¿Querés descargar un dashboard de ejemplo de ${template.name}?`;
+}
+
+export function dashboardAppTitle(template: Template): string {
+  return `¿Qué app de ${template.name} querés crear?`;
+}
+
+export const PROJECT_NAME_MESSAGE = "Nombre del proyecto:";
+export const PACKAGE_MANAGER_TITLE = "¿Qué package manager querés usar?";
+
+export function layerLayoutMessage(layer: TemplateLayer): string {
+  return layer === "backend"
+    ? "¿Empaquetar el código del template en una carpeta backend/?"
+    : "¿Empaquetar el código del template en una carpeta frontend/?";
+}
+
+export const FLUTTER_ORG_MESSAGE =
+  "Organización para el bundle id (reverse-domain, ej. com.example):";
+export const GIT_MESSAGE = "¿Inicializar un repositorio git?";
+export const PROJECT_SKILLS_MESSAGE = "¿Querés que el proyecto incluya las Skills?";
+export const PROJECT_SKILL_TARGETS_TITLE =
+  "¿Para qué agentes querés incluir las Skills en el proyecto?";
+export const SUMMARY_MESSAGE = "¿Crear el proyecto?";
+export const GLOBAL_SKILLS_MESSAGE =
+  "¿Instalar las skills también globalmente (OpenCode/Pi/Gentle Shell/Agent Skills)?";
+
 export type ProjectScope =
   | "fullstack"
   | "backend"
@@ -141,7 +178,7 @@ export async function selectScope(
   options: PromptOptions<ProjectScope> = {}
 ): Promise<StepResult<ProjectScope>> {
   return promptChoice<ProjectScope>({
-    title: "¿Qué tipo de proyecto querés crear?",
+    title: SCOPE_PROMPT_TITLE,
     items: buildScopeChoices(),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
@@ -178,10 +215,7 @@ export async function selectTemplateFromLayer(
   options: PromptOptions<Template> = {}
 ): Promise<StepResult<Template>> {
   return promptChoice<Template>({
-    title:
-      layer === "backend"
-        ? "¿Qué backend querés usar?"
-        : "¿Qué frontend querés usar?",
+    title: templatePromptTitle(layer),
     items: buildTemplateChoices(layer),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
@@ -261,7 +295,7 @@ export async function selectProjectDesignSystem(
   const repoRoot = options.repoRoot ?? localRepoRoot();
   const entries = await designSystemEntries(repoRoot);
   return promptChoice<string>({
-    title: "¿Qué sistema de diseño querés usar?",
+    title: PROJECT_DESIGN_SYSTEM_TITLE,
     items: buildProjectDesignSystemChoices(entries),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
@@ -315,7 +349,7 @@ export async function selectDesignDashboard(
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
   return promptChoice<string>({
-    title: `¿Querés descargar un dashboard de ejemplo de ${template.name}?`,
+    title: designDashboardTitle(template),
     items: buildDesignDashboardChoices(template),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
@@ -330,7 +364,7 @@ export async function selectDashboardApp(
   options: PromptOptions<string> = {}
 ): Promise<StepResult<string>> {
   return promptChoice<string>({
-    title: `¿Qué app de ${template.name} querés crear?`,
+    title: dashboardAppTitle(template),
     items: buildDashboardAppChoices(template),
     defaultValue: options.defaultValue,
     canGoBack: options.canGoBack,
@@ -346,7 +380,7 @@ export async function askGitInit(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "initGit",
-    message: "¿Inicializar un repositorio git?",
+    message: GIT_MESSAGE,
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -414,7 +448,7 @@ export async function askProjectSkills(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "projectSkills",
-    message: "¿Querés que el proyecto incluya las Skills?",
+    message: PROJECT_SKILLS_MESSAGE,
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -424,7 +458,7 @@ export async function selectProjectSkillTargets(
   options: PromptOptions<readonly ProjectSkillTarget[]> = {}
 ): Promise<StepResult<ProjectSkillTarget[]>> {
   return promptMultiChoiceStep<ProjectSkillTarget>({
-    title: "¿Para qué agentes querés incluir las Skills en el proyecto?",
+    title: PROJECT_SKILL_TARGETS_TITLE,
     items: buildProjectSkillTargetChoices(),
     defaultSelectedValues: options.defaultValue ?? PROJECT_SKILL_TARGETS,
     canGoBack: options.canGoBack,
@@ -438,7 +472,7 @@ export async function selectPackageManager(
   options: PromptOptions<PackageManager> = {}
 ): Promise<StepResult<PackageManager>> {
   return promptChoice<PackageManager>({
-    title: "¿Qué package manager querés usar?",
+    title: PACKAGE_MANAGER_TITLE,
     items: buildPackageManagerChoices(),
     defaultValue: options.defaultValue ?? "pnpm",
     canGoBack: options.canGoBack,
@@ -454,7 +488,7 @@ export async function askProjectName(
   const result = await promptWithBack<string>({
     type: "input",
     name: "name",
-    message: "Nombre del proyecto:",
+    message: PROJECT_NAME_MESSAGE,
     theme: brandTheme,
     default: options.defaultValue,
     validate: (input: string) => {
@@ -477,10 +511,7 @@ export async function askLayerLayout(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "layout",
-    message:
-      layer === "backend"
-        ? "¿Empaquetar el código del template en una carpeta backend/?"
-        : "¿Empaquetar el código del template en una carpeta frontend/?",
+    message: layerLayoutMessage(layer),
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -665,8 +696,7 @@ export async function askFlutterOrg(
   const result = await promptWithBack<string>({
     type: "input",
     name: "org",
-    message:
-      "Organización para el bundle id (reverse-domain, ej. com.example):",
+    message: FLUTTER_ORG_MESSAGE,
     default: options.defaultValue ?? FLUTTER_ORG_DEFAULT,
     validate: checkOrg,
     theme: brandTheme,
@@ -682,7 +712,7 @@ export async function askSummaryConfirm(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "createProject",
-    message: "¿Crear el proyecto?",
+    message: SUMMARY_MESSAGE,
     default: options.defaultValue ?? true,
     theme: brandTheme,
   });
@@ -694,8 +724,7 @@ export async function askGlobalSkillsToo(
   return promptWithBack<boolean>({
     type: "confirm",
     name: "global",
-    message:
-      "¿Instalar las skills también globalmente (OpenCode/Pi/Gentle Shell/Agent Skills)?",
+    message: GLOBAL_SKILLS_MESSAGE,
     default: options.defaultValue ?? false,
     theme: brandTheme,
   });

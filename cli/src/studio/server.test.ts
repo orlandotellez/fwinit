@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type {
   SkillFileContent,
   SkillFileList,
@@ -1185,4 +1186,623 @@ describe("studio server", () => {
     expect(file.markdown).toContain("owner: equipo");
     expect(file.warnings).toEqual([]);
   });
+});
+
+
+describe("studio desktop core", () => {
+  const crypto = globalThis.crypto;
+
+  test("exposes health, projects registry, templates and project resolution", async () => {
+    const configDir = await makeDir("fwinit-studio-projects-");
+    const resourcesRoot = resolve(import.meta.dir, "../../..");
+    const studios: StudioServer[] = [];
+    const start = async (extra: Record<string, unknown> = {}) => {
+      const instance = await startStudio({
+        port: 0,
+        projectRoot,
+        home,
+        open: false,
+        version: "9.9.9",
+        projectsConfigPath: join(configDir, "projects.json"),
+        resourcesRoot,
+        ...extra,
+      });
+      studios.push(instance);
+      return instance;
+    };
+    const instance = await start();
+    try {
+      const healthResponse = await fetch(`${instance.address.url}/api/health`);
+      const health = (await healthResponse.json()) as {
+        ok: boolean;
+        version: string;
+        resources: {
+          root: string | null;
+          templates: string | null;
+          galleries: string | null;
+          skills: string | null;
+        };
+        projects: string;
+      };
+      expect(healthResponse.status).toBe(200);
+      expect(health.ok).toBe(true);
+      expect(health.version).toBe("9.9.9");
+      expect(health.resources.root).toBe(resourcesRoot);
+      expect(health.resources.templates).toBe(join(resourcesRoot, "templates"));
+      expect(health.resources.galleries).toBe(join(resourcesRoot, "galleries"));
+      expect(health.resources.skills).toBe(join(resourcesRoot, "skills"));
+      expect(health.projects).toBe(resolve(join(configDir, "projects.json")));
+
+      const templatesResponse = await fetch(`${instance.address.url}/api/templates`);
+      const templatesBody = (await templatesResponse.json()) as {
+        templates: Array<{ slug: string; name: string; layer: string; runtime: string }>;
+      };
+      expect(templatesResponse.status).toBe(200);
+      expect(templatesBody.templates.map((entry) => entry.slug)).toContain("express");
+      expect(templatesBody.templates.map((entry) => entry.slug)).toContain("md3");
+      for (const entry of templatesBody.templates) {
+        expect(entry.name.length).toBeGreaterThan(0);
+        expect(["backend", "frontend"]).toContain(entry.layer);
+        expect(entry.runtime.length).toBeGreaterThan(0);
+      }
+
+      const emptyResponse = await fetch(`${instance.address.url}/api/projects`);
+      expect(await emptyResponse.json()).toEqual({ projects: [], current: null });
+
+      const projectA = await makeDir("fwinit-studio-proj-a-");
+      const projectB = await makeDir("fwinit-studio-proj-b-");
+      await writeFile(join(projectA, "specs-placeholder.txt"), "a", "utf8");
+
+      const invalidRelative = await fetch(`${instance.address.url}/api/projects`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: "relative/path" }),
+      });
+      expect(invalidRelative.status).toBe(400);
+      expect(((await invalidRelative.json()) as { error: string }).error.length).toBeGreaterThan(0);
+
+      const invalidMissing = await fetch(`${instance.address.url}/api/projects`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ path: join(configDir, "does-not-exist") }),
+      });
+      expect(invalidMissing.status).toBe(400);
+      await invalidMissing.text();
+
+      const postJson = (path: string, body: unknown) =>
+        fetch(`${instance.address.url}${path}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+      const registerA = await postJson("/api/projects", { path: projectA });
+      expect(registerA.status).toBe(201);
+      const registeredA = ((await registerA.json()) as { project: { id: string; path: string } })
+        .project;
+      expect(registeredA.id).toMatch(/^[a-z0-9-]+-[0-9a-f]{8}$/);
+      expect(registeredA.path).toBe(await (await import("node:fs/promises")).realpath(projectA));
+
+      const registerB = await postJson("/api/projects", { path: projectB });
+      expect(registerB.status).toBe(201);
+      const registeredB = ((await registerB.json()) as { project: { id: string } }).project;
+
+      const listed = (await (await fetch(`${instance.address.url}/api/projects`)).json()) as {
+        projects: Array<{ id: string; path: string }>;
+        current: null;
+      };
+      expect(listed.current).toBeNull();
+      expect(listed.projects.map((entry) => entry.id)).toEqual([
+        registeredA.id,
+        registeredB.id,
+      ]);
+
+      const metaB = (await (
+        await fetch(`${instance.address.url}/api/meta?project=${registeredB.id}`)
+      ).json()) as { projectRoot: string };
+      expect(metaB.projectRoot).toBe(resolve(projectB));
+      const metaDefault = (await (
+        await fetch(`${instance.address.url}/api/meta`)
+      ).json()) as { projectRoot: string };
+      expect(metaDefault.projectRoot).toBe(projectRoot);
+      const metaMissingProject = (await (
+        await fetch(`${instance.address.url}/api/meta?project=unknown-id`)
+      ).json()) as { projectRoot: string };
+      expect(metaMissingProject.projectRoot).toBe(projectRoot);
+
+      const deleted = await fetch(
+        `${instance.address.url}/api/projects/${registeredA.id}`,
+        { method: "DELETE" }
+      );
+      expect(deleted.status).toBe(200);
+      expect(await deleted.json()).toEqual({ ok: true });
+      const deleteAgain = await fetch(
+        `${instance.address.url}/api/projects/${registeredA.id}`,
+        { method: "DELETE" }
+      );
+      expect(deleteAgain.status).toBe(404);
+      expect(((await deleteAgain.json()) as { error: string }).error.length).toBeGreaterThan(0);
+    } finally {
+      await Promise.all(studios.splice(0).map((entry) => entry.close()));
+    }
+  });
+
+  test("creates a project from a template through the existing scaffold", async () => {
+    const configDir = await makeDir("fwinit-studio-create-config-");
+    const parentDir = await makeDir("fwinit-studio-create-parent-");
+    const resourcesRoot = resolve(import.meta.dir, "../../..");
+    const instance = await startStudio({
+      port: 0,
+      projectRoot,
+      home,
+      open: false,
+      version: "9.9.9",
+      projectsConfigPath: join(configDir, "projects.json"),
+      resourcesRoot,
+    });
+    try {
+      const createResponse = await fetch(`${instance.address.url}/api/projects/create`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          template: "tauri",
+          name: "creado-desde-studio",
+          parentDir,
+        }),
+      });
+      const createdBody = (await createResponse.json()) as {
+        project: { id: string; name: string; path: string; fwinit: boolean };
+      };
+      expect(createResponse.status).toBe(201);
+      expect(createdBody.project.path).toBe(join(parentDir, "creado-desde-studio"));
+      expect(createdBody.project.name).toBe("creado-desde-studio");
+      expect(createdBody.project.fwinit).toBe(true);
+      expect(existsSync(join(createdBody.project.path, "template.json"))).toBe(true);
+      expect(existsSync(join(createdBody.project.path, "package.json"))).toBe(true);
+
+      const listed = (await (await fetch(`${instance.address.url}/api/projects`)).json()) as {
+        projects: Array<{ id: string; path: string }>;
+      };
+      expect(listed.projects.map((entry) => entry.id)).toContain(createdBody.project.id);
+
+      const postCreate = (body: unknown) =>
+        fetch(`${instance.address.url}/api/projects/create`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+      for (const invalid of [
+        { template: "no-existe", name: "x", parentDir },
+        { template: "tauri", name: "../escape", parentDir },
+        { template: "tauri", name: "x", parentDir: join(parentDir, "missing") },
+        { template: "tauri", name: "creado-desde-studio", parentDir },
+      ]) {
+        const response = await postCreate(invalid);
+        expect(response.status).toBe(400);
+        expect(((await response.json()) as { error: string }).error.length).toBeGreaterThan(0);
+      }
+    } finally {
+      await instance.close();
+    }
+  });
+
+  test("protects api, previews, assets and static root with the session token", async () => {
+    const configDir = await makeDir("fwinit-studio-token-config-");
+    const token = crypto.randomUUID().replace(/-/g, "");
+    const instance = await startStudio({
+      port: 0,
+      projectRoot,
+      home,
+      open: false,
+      version: "9.9.9",
+      token,
+      projectsConfigPath: join(configDir, "projects.json"),
+    });
+    try {
+      const unauthorized = await fetch(`${instance.address.url}/api/health`);
+      expect(unauthorized.status).toBe(401);
+      expect(((await unauthorized.json()) as { error: string }).error.length).toBeGreaterThan(0);
+
+      for (const path of [
+        "/api/projects",
+        "/design-preview/any/index.html",
+        "/design-project/md3/index.html",
+        "/",
+      ]) {
+        const response = await fetch(`${instance.address.url}${path}`);
+        expect(response.status).toBe(401);
+        await response.text();
+      }
+
+      const bearer = await fetch(`${instance.address.url}/api/health`, {
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(bearer.status).toBe(200);
+      await bearer.text();
+
+      const header = await fetch(`${instance.address.url}/api/health`, {
+        headers: { "X-Fwinit-Token": token },
+      });
+      expect(header.status).toBe(200);
+      await header.text();
+
+      const cookieResponse = await fetch(`${instance.address.url}/api/projects`, {
+        headers: { cookie: `fwinit_studio=${token}` },
+      });
+      expect(cookieResponse.status).toBe(200);
+      await cookieResponse.text();
+
+      const wrongQuery = await fetch(`${instance.address.url}/?token=wrong`);
+      expect(wrongQuery.status).toBe(401);
+      await wrongQuery.text();
+
+      const rootWithToken = await fetch(
+        `${instance.address.url}/?token=${encodeURIComponent(token)}`
+      );
+      const rootHtml = await rootWithToken.text();
+      const setCookie = rootWithToken.headers.get("set-cookie") ?? "";
+      expect(rootWithToken.status).toBe(200);
+      expect(rootWithToken.headers.get("content-type")).toContain("text/html");
+      expect(rootHtml).toContain("fwinit");
+      expect(setCookie).toContain(`fwinit_studio=${token}`);
+      expect(setCookie).toContain("HttpOnly");
+      expect(setCookie).toContain("SameSite=Strict");
+      expect(setCookie).toContain("Path=/");
+
+      const withCookie = await fetch(`${instance.address.url}/`, {
+        headers: { cookie: `fwinit_studio=${token}` },
+      });
+      expect(withCookie.status).toBe(200);
+      await withCookie.text();
+    } finally {
+      await instance.close();
+    }
+  });
+});
+
+describe("studio project create flow", () => {
+  const resourcesRoot = resolve(import.meta.dir, "../../..");
+
+  interface StepChoice {
+    value: string;
+    label: string;
+    hint?: string;
+  }
+
+  interface StepDescriptor {
+    id: string;
+    kind: string;
+    message: string;
+    help?: string;
+    placeholder?: string;
+    choices?: StepChoice[];
+    default?: unknown;
+    canGoBack: boolean;
+  }
+
+  interface StepResponse {
+    step: StepDescriptor | null;
+    ready: boolean;
+    plan: string[];
+    answers: Record<string, unknown>;
+  }
+
+  async function startCreateStudio(): Promise<{
+    instance: StudioServer;
+    configDir: string;
+    postStep: (answers: Record<string, unknown>) => Promise<{ status: number; body: StepResponse & { error?: string } }>;
+  }> {
+    const configDir = await makeDir("fwinit-studio-flow-config-");
+    const instance = await startStudio({
+      port: 0,
+      projectRoot,
+      home,
+      open: false,
+      version: "9.9.9",
+      projectsConfigPath: join(configDir, "projects.json"),
+      resourcesRoot,
+    });
+    const postStep = async (answers: Record<string, unknown>) => {
+      const response = await fetch(`${instance.address.url}/api/projects/create/step`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
+      return {
+        status: response.status,
+        body: (await response.json()) as StepResponse & { error?: string },
+      };
+    };
+    return { instance, configDir, postStep };
+  }
+
+  test("describes every conditional step from the shared CLI flow", async () => {
+    const { instance, postStep } = await startCreateStudio();
+    try {
+      const first = await postStep({});
+      expect(first.status).toBe(200);
+      expect(first.body.ready).toBe(false);
+      expect(first.body.step?.id).toBe("scope");
+      expect(first.body.step?.kind).toBe("list");
+      expect(first.body.step?.message.length).toBeGreaterThan(0);
+      expect(first.body.step?.canGoBack).toBe(false);
+      const scopeValues = (first.body.step?.choices ?? []).map((choice) => choice.value);
+      expect(scopeValues).toContain("fullstack");
+      expect(scopeValues).toContain("frontend");
+      expect(scopeValues).toContain("backend");
+      expect(first.body.plan).toContain("scope");
+
+      const backend = await postStep({ scope: "fullstack" });
+      expect(backend.body.step?.id).toBe("backend-template");
+      expect(backend.body.step?.kind).toBe("list");
+      expect(backend.body.step?.canGoBack).toBe(true);
+      expect((backend.body.step?.choices ?? []).map((choice) => choice.value)).toContain("express");
+
+      const frontend = await postStep({ scope: "fullstack", backendTemplate: "express" });
+      expect(frontend.body.step?.id).toBe("frontend-template");
+      expect((frontend.body.step?.choices ?? []).map((choice) => choice.value)).toContain("astro");
+
+      const design = await postStep({
+        scope: "fullstack",
+        backendTemplate: "express",
+        frontendTemplate: "astro",
+      });
+      expect(design.body.step?.id).toBe("design-system");
+      expect(design.body.step?.kind).toBe("list");
+      const designValues = (design.body.step?.choices ?? []).map((choice) => choice.value);
+      expect(designValues[0]).toBe("none");
+      expect(designValues).toContain("md3");
+
+      const singleFrontend = await postStep({ scope: "frontend", template: "astro" });
+      expect(singleFrontend.body.step?.id).toBe("design-system");
+      expect(singleFrontend.body.plan).not.toContain("frontend-template");
+
+      const dashboard = await postStep({ scope: "frontend", template: "md3" });
+      expect(dashboard.body.step?.id).toBe("dashboard-app");
+      expect(dashboard.body.plan).not.toContain("design-system");
+      expect((dashboard.body.step?.choices ?? []).map((choice) => choice.value)).toContain("pos");
+
+      const dashboardName = await postStep({
+        scope: "frontend",
+        template: "md3",
+        dashboardApp: "pos",
+      });
+      expect(dashboardName.body.step?.id).toBe("project-name");
+      expect(dashboardName.body.plan).not.toContain("design-system");
+      expect(dashboardName.body.plan).not.toContain("package-manager");
+      expect(dashboardName.body.plan).not.toContain("layer-layout");
+
+      const flutter = await postStep({
+        scope: "frontend",
+        template: "flutter",
+        designSystem: "none",
+        projectName: "mi_app",
+        layerLayout: true,
+      });
+      expect(flutter.body.step?.id).toBe("flutter-org");
+      expect(flutter.body.step?.kind).toBe("input");
+      expect(flutter.body.step?.default).toBe("com.example");
+    } finally {
+      await instance.close();
+    }
+  });
+
+  test("walks project name, package manager, layout, git, skills, targets and summary", async () => {
+    const { instance, postStep } = await startCreateStudio();
+    try {
+      const base = {
+        scope: "frontend",
+        template: "astro",
+        designSystem: "none",
+        projectName: "mi-app",
+      };
+      const manager = await postStep(base);
+      expect(manager.body.step?.id).toBe("package-manager");
+      expect(manager.body.step?.kind).toBe("list");
+      expect((manager.body.step?.choices ?? []).map((choice) => choice.value)).toEqual([
+        "pnpm",
+        "npm",
+        "bun",
+      ]);
+      expect(manager.body.step?.default).toBe("pnpm");
+
+      const layout = await postStep({ ...base, packageManager: "pnpm" });
+      expect(layout.body.step?.id).toBe("layer-layout");
+      expect(layout.body.step?.kind).toBe("confirm");
+      expect(layout.body.step?.default).toBe(true);
+
+      const git = await postStep({ ...base, packageManager: "pnpm", layerLayout: true });
+      expect(git.body.step?.id).toBe("git");
+      expect(git.body.step?.kind).toBe("confirm");
+
+      const skills = await postStep({
+        ...base,
+        packageManager: "pnpm",
+        layerLayout: true,
+        git: true,
+      });
+      expect(skills.body.step?.id).toBe("project-skills");
+
+      const targets = await postStep({
+        ...base,
+        packageManager: "pnpm",
+        layerLayout: true,
+        git: true,
+        projectSkills: true,
+      });
+      expect(targets.body.step?.id).toBe("project-skill-targets");
+      expect(targets.body.step?.kind).toBe("checkbox");
+      expect((targets.body.step?.choices ?? []).map((choice) => choice.value)).toEqual([
+        "opencode",
+        "pi",
+        "gentle-shell",
+      ]);
+
+      const ready = await postStep({
+        ...base,
+        packageManager: "pnpm",
+        layerLayout: true,
+        git: true,
+        projectSkills: true,
+        projectSkillTargets: ["opencode"],
+      });
+      expect(ready.status).toBe(200);
+      expect(ready.body.ready).toBe(true);
+      expect(ready.body.step).toBeNull();
+      expect(ready.body.plan).toContain("summary");
+
+      const withoutSkills = await postStep({
+        scope: "backend",
+        template: "express",
+        projectName: "api",
+        packageManager: "npm",
+        layerLayout: false,
+        git: false,
+        projectSkills: false,
+      });
+      expect(withoutSkills.body.ready).toBe(true);
+      expect(withoutSkills.body.step).toBeNull();
+      expect(withoutSkills.body.plan).not.toContain("project-skill-targets");
+    } finally {
+      await instance.close();
+    }
+  });
+
+  test("rejects invalid answers with a Spanish 400 error", async () => {
+    const { instance, postStep } = await startCreateStudio();
+    try {
+      for (const invalid of [
+        { scope: "nope" },
+        { scope: "frontend", template: "no-existe" },
+        { scope: "frontend", template: "astro", projectName: "../escape" },
+        { scope: "frontend", template: "astro", packageManager: "yarn" },
+        { scope: "frontend", template: "astro", designSystem: "nope" },
+        { scope: "frontend", template: "astro", projectSkillTargets: ["emacs"] },
+        { scope: "frontend", template: "md3", dashboardApp: "nope" },
+      ]) {
+        const result = await postStep(invalid);
+        expect(result.status).toBe(400);
+        expect(typeof result.body.error).toBe("string");
+        expect((result.body.error ?? "").length).toBeGreaterThan(0);
+      }
+      const missing = await fetch(`${instance.address.url}/api/projects/create/step`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      expect(missing.status).toBe(400);
+      expect(typeof ((await missing.json()) as { error: string }).error).toBe("string");
+    } finally {
+      await instance.close();
+    }
+  });
+
+  test("creates a project from serialized answers with design system, skills and git", async () => {
+    const { instance, configDir } = await startCreateStudio();
+    const parentDir = await makeDir("fwinit-studio-flow-parent-");
+    try {
+      const response = await fetch(`${instance.address.url}/api/projects/create`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          parentDir,
+          answers: {
+            scope: "frontend",
+            template: "astro",
+            designSystem: "md3",
+            designDashboard: "pos",
+            projectName: "flow-project",
+            packageManager: "pnpm",
+            layerLayout: true,
+            git: true,
+            projectSkills: true,
+            projectSkillTargets: ["opencode"],
+          },
+        }),
+      });
+      const body = (await response.json()) as {
+        project: { id: string; name: string; path: string; fwinit: boolean };
+      };
+      expect(response.status).toBe(201);
+      expect(body.project.path).toBe(join(parentDir, "flow-project"));
+      expect(body.project.name).toBe("flow-project");
+      expect(body.project.fwinit).toBe(true);
+      const projectPath = body.project.path;
+      expect(existsSync(join(projectPath, "frontend", "template.json"))).toBe(true);
+      expect(existsSync(join(projectPath, "frontend", "package.json"))).toBe(true);
+      expect(existsSync(join(projectPath, "template.json"))).toBe(false);
+      expect(existsSync(join(projectPath, "design-system", "md3", "index.html"))).toBe(true);
+      expect(
+        existsSync(join(projectPath, "design-system", "md3", "dashboard", "pos", "index.html"))
+      ).toBe(true);
+      expect(
+        existsSync(join(projectPath, ".opencode", "skills", "create-specs", "SKILL.md"))
+      ).toBe(true);
+      expect(existsSync(join(projectPath, ".pi"))).toBe(false);
+      expect(existsSync(join(projectPath, ".gitignore"))).toBe(true);
+      expect(existsSync(join(projectPath, ".git"))).toBe(true);
+
+      const listed = (await (
+        await fetch(`${instance.address.url}/api/projects`)
+      ).json()) as { projects: Array<{ id: string }> };
+      expect(listed.projects.map((entry) => entry.id)).toContain(body.project.id);
+
+      const invalid = await fetch(`${instance.address.url}/api/projects/create`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          parentDir,
+          answers: { scope: "frontend", template: "astro", projectName: "otro", packageManager: "yarn" },
+        }),
+      });
+      expect(invalid.status).toBe(400);
+      expect(typeof ((await invalid.json()) as { error: string }).error).toBe("string");
+    } finally {
+      await instance.close();
+      expect(existsSync(join(configDir, "projects.json"))).toBe(true);
+    }
+  });
+  test("accepts the wizard step-id answer keys and canonicalizes serialized answers", async () => {
+    const { instance, postStep } = await startCreateStudio();
+    try {
+      const first = await postStep({ scope: "fullstack" });
+      expect(first.body.step?.id).toBe("backend-template");
+      const second = await postStep({
+        scope: "fullstack",
+        "backend-template": "express",
+      });
+      expect(second.body.answers.backendTemplate).toBe("express");
+      expect(second.body.step?.id).toBe("frontend-template");
+      const third = await postStep({
+        ...second.body.answers,
+        "frontend-template": "astro",
+      });
+      expect(third.body.step?.id).toBe("design-system");
+
+      const single = await postStep({ scope: "frontend", "frontend-template": "astro" });
+      expect(single.body.answers.template).toBe("astro");
+      expect(single.body.step?.id).toBe("design-system");
+      const withDesign = await postStep({
+        ...single.body.answers,
+        "design-system": "md3",
+      });
+      expect(withDesign.body.answers.designSystem).toBe("md3");
+      expect(withDesign.body.step?.id).toBe("design-dashboard");
+      const designOff = await postStep({
+        ...withDesign.body.answers,
+        "design-dashboard": "none",
+      });
+      expect(designOff.body.step?.id).toBe("project-name");
+      const named = await postStep({
+        ...designOff.body.answers,
+        "project-name": "mi-app",
+      });
+      expect(named.body.answers.projectName).toBe("mi-app");
+      expect(named.body.step?.id).toBe("package-manager");
+    } finally {
+      await instance.close();
+    }
+  });
+
 });

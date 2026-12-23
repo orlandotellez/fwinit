@@ -15,7 +15,9 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "prepublishOnly": "chmod +x dist/index.js"
+    "prepublishOnly": "chmod +x dist/index.js",
+    "build:sidecar": "bun build --compile --outfile dist-sidecar/fwinit-studio src/studio/sidecar.ts",
+    "sidecar:smoke": "bun run scripts/sidecar-smoke.ts"
   },
   "dependencies": {
     "adm-zip": "^0.5.16",

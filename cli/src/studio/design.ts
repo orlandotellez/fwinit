@@ -4,6 +4,7 @@ import { extname, join, relative, resolve, sep } from "node:path";
 import { cleanup, downloadAndExtractRepo } from "../downloader.js";
 import { DASHBOARD_APPS, getDesignSystemTemplates } from "../templates.js";
 import type { DashboardApp, Template } from "../templates.js";
+import { resolveResourcesRoot } from "./resources.js";
 import type {
   DesignReport,
   DesignSystemEntry,
@@ -38,12 +39,16 @@ export interface DesignRepoHandle {
   close: () => Promise<void>;
 }
 
-export function createDesignRepo(): DesignRepoHandle {
+export function createDesignRepo(resourcesRoot?: string): DesignRepoHandle {
   let pending: Promise<DesignRepoResolution> | null = null;
   let tempDir: string | null = null;
   let closing: Promise<void> | null = null;
 
   async function load(): Promise<DesignRepoResolution> {
+    const localRoot = resolveResourcesRoot(resourcesRoot);
+    if (localRoot !== null) {
+      return { repoRoot: localRoot, reason: null };
+    }
     try {
       const downloaded = await downloadAndExtractRepo();
       tempDir = downloaded.tempDir;
@@ -291,7 +296,8 @@ async function readProjectDashboards(
 }
 
 export async function readProjectDesignSystems(
-  projectRoot: string
+  projectRoot: string,
+  resourcesRoot?: string
 ): Promise<ProjectDesignReport> {
   const empty: ProjectDesignReport = { found: false, systems: [] };
   const designRoot = join(projectRoot, "design-system");
@@ -313,7 +319,7 @@ export async function readProjectDesignSystems(
     entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
   );
 
-  const templates = getDesignSystemTemplates();
+  const templates = getDesignSystemTemplates(resourcesRoot);
   const registryIds = new Set(
     templates.map((template) => template.folder.toLowerCase())
   );
@@ -405,7 +411,7 @@ export async function buildDesignReport(
 ): Promise<DesignReport> {
   const generatedAt = new Date().toISOString();
   const project: ProjectDesignReport = projectRoot
-    ? await readProjectDesignSystems(projectRoot)
+    ? await readProjectDesignSystems(projectRoot, repoRoot ?? undefined)
     : { found: false, systems: [] };
   if (repoRoot === null) {
     return {
@@ -419,7 +425,7 @@ export async function buildDesignReport(
   }
 
   const systems: DesignSystemEntry[] = [];
-  for (const template of getDesignSystemTemplates()) {
+  for (const template of getDesignSystemTemplates(repoRoot)) {
     const id = template.folder.toLowerCase();
     const description = await readTemplateDescription(repoRoot, template);
     const location = await resolveGalleryLocation(repoRoot, id);
@@ -611,7 +617,7 @@ export async function readDesignGallery(
   if (!SLUG_PATTERN.test(systemId)) {
     throw new DesignGalleryError("invalid", system, "Sistema de diseño inválido.");
   }
-  const template = getDesignSystemTemplates().find(
+  const template = getDesignSystemTemplates(repoRoot).find(
     (entry) => entry.folder.toLowerCase() === systemId
   );
   if (!template) {

@@ -7,9 +7,8 @@
 import { Command } from "commander";
 import ora from "ora";
 import chalk from "chalk";
-import { readFileSync, statSync } from "node:fs";
-import { mkdir, cp, readFile, readdir } from "fs/promises";
-import { join, basename, resolve } from "path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import {
   DASHBOARD_APPS,
   TEMPLATES,
@@ -26,11 +25,16 @@ import {
   downloadAndExtractRepo,
   copyTemplate,
   cleanup,
-  substituteTemplate,
   localRepoRoot,
 } from "./downloader.js";
-import { planAgentBundle } from "./agent-bundle.js";
+import {
+  installProjectSkills,
+  readTemplatePostInit,
+  scaffoldSelection,
+} from "./studio/create-project.js";
 import { startStudio } from "./studio/server.js";
+import { runDesktopStudio } from "./studio/sidecar.js";
+import { resolveResourcesRoot } from "./studio/resources.js";
 import { openBrowser } from "./studio/open-browser.js";
 import { connectStudioAgents } from "./studio/connect.js";
 import { runStudioMcp } from "./studio/mcp.js";
@@ -81,7 +85,6 @@ import {
   runFlow,
   parseProjectSkillTargets,
   PROJECT_SKILL_TARGETS,
-  PROJECT_SKILL_TARGET_DIRS,
   type FlowAnswers,
   type FlowFlags,
   type FlowStepContext,
@@ -102,9 +105,6 @@ import {
 import {
   getProjectPath,
   projectExists,
-  adaptToNodeRuntime,
-  writeRootFiles,
-  writeRootGitignore,
   gitInit,
   type PackageManager,
 } from "./utils.js";
@@ -287,24 +287,7 @@ async function installAgentSkills(
   targets: readonly ProjectSkillTarget[] = PROJECT_SKILL_TARGETS
 ): Promise<void> {
   if (targets.length === 0) return;
-  const plan = await planAgentBundle(repoRoot);
-
-  for (const target of targets) {
-    const agentDir = PROJECT_SKILL_TARGET_DIRS[target];
-    const root = join(projectPath, agentDir);
-    for (const dir of plan.skillDirs) {
-      await mkdir(join(root, dir), { recursive: true });
-    }
-    for (const dir of plan.commandDirs) {
-      await mkdir(join(root, dir), { recursive: true });
-    }
-    for (const item of plan.installs) {
-      await cp(item.from, join(root, item.to), {
-        recursive: item.recursive === true,
-      });
-    }
-  }
-
+  const plan = await installProjectSkills(repoRoot, projectPath, targets);
   if (plan.missingRequired.length > 0) {
     io.log(
       chalk.yellow(
@@ -549,7 +532,7 @@ async function runDesignFlow(
         system !== undefined &&
         previewShownFor !== system.folder
       ) {
-        const preview = await readDesignPreview(localRepoRoot(), system);
+        const preview = await readDesignPreview(resolveResourcesRoot() ?? localRepoRoot(), system);
         const columns =
           frameScreen !== undefined
             ? frameScreen.size().columns
@@ -696,243 +679,6 @@ async function runDesignFlow(
   }
 }
 
-async function readTemplatePostInit(
-  dir: string
-): Promise<{ install?: string; dev?: string } | undefined> {
-  try {
-    const tj = JSON.parse(
-      await readFile(join(dir, "template.json"), "utf-8")
-    );
-    return tj.postInit;
-  } catch {
-    return undefined;
-  }
-}
-
-async function copyDesignSystemDashboard(
-  repoRoot: string,
-  systemId: string,
-  appSlug: string,
-  projectPath: string
-): Promise<void> {
-  const system = findTemplate(systemId);
-  if (system === undefined || !isDashboardTemplate(system)) {
-    throw new Error(
-      `Sistema de diseño "${systemId}" inválido para copiar un dashboard de ejemplo`
-    );
-  }
-  const app = findDashboardApp(system, appSlug);
-  if (app === undefined) {
-    const validApps = (system.apps ?? [])
-      .map((entry) => entry.slug)
-      .join(", ");
-    throw new Error(
-      `App "${appSlug}" inválida para el sistema de diseño "${systemId}". Apps válidas: ${validApps}`
-    );
-  }
-  const sourceDir = join(repoRoot, "templates", system.folder, app.slug);
-  try {
-    await readdir(sourceDir);
-  } catch {
-    throw new Error(
-      `No se encontró el dashboard de ejemplo "${app.slug}" en templates/${system.folder}/${app.slug}`
-    );
-  }
-  const targetParent = join(
-    projectPath,
-    "design-system",
-    systemId,
-    "dashboard"
-  );
-  await mkdir(targetParent, { recursive: true });
-  await copyTemplate(sourceDir, join(targetParent, app.slug));
-}
-
-async function copyGalleryReference(
-  sourceDir: string,
-  targetDir: string
-): Promise<void> {
-  const referenceSource = join(sourceDir, "reference");
-  try {
-    if (!statSync(referenceSource).isDirectory()) return;
-  } catch {
-    return;
-  }
-  await cp(referenceSource, join(targetDir, "reference"), {
-    recursive: true,
-    filter: (source) => {
-      try {
-        return (
-          statSync(source).isDirectory() ||
-          source.toLowerCase().endsWith(".png")
-        );
-      } catch {
-        return false;
-      }
-    },
-  });
-}
-
-async function copyDesignSystemGallery(
-  repoRoot: string,
-  systemId: string,
-  projectPath: string
-): Promise<void> {
-  const candidateDirs = [join(repoRoot, "galleries", `${systemId}-gallery`)];
-  const targetDir = join(projectPath, "design-system", systemId);
-
-  for (const sourceDir of candidateDirs) {
-    let entries: string[] = [];
-    let hasDesignJson = false;
-    let htmlFile: string | undefined;
-    try {
-      entries = (await readdir(sourceDir, { withFileTypes: true }))
-        .filter((entry) => entry.isFile())
-        .map((entry) => entry.name);
-      hasDesignJson = entries.includes("design.json");
-      if (hasDesignJson) {
-        try {
-          const parsed = JSON.parse(
-            await readFile(join(sourceDir, "design.json"), "utf-8")
-          ) as { artboards?: Array<{ file?: unknown }> };
-          const candidate = parsed.artboards?.[0]?.file;
-          if (typeof candidate === "string" && entries.includes(candidate)) {
-            htmlFile = candidate;
-          }
-        } catch {}
-      }
-      if (htmlFile === undefined) {
-        const galleryFiles = entries
-          .filter((name) => /^01-galeria-.*\.html$/.test(name))
-          .sort();
-        if (galleryFiles.length === 1) htmlFile = galleryFiles[0];
-      }
-    } catch {}
-
-    if (htmlFile !== undefined) {
-      await mkdir(targetDir, { recursive: true });
-      await cp(join(sourceDir, htmlFile), join(targetDir, "index.html"));
-      if (hasDesignJson) {
-        await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
-      }
-      await copyGalleryReference(sourceDir, targetDir);
-      return;
-    }
-  }
-
-  const publicGallery = join(
-    repoRoot,
-    "landing-page",
-    "public",
-    "sistemas",
-    systemId,
-    "index.html"
-  );
-  try {
-    await readFile(publicGallery);
-  } catch {
-    throw new Error(
-      `No se encontró la galería del sistema de diseño "${systemId}" en galleries/${systemId}-gallery ni en landing-page/public/sistemas/${systemId}`
-    );
-  }
-  await mkdir(targetDir, { recursive: true });
-  await cp(publicGallery, join(targetDir, "index.html"));
-}
-
-async function createFullStackProject(
-  projectPath: string,
-  backendTpl: Template,
-  frontendTpl: Template,
-  pm: PackageManager,
-  org: string | undefined,
-  designSystem: string | undefined,
-  designDashboard: string | undefined,
-  wantsGit: boolean,
-  projectSkillTargets: readonly ProjectSkillTarget[],
-  io: ActivityIO = createLinearIO()
-): Promise<void> {
-  const { tempDir, repoRoot } = await downloadAndExtractRepo();
-  const projectName = basename(projectPath);
-
-  const backendPath = join(projectPath, "backend");
-  const frontendPath = join(projectPath, "frontend");
-
-  await copyTemplate(
-    join(repoRoot, "templates", backendTpl.folder),
-    backendPath
-  );
-  await copyTemplate(
-    join(repoRoot, "templates", frontendTpl.folder),
-    frontendPath
-  );
-  await substituteTemplate(backendPath, projectName, backendTpl.folder, {
-    org,
-  });
-  await substituteTemplate(frontendPath, projectName, frontendTpl.folder, {
-    org,
-  });
-  await installAgentSkills(repoRoot, projectPath, io, projectSkillTargets);
-  if (designSystem !== undefined) {
-    await copyDesignSystemGallery(repoRoot, designSystem, projectPath);
-    if (designDashboard !== undefined) {
-      await copyDesignSystemDashboard(
-        repoRoot,
-        designSystem,
-        designDashboard,
-        projectPath
-      );
-    }
-  }
-
-  if (backendTpl.runtime === "bun" && pm !== "bun") {
-    await adaptToNodeRuntime(backendPath);
-  }
-
-  const backendPost = await readTemplatePostInit(backendPath);
-  const frontendPost = await readTemplatePostInit(frontendPath);
-
-  await writeRootFiles({
-    projectName,
-    backend: {
-      label: "backend",
-      description: backendTpl.description,
-      postInit: backendPost,
-    },
-    frontend: {
-      label: "frontend",
-      description: frontendTpl.description,
-      postInit: frontendPost,
-    },
-    pm,
-  });
-
-  await cleanup(tempDir);
-
-  io.log(
-    renderSuccessCard({
-      selection: {
-        projectName,
-        fullStack: true,
-        backendTpl,
-        frontendTpl,
-        designSystem,
-        designDashboard,
-        useLayerLayout: false,
-        wantsGit,
-        projectSkillTargets,
-      },
-      repoRoot: localRepoRoot(),
-      pm,
-      layers: [
-        { label: "backend", postInit: backendPost },
-        { label: "frontend", postInit: frontendPost },
-      ],
-      color: chalk.level > 0,
-      columns: process.stdout.columns ?? 80,
-    })
-  );
-}
-
 interface Creation {
   fullStack: boolean;
   template?: Template;
@@ -954,7 +700,6 @@ async function createFromSelection(
   io: ActivityIO = createLinearIO()
 ): Promise<void> {
   const projectName = sel.projectName;
-  const layer = sel.template?.layer;
 
   if (projectExists(projectName)) {
     throw new CliDisplayError(
@@ -963,82 +708,43 @@ async function createFromSelection(
   }
 
   const projectPath = getProjectPath(projectName);
-  const template = sel.template;
-  const isDashboard =
-    template !== undefined && isDashboardTemplate(template);
-
   const spinner = io.spinner(
     sel.fullStack
       ? "Descargando templates..."
-      : `Descargando template ${template!.name}...`
+      : `Descargando template ${sel.template!.name}...`
   );
 
+  spinner.text = "Creando proyecto...";
+  const scaffolded = await scaffoldSelection({ projectPath, selection: sel });
+  spinner.succeed("Template descargado");
+
   if (sel.fullStack) {
-    spinner.text = "Creando proyecto...";
-    await createFullStackProject(
-      projectPath,
-      sel.backendTpl!,
-      sel.frontendTpl!,
-      sel.pm ?? "npm",
-      sel.org,
-      sel.designSystem,
-      sel.designDashboard,
-      sel.wantsGit,
-      sel.projectSkillTargets,
-      io
-    );
-    spinner.succeed("Template descargado");
-  } else {
-    const { tempDir, templatePath, repoRoot } = await downloadAndExtract(
-      template!.folder
-    );
-
-    const codePath = sel.useLayerLayout
-      ? join(projectPath, layer!)
-      : projectPath;
-
-    spinner.text = "Creando proyecto...";
-
-    const sourcePath = isDashboard && sel.dashboardApp
-      ? join(templatePath, sel.dashboardApp)
-      : templatePath;
-    await copyTemplate(sourcePath, codePath);
-    await substituteTemplate(codePath, projectName, template!.folder, {
-      org: sel.org,
-    });
-    const postInit = isDashboard
-      ? await readTemplatePostInit(templatePath)
-      : await readTemplatePostInit(codePath);
-    await installAgentSkills(repoRoot, projectPath, io, sel.projectSkillTargets);
-    if (sel.designSystem !== undefined) {
-      await copyDesignSystemGallery(repoRoot, sel.designSystem, projectPath);
-      if (sel.designDashboard !== undefined) {
-        await copyDesignSystemDashboard(
-          repoRoot,
-          sel.designSystem,
-          sel.designDashboard,
-          projectPath
-        );
-      }
-    }
-
-    if (sel.useLayerLayout) {
-      await writeRootGitignore(projectPath);
-    }
-
-    if (template!.runtime === "bun" && sel.pm && sel.pm !== "bun") {
-      await adaptToNodeRuntime(codePath);
-    }
-
-    await cleanup(tempDir);
-
-    spinner.succeed("Template descargado");
-
     io.log(
       renderSuccessCard({
         selection: {
           projectName,
-          template,
+          fullStack: true,
+          backendTpl: sel.backendTpl,
+          frontendTpl: sel.frontendTpl,
+          designSystem: sel.designSystem,
+          designDashboard: sel.designDashboard,
+          useLayerLayout: false,
+          wantsGit: sel.wantsGit,
+          projectSkillTargets: sel.projectSkillTargets,
+        },
+        repoRoot: localRepoRoot(),
+        pm: sel.pm ?? "npm",
+        layers: scaffolded.layers,
+        color: chalk.level > 0,
+        columns: process.stdout.columns ?? 80,
+      })
+    );
+  } else {
+    io.log(
+      renderSuccessCard({
+        selection: {
+          projectName,
+          template: sel.template,
           dashboardApp: sel.dashboardApp,
           designSystem: sel.designSystem,
           designDashboard: sel.designDashboard,
@@ -1048,7 +754,7 @@ async function createFromSelection(
         },
         repoRoot: localRepoRoot(),
         pm: sel.pm ?? "npm",
-        postInit,
+        postInit: scaffolded.postInit,
         color: chalk.level > 0,
         columns: process.stdout.columns ?? 80,
       })
@@ -1399,12 +1105,51 @@ const studioCommand = program
     "Puerto fijo para el servidor local (por defecto lo elige el sistema)"
   )
   .option("--no-open", "No abrir el navegador automáticamente")
-  .action(async (opts: { port?: string; open: boolean }) => {
+  .option(
+    "--desktop",
+    "Modo escritorio/sidecar: puerto efímero en 127.0.0.1, imprime FWINIT_STUDIO_READY y no abre navegador"
+  )
+  .option("--token <token>", "Token de sesión para la API y la UI (auto lo genera en modo escritorio)")
+  .option(
+    "--projects-config <archivo>",
+    "Archivo projects.json del registro de proyectos (o FWINIT_PROJECTS_FILE)"
+  )
+  .option(
+    "--resources <directorio>",
+    "Directorio empaquetado con templates/, galleries/ y skills/ (o FWINIT_RESOURCES_DIR)"
+  )
+  .action(
+    async (opts: {
+      port?: string;
+      open: boolean;
+      desktop?: boolean;
+      token?: string;
+      projectsConfig?: string;
+      resources?: string;
+    }) => {
     const rawPort = opts.port?.trim();
     const port = rawPort === undefined ? 0 : rawPort === "" ? NaN : Number(rawPort);
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       console.error(chalk.red(`\n✖ Error: puerto inválido: ${opts.port}\n`));
       process.exit(1);
+      return;
+    }
+
+    if (opts.desktop) {
+      try {
+        await runDesktopStudio({
+          port,
+          token: opts.token,
+          projectsConfigPath: opts.projectsConfig,
+          resourcesRoot: opts.resources,
+          version: getCliVersion(),
+        });
+      } catch (error) {
+        console.error(
+          chalk.red(`\n✖ Error: no se pudo abrir el studio: ${(error as Error).message}\n`)
+        );
+        process.exit(1);
+      }
       return;
     }
 
@@ -1432,6 +1177,9 @@ const studioCommand = program
         projectRoot,
         version: getCliVersion(),
         open: opts.open !== false,
+        token: opts.token,
+        projectsConfigPath: opts.projectsConfig,
+        resourcesRoot: opts.resources,
       });
 
       printStudioSummary({
@@ -2495,7 +2243,7 @@ program
               const preview =
                 designTemplate !== undefined &&
                 isDashboardTemplate(designTemplate)
-                  ? await readDesignPreview(localRepoRoot(), designTemplate)
+                  ? await readDesignPreview(resolveResourcesRoot() ?? localRepoRoot(), designTemplate)
                   : undefined;
               const treeSelection: ProjectTreeSelection = {
                 projectName: creation.projectName,

@@ -5,11 +5,35 @@ export const CLIENT_JS = `
 
   var THEME_KEY = 'fwinit:theme';
   var DESIGN_LAST_KEY = 'fwinit:studio:last-design';
+  var PROJECT_KEY = 'fwinit:studio:project';
+  var PICK_FOLDER_ERROR = 'No se pudo abrir el selector de carpetas. Escribí la ruta a mano.';
   var metaEl = document.getElementById('studio-meta');
   var meta = metaEl ? JSON.parse(metaEl.textContent || '{}') : {};
 
   var state = {
     view: 'specs',
+    projectId: null,
+    activeProject: null,
+    projects: null,
+    projectsSupported: null,
+    projectsLoading: false,
+    projectsError: null,
+    projectsActionError: null,
+    templates: null,
+    templatesLoading: false,
+    templatesError: null,
+    projectAddOpen: false,
+    projectAddError: null,
+    projectAddBusy: false,
+    projectAddPath: '',
+    projectPickError: null,
+    projectCreateOpen: false,
+    projectCreateError: null,
+    projectCreateBusy: false,
+    projectCreateName: '',
+    projectCreateTemplate: '',
+    projectCreateParentDir: '',
+    projectWizard: null,
     reading: false,
     returnFromReader: false,
     returnSkillKey: null,
@@ -48,6 +72,8 @@ export const CLIENT_JS = `
     drawerOpen: false,
     tocLinks: { specs: [], skills: [] }
   };
+
+  state.projectId = readProjectId();
 
   function q(sel, root) {
     return (root || document).querySelector(sel);
@@ -131,6 +157,54 @@ export const CLIENT_JS = `
 
   function clearLastDesignSlug() {
     try { localStorage.removeItem(DESIGN_LAST_KEY); } catch (error) {}
+  }
+
+  function readProjectId() {
+    try {
+      var value = localStorage.getItem(PROJECT_KEY);
+      return value && value.trim() ? value.trim() : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function rememberProjectId(id) {
+    try {
+      if (id) localStorage.setItem(PROJECT_KEY, String(id));
+      else localStorage.removeItem(PROJECT_KEY);
+    } catch (error) {}
+  }
+
+  function isTauri() {
+    return !!(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
+  }
+
+  function pickFolder() {
+    if (!isTauri()) return Promise.reject(new Error(PICK_FOLDER_ERROR));
+    var dialog = window.__TAURI__.dialog;
+    var request = dialog && typeof dialog.open === 'function'
+      ? Promise.resolve(dialog.open({ directory: true, multiple: false }))
+      : Promise.resolve(window.__TAURI__.core.invoke('pick_folder'));
+    return request.then(function (value) {
+      if (Array.isArray(value)) value = value.length ? value[0] : null;
+      return typeof value === 'string' && value ? value : null;
+    }, function () {
+      throw new Error(PICK_FOLDER_ERROR);
+    });
+  }
+
+  function withProjectParam(url) {
+    if (!state.projectId) return url;
+    var value = String(url || '');
+    if (value.indexOf('/api/projects') === 0 ||
+      value.indexOf('/api/health') === 0 ||
+      value.indexOf('/api/templates') === 0) return value;
+    if (/([?&])project=/.test(value)) return value;
+    var hashIndex = value.indexOf('#');
+    var hash = hashIndex === -1 ? '' : value.slice(hashIndex);
+    var base = hashIndex === -1 ? value : value.slice(0, hashIndex);
+    var separator = base.indexOf('?') === -1 ? '?' : '&';
+    return base + separator + 'project=' + encodeURIComponent(state.projectId) + hash;
   }
 
   function shortPath(path) {
@@ -227,7 +301,7 @@ export const CLIENT_JS = `
   }
 
   function fetchJson(url) {
-    return fetch(url, { headers: { accept: 'application/json' } }).then(function (response) {
+    return fetch(withProjectParam(url), { headers: { accept: 'application/json' } }).then(function (response) {
       if (response.ok) return response.json();
       return response.json().catch(function () { return {}; }).then(function (body) {
         var error = new Error(body.error || 'La solicitud falló (' + response.status + ')');
@@ -246,7 +320,7 @@ export const CLIENT_JS = `
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(opts.body === undefined ? {} : opts.body);
     }
-    return fetch(url, init).then(function (response) {
+    return fetch(withProjectParam(url), init).then(function (response) {
       return response.text().then(function (text) {
         var body = {};
         if (text) {
@@ -292,6 +366,175 @@ export const CLIENT_JS = `
     });
   }
 
+  function loadProjects(force) {
+    if (state.projects && !force) return Promise.resolve(state.projects);
+    return fetchJson('/api/projects').then(function (data) {
+      var list = Array.isArray(data && data.projects) ? data.projects : [];
+      state.projects = list;
+      state.projectsSupported = true;
+      state.projectsError = null;
+      state.activeProject = state.projectId
+        ? (list.filter(function (project) { return project && project.id === state.projectId; })[0] || null)
+        : null;
+      syncStatusbar();
+      return list;
+    }, function (error) {
+      if (error && error.status === 404) state.projectsSupported = false;
+      state.projectsError = error;
+      throw error;
+    });
+  }
+
+  function loadTemplates(force) {
+    if (state.templates && !force) return Promise.resolve(state.templates);
+    state.templatesLoading = true;
+    return fetchJson('/api/templates').then(function (data) {
+      state.templatesLoading = false;
+      state.templates = Array.isArray(data && data.templates) ? data.templates : [];
+      state.templatesError = null;
+      return state.templates;
+    }, function (error) {
+      state.templatesLoading = false;
+      state.templatesError = error;
+      throw error;
+    });
+  }
+
+  function resetProjectData() {
+    state.skills = null;
+    state.specs = null;
+    state.specPath = null;
+    state.doc = null;
+    state.design = null;
+    state.designError = null;
+    state.designSystem = null;
+    state.designCatalog = false;
+    state.designProjectSystem = null;
+    state.designProjectDashboard = null;
+    state.designMode = 'ver';
+    state.designEditorSlug = null;
+    state.designs = null;
+    state.designsError = null;
+    state.designsLoading = false;
+    state.designsPromise = null;
+    state.designsActionError = null;
+    state.editor = null;
+    state.scope = 'project';
+    state.skillKey = null;
+    state.loadedSkillKey = null;
+    state.skillFiles = null;
+    state.skillFile = null;
+    state.skillFileError = null;
+    state.skillDocLoading = null;
+    state.reading = false;
+    state.tocLinks = { specs: [], skills: [] };
+  }
+
+  function selectProject(project) {
+    if (!project || !project.id) return;
+    state.projectId = project.id;
+    state.activeProject = project;
+    rememberProjectId(project.id);
+    resetProjectData();
+    syncStatusbar();
+    navigate('#/specs');
+    bootSkills();
+    bootSpecs();
+    bootDesign();
+  }
+
+  function removeProject(project) {
+    if (!project || !project.id) return;
+    if (window.confirm && !window.confirm('¿Quitar el proyecto "' + (project.name || project.id) + '" de la lista?')) return;
+    state.projectsActionError = null;
+    requestJson('/api/projects/' + encodeURIComponent(project.id), { method: 'DELETE' }).then(function () {
+      if (state.projectId === project.id) {
+        state.projectId = null;
+        state.activeProject = null;
+        rememberProjectId(null);
+        resetProjectData();
+        syncStatusbar();
+      }
+      return loadProjects(true).then(function () { renderProjectsView(); }, function () { renderProjectsView(); });
+    }, function (error) {
+      state.projectsActionError = error && error.message ? error.message : 'No se pudo quitar el proyecto.';
+      renderProjectsView();
+    });
+  }
+
+  function submitProjectAdd(path) {
+    var trimmed = String(path || '').trim();
+    if (!trimmed) {
+      state.projectAddError = 'Poné la ruta de una carpeta.';
+      renderProjectsView();
+      return;
+    }
+    state.projectAddBusy = true;
+    state.projectAddError = null;
+    state.projectPickError = null;
+    renderProjectsView();
+    requestJson('/api/projects', {
+      method: 'POST',
+      body: { path: trimmed }
+    }).then(function () {
+      state.projectAddBusy = false;
+      state.projectAddOpen = false;
+      state.projectAddPath = '';
+      state.projectsActionError = null;
+      loadProjects(true).then(function () { renderProjectsView(); }, function () { renderProjectsView(); });
+    }, function (error) {
+      state.projectAddBusy = false;
+      state.projectAddError = error && error.message ? error.message : 'No se pudo agregar el proyecto.';
+      renderProjectsView();
+    });
+  }
+
+  function submitProjectCreate(template, name, parentDir) {
+    var trimmedName = String(name || '').trim();
+    var trimmedDir = String(parentDir || '').trim();
+    if (!trimmedName) {
+      state.projectCreateError = 'Poné un nombre para el proyecto.';
+      renderProjectsView();
+      return;
+    }
+    if (!template) {
+      state.projectCreateError = 'Elegí una plantilla.';
+      renderProjectsView();
+      return;
+    }
+    if (!trimmedDir) {
+      state.projectCreateError = 'Poné la carpeta destino.';
+      renderProjectsView();
+      return;
+    }
+    state.projectCreateBusy = true;
+    state.projectCreateError = null;
+    state.projectPickError = null;
+    renderProjectsView();
+    requestJson('/api/projects/create', {
+      method: 'POST',
+      body: { template: template, name: trimmedName, parentDir: trimmedDir }
+    }).then(function (data) {
+      state.projectCreateBusy = false;
+      state.projectCreateOpen = false;
+      state.projectCreateName = '';
+      state.projectCreateParentDir = '';
+      state.projectCreateError = null;
+      var created = data && data.project ? data.project : null;
+      loadProjects(true).then(function () {
+        if (created && created.id) selectProject(created);
+        else renderProjectsView();
+      }, function () {
+        if (created && created.id) selectProject(created);
+        else renderProjectsView();
+      });
+    }, function (error) {
+      state.projectCreateBusy = false;
+      state.projectCreateError = error && error.message ? error.message : 'No se pudo crear el proyecto.';
+      renderProjectsView();
+    });
+  }
+
   function route() {
     var raw = (location.hash || '#/specs').replace(/^#\\/?/, '');
     var parts = raw.split('/').map(function (part) {
@@ -302,7 +545,9 @@ export const CLIENT_JS = `
     var prevKey = state.skillKey;
     var first = parts[0] || '';
     state.reading = false;
-    if (first === 'leer' || first === 'skills') {
+    if (first === 'projects') {
+      state.view = 'projects';
+    } else if (first === 'leer' || first === 'skills') {
       state.view = 'skills';
       if (parts.length >= 4) {
         state.scope = parts[1] === 'project' ? 'project' : 'global';
@@ -410,6 +655,42 @@ export const CLIENT_JS = `
     return 'editor';
   }
 
+  function activeProject() {
+    if (state.activeProject && state.projectId && state.activeProject.id === state.projectId) {
+      return state.activeProject;
+    }
+    if (!state.projectId || !state.projects) return null;
+    for (var i = 0; i < state.projects.length; i += 1) {
+      var project = state.projects[i];
+      if (project && project.id === state.projectId) return project;
+    }
+    return null;
+  }
+
+  function syncStatusbar() {
+    var counts = q('[data-status-counts]');
+    if (counts) {
+      var bits = [];
+      if (state.skills) bits.push(state.skills.totals.global + ' skills globales');
+      if (state.skills) bits.push(state.skills.totals.project + ' skills del proyecto');
+      if (state.specs) bits.push(state.specs.totals.files + ' archivos de specs');
+      counts.textContent = bits.join(' · ');
+      counts.title = bits.join(' · ');
+    }
+    var root = q('[data-status-root]');
+    if (!root) return;
+    var project = state.projectId ? activeProject() : null;
+    var fallback = meta.projectRoot || '';
+    var projectPath = project && project.path ? project.path : '';
+    var shownPath = shortPath(projectPath || fallback);
+    root.textContent = projectPath && project && project.name
+      ? project.name + ' · ' + shownPath
+      : shownPath;
+    root.title = projectPath
+      ? (project && project.name ? project.name + ' — ' + projectPath : projectPath)
+      : fallback;
+  }
+
   function syncShell() {
     qa('[data-view]').forEach(function (tab) {
       tab.setAttribute('aria-selected', tab.dataset.view === state.view ? 'true' : 'false');
@@ -428,6 +709,7 @@ export const CLIENT_JS = `
       designPanel.dataset.designStage = stage;
     }
     document.body.dataset.editor = state.view === 'design' && state.designMode === 'editor' ? 'true' : 'false';
+    document.body.dataset.view = state.view;
     qa('[data-design-mode-button]').forEach(function (button) {
       var active = state.view === 'design' && button.dataset.designModeButton === state.designMode;
       button.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -447,20 +729,7 @@ export const CLIENT_JS = `
     if (designCount && state.design) {
       designCount.textContent = state.design.available ? String((state.design.systems || []).length) : '0';
     }
-    var counts = q('[data-status-counts]');
-    if (counts) {
-      var bits = [];
-      if (state.skills) bits.push(state.skills.totals.global + ' skills globales');
-      if (state.skills) bits.push(state.skills.totals.project + ' skills del proyecto');
-      if (state.specs) bits.push(state.specs.totals.files + ' archivos de specs');
-      counts.textContent = bits.join(' · ');
-      counts.title = bits.join(' · ');
-    }
-    var root = q('[data-status-root]');
-    if (root) {
-      root.textContent = shortPath(meta.projectRoot || '');
-      root.title = meta.projectRoot || '';
-    }
+    syncStatusbar();
   }
 
   function emptyState(options) {
@@ -1170,7 +1439,7 @@ export const CLIENT_JS = `
     }
     container.textContent = '';
     if (fileKind(doc.path) === 'image') {
-      var assetUrl = '/api/specs/asset?path=' + encodeURIComponent(doc.path);
+      var assetUrl = withProjectParam('/api/specs/asset?path=' + encodeURIComponent(doc.path));
       container.appendChild(el('header', { class: 'doc-head' }, [
         el('p', { class: 'doc-head__path', text: 'specs/' + doc.path }),
         el('h1', { class: 'doc-head__title', text: doc.title }),
@@ -1255,12 +1524,12 @@ export const CLIENT_JS = `
   }
 
   function designProjectUrl(systemId, app) {
-    return '/design-project/' + encodeURIComponent(systemId) + '/' +
-      (app ? 'dashboard/' + encodeURIComponent(app) + '/index.html' : 'index.html');
+    return withProjectParam('/design-project/' + encodeURIComponent(systemId) + '/' +
+      (app ? 'dashboard/' + encodeURIComponent(app) + '/index.html' : 'index.html'));
   }
 
   function designGalleryUrl(systemId) {
-    return '/api/design/gallery?system=' + encodeURIComponent(systemId);
+    return withProjectParam('/api/design/gallery?system=' + encodeURIComponent(systemId));
   }
 
   function findDesignSystem(id) {
@@ -2141,7 +2410,7 @@ export const CLIENT_JS = `
   }
 
   function designAssetUrl(slug, path) {
-    return '/api/designs/asset?slug=' + encodeURIComponent(slug) + '&path=' + encodeURIComponent(path);
+    return withProjectParam('/api/designs/asset?slug=' + encodeURIComponent(slug) + '&path=' + encodeURIComponent(path));
   }
 
   function relativeAssetSrc(src) {
@@ -2365,7 +2634,7 @@ export const CLIENT_JS = `
   }
 
   function designPreviewUrl(slug) {
-    return '/design-preview/' + encodeURIComponent(slug) + '/index.html';
+    return withProjectParam('/design-preview/' + encodeURIComponent(slug) + '/index.html');
   }
 
   function loadDesigns(force) {
@@ -2659,6 +2928,981 @@ export const CLIENT_JS = `
     state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
     section.appendChild(grid);
     return section;
+  }
+
+  function projectDateLabel(project) {
+    return project && project.lastOpenedAt ? 'Última apertura: ' + fmtDate(project.lastOpenedAt) : 'Última apertura: —';
+  }
+
+  function openProjectAdd() {
+    state.projectAddOpen = true;
+    state.projectAddError = null;
+    state.projectAddBusy = false;
+    state.projectPickError = null;
+    state.projectCreateOpen = false;
+    state.projectWizard = null;
+    renderProjectsView();
+  }
+
+  function newProjectWizard() {
+    return {
+      answers: {},
+      step: null,
+      ready: false,
+      plan: [],
+      loading: true,
+      busy: false,
+      error: null,
+      legacy: false,
+      draft: null,
+      history: [],
+      parentDir: state.projectCreateParentDir || '',
+      pickError: null
+    };
+  }
+
+  function copyAnswers(value) {
+    var source = value && typeof value === 'object' ? value : {};
+    var out = {};
+    Object.keys(source).forEach(function (key) { out[key] = source[key]; });
+    return out;
+  }
+
+  function requestCreateStep(answers) {
+    return requestJson('/api/projects/create/step', {
+      method: 'POST',
+      body: { answers: copyAnswers(answers) }
+    });
+  }
+
+  function initWizardDraft(wizard) {
+    var step = wizard.step;
+    if (!step) {
+      wizard.draft = null;
+      return;
+    }
+    var kind = step.kind || 'list';
+    if (kind === 'checkbox') {
+      wizard.draft = Array.isArray(step.default) ? step.default.slice() : [];
+    } else if (kind === 'confirm') {
+      wizard.draft = typeof step.default === 'boolean' ? step.default : true;
+    } else if (kind === 'input') {
+      wizard.draft = step.default !== undefined && step.default !== null ? String(step.default) : '';
+    } else if (step.default !== undefined) {
+      wizard.draft = step.default;
+    } else {
+      wizard.draft = null;
+    }
+  }
+
+  function applyCreateStep(wizard, data, fallbackAnswers) {
+    wizard.answers = data && data.answers && typeof data.answers === 'object'
+      ? copyAnswers(data.answers)
+      : copyAnswers(fallbackAnswers);
+    wizard.step = data && data.step ? data.step : null;
+    wizard.ready = !!(data && data.ready === true);
+    wizard.plan = data && Array.isArray(data.plan) ? data.plan.slice() : [];
+    wizard.loading = false;
+    wizard.busy = false;
+    wizard.error = null;
+    initWizardDraft(wizard);
+  }
+
+  function failCreateStep(wizard, error) {
+    wizard.loading = false;
+    wizard.busy = false;
+    if (error && error.status === 404) {
+      wizard.legacy = true;
+      wizard.error = null;
+      renderProjectsView();
+      loadTemplates().then(function () {
+        if (state.projectWizard === wizard && state.projectCreateOpen) renderProjectsView();
+      }, function () {
+        if (state.projectWizard === wizard && state.projectCreateOpen) renderProjectsView();
+      });
+      return;
+    }
+    wizard.error = error && error.message ? error.message : 'No se pudo cargar el paso del proyecto.';
+    renderProjectsView();
+  }
+
+  function openProjectCreate() {
+    state.projectCreateOpen = true;
+    state.projectCreateError = null;
+    state.projectCreateBusy = false;
+    state.projectPickError = null;
+    state.projectAddOpen = false;
+    var wizard = newProjectWizard();
+    state.projectWizard = wizard;
+    renderProjectsView();
+    loadTemplates().then(function () {
+      if (state.projectWizard === wizard && state.projectCreateOpen && (wizard.ready || wizard.step || wizard.legacy)) {
+        renderProjectsView();
+      }
+    }, function () {
+      if (state.projectWizard === wizard && state.projectCreateOpen && (wizard.ready || wizard.step || wizard.legacy)) {
+        renderProjectsView();
+      }
+    });
+    requestCreateStep({}).then(function (data) {
+      if (state.projectWizard !== wizard) return;
+      applyCreateStep(wizard, data, {});
+      renderProjectsView();
+    }, function (error) {
+      if (state.projectWizard !== wizard) return;
+      failCreateStep(wizard, error);
+    });
+  }
+
+  function closeProjectDrawers() {
+    state.projectAddOpen = false;
+    state.projectAddError = null;
+    state.projectAddBusy = false;
+    state.projectPickError = null;
+    state.projectCreateOpen = false;
+    state.projectCreateError = null;
+    state.projectCreateBusy = false;
+    state.projectCreateParentDir = '';
+    state.projectWizard = null;
+    renderProjectsView();
+  }
+
+  function pickFolderButton(input, onPicked, onPickError) {
+    return el('button', {
+      type: 'button',
+      class: 'btn btn--sm projects-pick',
+      text: 'Elegir carpeta…',
+      onclick: function () {
+        pickFolder().then(function (folder) {
+          if (!folder) return;
+          input.value = folder;
+          if (onPicked) onPicked(folder);
+        }, function (error) {
+          if (onPickError) onPickError(error && error.message ? error.message : PICK_FOLDER_ERROR);
+        });
+      }
+    });
+  }
+
+  function renderProjectCard(project) {
+    var active = project.id === state.projectId;
+    var card = el('article', {
+      class: 'projects-card',
+      dataset: { projectId: project.id },
+      'aria-current': active ? 'true' : 'false'
+    });
+    card.appendChild(el('button', {
+      type: 'button',
+      class: 'projects-card__open',
+      dataset: { projectOpen: project.id },
+      onclick: function () { selectProject(project); }
+    }, [
+      el('span', { class: 'projects-card__head' }, [
+        el('span', { class: 'projects-card__name', text: project.name || project.id }),
+        project.fwinit ? el('span', { class: 'badge badge--project', text: 'fwinit' }) : null
+      ]),
+      el('span', { class: 'projects-card__path', title: project.path || '', text: project.path || '' }),
+      el('span', { class: 'projects-card__meta', text: projectDateLabel(project) })
+    ]));
+    card.appendChild(el('div', { class: 'projects-card__actions' }, [
+      el('button', {
+        type: 'button',
+        class: 'btn btn--ghost btn--danger btn--sm projects-card__remove',
+        text: 'Quitar',
+        dataset: { projectRemove: project.id },
+        onclick: function () { removeProject(project); }
+      })
+    ]));
+    return card;
+  }
+
+  function renderProjectsView() {
+    var host = q('[data-projects-host]');
+    if (!host) return;
+    host.textContent = '';
+    host.appendChild(el('header', { class: 'projects-head' }, [
+      el('div', { class: 'projects-head__heading' }, [
+        el('p', { class: 'doc-head__path', text: 'proyectos/' }),
+        el('h1', { class: 'projects-title', text: 'Proyectos' }),
+        el('p', { class: 'projects-subtitle', text: 'Elegí un proyecto para abrir sus specs, skills y diseños, o agregá y creá proyectos nuevos.' })
+      ]),
+      el('div', { class: 'projects-head__actions' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn--primary',
+          text: 'Agregar proyecto',
+          dataset: { projectAdd: '' },
+          onclick: openProjectAdd
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn',
+          text: 'Crear proyecto',
+          dataset: { projectCreate: '' },
+          onclick: openProjectCreate
+        })
+      ])
+    ]));
+    if (state.projectsActionError) {
+      host.appendChild(el('p', { class: 'projects-error', role: 'alert', text: state.projectsActionError }));
+    }
+    if (state.projectsError) {
+      host.appendChild(el('p', {
+        class: 'projects-error',
+        role: 'alert',
+        text: state.projectsError.message || 'No se pudieron leer los proyectos.'
+      }));
+    }
+    var list = state.projects || [];
+    if (state.projects === null && !state.projectsError) {
+      host.appendChild(el('p', { class: 'loading', text: 'Leyendo los proyectos…' }));
+      if (!state.projectsLoading) {
+        state.projectsLoading = true;
+        loadProjects().then(function () {
+          state.projectsLoading = false;
+          renderProjectsView();
+        }, function () {
+          state.projectsLoading = false;
+          renderProjectsView();
+        });
+      }
+    } else if (!list.length) {
+      host.appendChild(el('div', { class: 'projects-empty' }, [
+        el('p', { class: 'projects-empty__title', text: 'Todavía no hay proyectos registrados' }),
+        el('p', { class: 'projects-empty__text', text: 'Agregá una carpeta que ya tenga un proyecto fwinit o creá uno nuevo desde una plantilla.' }),
+        el('div', { class: 'projects-empty__actions' }, [
+          el('button', {
+            type: 'button',
+            class: 'btn btn--primary',
+            text: 'Agregar proyecto',
+            onclick: openProjectAdd
+          }),
+          el('button', {
+            type: 'button',
+            class: 'btn',
+            text: 'Crear proyecto',
+            onclick: openProjectCreate
+          })
+        ])
+      ]));
+    } else {
+      var grid = el('div', { class: 'projects-grid' });
+      list.forEach(function (project) { grid.appendChild(renderProjectCard(project)); });
+      host.appendChild(grid);
+    }
+    if (state.projectAddOpen) host.appendChild(renderProjectAddDrawer());
+    if (state.projectCreateOpen) host.appendChild(renderProjectCreateDrawer());
+  }
+
+  function renderProjectAddForm() {
+    var pathInput = el('input', {
+      class: 'design-input',
+      type: 'text',
+      name: 'path',
+      placeholder: '/home/usuario/mi-proyecto',
+      autocomplete: 'off',
+      required: 'required',
+      'aria-label': 'Ruta del proyecto'
+    });
+    pathInput.value = state.projectAddPath || '';
+    pathInput.addEventListener('input', function () {
+      state.projectAddPath = pathInput.value;
+      state.projectPickError = null;
+    });
+    var form = el('form', {
+      class: 'design-new-form projects-form',
+      dataset: { projectAddForm: '' },
+      onsubmit: function (event) {
+        event.preventDefault();
+        submitProjectAdd(pathInput.value);
+      }
+    }, [
+      el('p', { class: 'design-new-form__title', text: 'Agregar proyecto' }),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Ruta de la carpeta' }),
+        el('span', { class: 'projects-field-row' }, [
+          pathInput,
+          pickFolderButton(pathInput, function (value) {
+            state.projectAddPath = value;
+            state.projectPickError = null;
+            renderProjectsView();
+          }, function (message) {
+            state.projectPickError = message;
+            renderProjectsView();
+          })
+        ])
+      ]),
+      el('div', { class: 'design-new-form__actions' }, [
+        el('button', {
+          type: 'submit',
+          class: 'btn btn--primary btn--sm',
+          text: state.projectAddBusy ? 'Agregando…' : 'Agregar',
+          disabled: state.projectAddBusy ? 'disabled' : null
+        }),
+        el('button', { type: 'button', class: 'btn btn--ghost btn--sm', text: 'Cancelar', onclick: closeProjectDrawers })
+      ])
+    ]);
+    if (state.projectAddError) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: state.projectAddError }));
+    }
+    if (state.projectPickError) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: state.projectPickError }));
+    }
+    return form;
+  }
+
+  function renderProjectAddDrawer() {
+    var wrap = el('div', { class: 'design-drawer-wrap', dataset: { projectAddDrawer: '' } });
+    wrap.appendChild(el('div', {
+      class: 'design-drawer__scrim',
+      'aria-hidden': 'true',
+      onclick: closeProjectDrawers
+    }));
+    wrap.appendChild(el('aside', {
+      class: 'design-drawer',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Agregar proyecto'
+    }, [renderProjectAddForm()]));
+    setTimeout(function () {
+      var input = wrap.querySelector('input[name="path"]');
+      if (input && typeof input.focus === 'function') input.focus();
+    }, 0);
+    return wrap;
+  }
+
+  function submitProjectWizardAnswer() {
+    var wizard = state.projectWizard;
+    if (!wizard || wizard.busy || wizard.loading || !wizard.step) return;
+    var step = wizard.step;
+    var value = wizard.draft;
+    var kind = step.kind || 'list';
+    if (kind === 'input') {
+      value = String(value === undefined || value === null ? '' : value).trim();
+      if (!value) {
+        wizard.error = 'Completá este campo.';
+        renderProjectsView();
+        return;
+      }
+    } else if (kind === 'list') {
+      if (value === null || value === undefined || value === '') {
+        wizard.error = 'Elegí una opción.';
+        renderProjectsView();
+        return;
+      }
+    } else if (kind === 'checkbox') {
+      value = Array.isArray(value) ? value.slice() : [];
+    } else if (kind === 'confirm') {
+      value = value === true;
+    }
+    var base = copyAnswers(wizard.answers);
+    var merged = copyAnswers(base);
+    merged[step.id] = value;
+    wizard.history.push(base);
+    wizard.busy = true;
+    wizard.error = null;
+    renderProjectsView();
+    requestCreateStep(merged).then(function (data) {
+      if (state.projectWizard !== wizard) return;
+      applyCreateStep(wizard, data, merged);
+      renderProjectsView();
+    }, function (error) {
+      if (state.projectWizard !== wizard) return;
+      wizard.history.pop();
+      if (error && error.status === 404) {
+        failCreateStep(wizard, error);
+        return;
+      }
+      wizard.busy = false;
+      wizard.error = error && error.message ? error.message : 'No se pudo enviar la respuesta.';
+      renderProjectsView();
+    });
+  }
+
+  function goBackProjectWizard() {
+    var wizard = state.projectWizard;
+    if (!wizard || wizard.busy || wizard.loading) return;
+    if (!wizard.history.length) return;
+    var previous = wizard.history.pop();
+    wizard.busy = true;
+    wizard.error = null;
+    renderProjectsView();
+    requestCreateStep(previous).then(function (data) {
+      if (state.projectWizard !== wizard) return;
+      applyCreateStep(wizard, data, previous);
+      renderProjectsView();
+    }, function (error) {
+      if (state.projectWizard !== wizard) return;
+      wizard.history.push(previous);
+      if (error && error.status === 404) {
+        failCreateStep(wizard, error);
+        return;
+      }
+      wizard.busy = false;
+      wizard.error = error && error.message ? error.message : 'No se pudo volver al paso anterior.';
+      renderProjectsView();
+    });
+  }
+
+  function wizardTemplateLabel(value) {
+    if (value === null || value === undefined) return '';
+    var templates = state.templates || [];
+    if (typeof value === 'object') {
+      var slug = value.slug || value.folder || value.id || '';
+      var objectName = value.name || value.label || '';
+      if (objectName) return String(objectName);
+      value = slug;
+    }
+    var raw = String(value);
+    if (!raw) return '';
+    if (raw === 'none') return 'Ninguno';
+    var needle = raw.toLowerCase();
+    for (var i = 0; i < templates.length; i += 1) {
+      var template = templates[i] || {};
+      var candidates = [template.slug, template.folder, template.name, template.id];
+      for (var j = 0; j < candidates.length; j += 1) {
+        if (candidates[j] && String(candidates[j]).toLowerCase() === needle) {
+          return String(template.name || template.slug || raw);
+        }
+      }
+    }
+    return raw;
+  }
+
+  function wizardScopeLabel(value) {
+    var scope = String(value || '');
+    if (scope === 'fullstack') return 'Full stack';
+    if (scope === 'backend') return 'Solo backend';
+    if (scope === 'frontend') return 'Solo frontend';
+    if (scope === 'design') return 'Diseño';
+    if (scope === 'skills') return 'Skills';
+    if (scope === 'studio') return 'Studio';
+    return scope;
+  }
+
+  function wizardBoolLabel(value) {
+    if (value === true) return 'Sí';
+    if (value === false) return 'No';
+    return String(value);
+  }
+
+  function wizardPackageManagerLabel(value) {
+    var raw = String(value || '');
+    if (raw === 'bun') return 'Bun';
+    if (raw === 'yarn') return 'Yarn';
+    return raw;
+  }
+
+  function wizardTargetsLabel(value) {
+    var labels = { opencode: 'OpenCode', pi: 'Pi', 'gentle-shell': 'Gentle Shell' };
+    var list = Array.isArray(value) ? value : (value ? [value] : []);
+    if (!list.length) return 'Ninguna';
+    return list.map(function (item) {
+      var key = typeof item === 'object' && item ? (item.value || item.id || item.name) : item;
+      return labels[key] || String(key);
+    }).join(' · ');
+  }
+
+  function wizardGenericLabel(value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'boolean') return wizardBoolLabel(value);
+    if (Array.isArray(value)) {
+      return value.map(function (item) {
+        return typeof item === 'object' && item ? (item.name || item.slug || item.value || '') : String(item);
+      }).filter(function (item) { return item !== ''; }).join(' · ');
+    }
+    if (typeof value === 'object') {
+      return String(value.name || value.label || value.slug || value.id || '');
+    }
+    return String(value);
+  }
+
+  function projectWizardSummaryRows(wizard) {
+    var answers = wizard && wizard.answers && typeof wizard.answers === 'object' ? wizard.answers : {};
+    var used = {};
+    var rows = [];
+    var specs = [
+      { keys: ['scope'], label: 'Tipo de proyecto', format: wizardScopeLabel },
+      { keys: ['backendTemplate', 'backend-template'], label: 'Template backend', format: wizardTemplateLabel },
+      { keys: ['frontendTemplate', 'frontend-template'], label: 'Template frontend', format: wizardTemplateLabel },
+      { keys: ['template'], label: 'Plantilla', format: wizardTemplateLabel },
+      { keys: ['designSystem', 'design-system'], label: 'Sistema de diseño', format: function (value) {
+        var label = wizardTemplateLabel(value);
+        if (label === 'Ninguno' || String(value) === 'none') return 'Ninguno (sin sistema de diseño)';
+        return label;
+      } },
+      { keys: ['designDashboard', 'design-dashboard'], label: 'Dashboard de ejemplo', format: function (value) {
+        var label = wizardTemplateLabel(value);
+        if (label === 'Ninguno' || String(value) === 'none') return 'Ninguno';
+        return label;
+      } },
+      { keys: ['dashboardApp', 'dashboard-app'], label: 'App del dashboard', format: wizardGenericLabel },
+      { keys: ['projectName', 'project-name', 'name'], label: 'Nombre', format: wizardGenericLabel },
+      { keys: ['packageManager', 'package-manager'], label: 'Package manager', format: wizardPackageManagerLabel },
+      { keys: ['layerLayout', 'layer-layout'], label: 'Layout por capas', format: wizardBoolLabel },
+      { keys: ['org', 'flutter-org'], label: 'Organización Flutter', format: wizardGenericLabel },
+      { keys: ['git'], label: 'Git', format: wizardBoolLabel },
+      { keys: ['projectSkills', 'project-skills'], label: 'Skills del proyecto', format: wizardBoolLabel },
+      { keys: ['projectSkillTargets', 'project-skill-targets'], label: 'Destinos de skills', format: wizardTargetsLabel }
+    ];
+    specs.forEach(function (spec) {
+      var found = false;
+      var value;
+      spec.keys.forEach(function (key) {
+        if (found) return;
+        if (Object.prototype.hasOwnProperty.call(answers, key) && answers[key] !== undefined) {
+          found = true;
+          value = answers[key];
+        }
+      });
+      if (!found) return;
+      spec.keys.forEach(function (key) { used[key] = true; });
+      var formatted = spec.format(value);
+      if (formatted === undefined || formatted === null || formatted === '') return;
+      rows.push({ label: spec.label, value: String(formatted) });
+    });
+    Object.keys(answers).forEach(function (key) {
+      if (used[key] || key === 'action' || key === 'globalSkills' || key === 'global-skills') return;
+      var value = wizardGenericLabel(answers[key]);
+      if (!value) return;
+      var label = key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]/g, ' ');
+      label = label.charAt(0).toUpperCase() + label.slice(1);
+      rows.push({ label: label, value: value });
+    });
+    return rows;
+  }
+
+  function wizardCounterText(wizard) {
+    var plan = wizard && Array.isArray(wizard.plan) ? wizard.plan : [];
+    var total = plan.length;
+    var current = wizard && wizard.step ? plan.indexOf(wizard.step.id) + 1 : total;
+    if (current < 1) current = total > 0 ? total : 1;
+    if (total < current) total = current;
+    if (total < 1) total = 1;
+    return 'Paso ' + current + ' de ' + total;
+  }
+
+  function isProjectWizardSummary(wizard) {
+    if (!wizard) return false;
+    if (wizard.ready) return true;
+    return !!(wizard.step && wizard.step.id === 'summary');
+  }
+
+  function renderWizardListStep(wizard, step) {
+    var group = el('div', { class: 'wizard-options', role: 'radiogroup', 'aria-label': step.message || 'Opciones' });
+    (step.choices || []).forEach(function (choice) {
+      var selected = wizard.draft === choice.value;
+      var isDefault = step.default !== undefined && step.default === choice.value;
+      var input = el('input', {
+        type: 'radio',
+        name: 'wizardChoice',
+        class: 'wizard-option__input',
+        value: String(choice.value)
+      });
+      input.checked = selected;
+      var title = el('span', { class: 'wizard-option__label' }, [
+        el('span', { text: choice.label || String(choice.value) }),
+        isDefault ? el('span', { class: 'wizard-option__default', text: 'Por defecto' }) : null
+      ]);
+      var body = el('span', { class: 'wizard-option__body' }, [
+        title,
+        choice.hint ? el('span', { class: 'wizard-option__hint', text: choice.hint }) : null
+      ]);
+      var row = el('label', { class: 'wizard-option' + (selected ? ' is-selected' : '') }, [input, body]);
+      input.addEventListener('change', function () {
+        if (!input.checked) return;
+        wizard.draft = choice.value;
+        wizard.error = null;
+        qa('.wizard-option', group).forEach(function (node) {
+          var radio = node.querySelector('input[type="radio"]');
+          if (radio) node.className = 'wizard-option' + (radio.checked ? ' is-selected' : '');
+        });
+      });
+      group.appendChild(row);
+    });
+    return group;
+  }
+
+  function renderWizardConfirmStep(wizard, step) {
+    var group = el('div', { class: 'wizard-confirm', role: 'group', 'aria-label': step.message || 'Confirmar' });
+    [{ value: true, label: 'Sí' }, { value: false, label: 'No' }].forEach(function (item) {
+      var active = (wizard.draft === true) === item.value;
+      var button = el('button', {
+        type: 'button',
+        class: 'wizard-confirm__option' + (active ? ' is-selected' : ''),
+        'aria-pressed': active ? 'true' : 'false',
+        dataset: { wizardConfirm: item.value ? 'true' : 'false' },
+        text: item.label
+      });
+      button.addEventListener('click', function () {
+        wizard.draft = item.value;
+        wizard.error = null;
+        qa('[data-wizard-confirm]', group).forEach(function (node) {
+          var on = (node.dataset.wizardConfirm === 'true') === item.value;
+          node.className = 'wizard-confirm__option' + (on ? ' is-selected' : '');
+          node.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  function renderWizardInputStep(wizard, step) {
+    var input = el('input', {
+      class: 'design-input',
+      type: 'text',
+      name: 'wizardInput',
+      autocomplete: 'off',
+      placeholder: step.placeholder || '',
+      'aria-label': step.message || 'Respuesta'
+    });
+    input.value = wizard.draft === undefined || wizard.draft === null ? '' : String(wizard.draft);
+    input.addEventListener('input', function () {
+      wizard.draft = input.value;
+      wizard.error = null;
+    });
+    return el('div', { class: 'wizard-input' }, [input]);
+  }
+
+  function renderWizardCheckboxStep(wizard, step) {
+    var selected = Array.isArray(wizard.draft) ? wizard.draft.slice() : [];
+    var group = el('div', { class: 'wizard-checkboxes', role: 'group', 'aria-label': step.message || 'Opciones' });
+    (step.choices || []).forEach(function (choice) {
+      var checked = selected.indexOf(choice.value) !== -1;
+      var input = el('input', {
+        type: 'checkbox',
+        name: 'wizardCheckbox',
+        class: 'wizard-option__input',
+        value: String(choice.value)
+      });
+      input.checked = checked;
+      var row = el('label', { class: 'wizard-option wizard-option--checkbox' + (checked ? ' is-selected' : '') }, [
+        input,
+        el('span', { class: 'wizard-option__body' }, [
+          el('span', { class: 'wizard-option__label' }, [
+            el('span', { text: choice.label || String(choice.value) }),
+            choice.hint ? el('span', { class: 'wizard-option__hint', text: choice.hint }) : null
+          ])
+        ])
+      ]);
+      input.addEventListener('change', function () {
+        var current = Array.isArray(wizard.draft) ? wizard.draft.slice() : [];
+        var index = current.indexOf(choice.value);
+        if (input.checked && index === -1) current.push(choice.value);
+        if (!input.checked && index !== -1) current.splice(index, 1);
+        wizard.draft = current;
+        wizard.error = null;
+        row.className = 'wizard-option wizard-option--checkbox' + (input.checked ? ' is-selected' : '');
+      });
+      group.appendChild(row);
+    });
+    return group;
+  }
+
+  function renderWizardStepBody(wizard, step) {
+    var kind = step && step.kind ? step.kind : 'list';
+    if (kind === 'confirm') return renderWizardConfirmStep(wizard, step);
+    if (kind === 'input') return renderWizardInputStep(wizard, step);
+    if (kind === 'checkbox') return renderWizardCheckboxStep(wizard, step);
+    return renderWizardListStep(wizard, step);
+  }
+
+  function renderWizardSummary(wizard) {
+    var rows = projectWizardSummaryRows(wizard);
+    var list = el('dl', { class: 'wizard-summary' });
+    if (!rows.length) {
+      list.appendChild(el('div', { class: 'wizard-summary__row' }, [
+        el('dt', { class: 'wizard-summary__term', text: 'Resumen' }),
+        el('dd', { class: 'wizard-summary__desc', text: 'Sin decisiones para mostrar.' })
+      ]));
+    } else {
+      rows.forEach(function (row) {
+        list.appendChild(el('div', { class: 'wizard-summary__row' }, [
+          el('dt', { class: 'wizard-summary__term', text: row.label }),
+          el('dd', { class: 'wizard-summary__desc', text: row.value })
+        ]));
+      });
+    }
+    var parentInput = el('input', {
+      class: 'design-input',
+      type: 'text',
+      name: 'parentDir',
+      placeholder: '/home/usuario/proyectos',
+      autocomplete: 'off',
+      required: 'required',
+      'aria-label': 'Carpeta destino'
+    });
+    parentInput.value = wizard.parentDir || '';
+    parentInput.addEventListener('input', function () {
+      wizard.parentDir = parentInput.value;
+      state.projectCreateParentDir = parentInput.value;
+      wizard.pickError = null;
+    });
+    return el('div', { class: 'wizard-summary-wrap' }, [
+      el('p', { class: 'wizard-question', text: 'Resumen' }),
+      list,
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Carpeta destino' }),
+        el('span', { class: 'projects-field-row' }, [
+          parentInput,
+          pickFolderButton(parentInput, function (value) {
+            wizard.parentDir = value;
+            state.projectCreateParentDir = value;
+            wizard.pickError = null;
+            renderProjectsView();
+          }, function (message) {
+            wizard.pickError = message;
+            renderProjectsView();
+          })
+        ])
+      ])
+    ]);
+  }
+
+  function renderProjectWizardForm(wizard) {
+    var summary = isProjectWizardSummary(wizard);
+    var step = wizard.step;
+    var children = [
+      el('p', { class: 'design-new-form__title', text: 'Crear proyecto' }),
+      el('p', { class: 'wizard-counter', text: wizardCounterText(wizard) })
+    ];
+    if (!summary && step) {
+      children.push(el('p', { class: 'wizard-question', text: step.message || step.id }));
+      if (step.help) children.push(el('p', { class: 'wizard-help', text: step.help }));
+    }
+    if (wizard.loading) {
+      children.push(el('p', { class: 'loading', text: 'Cargando pasos del proyecto…' }));
+    } else if (summary) {
+      children.push(renderWizardSummary(wizard));
+    } else if (step) {
+      children.push(renderWizardStepBody(wizard, step));
+    }
+    var actions = [];
+    if (summary) {
+      if ((step && step.canGoBack) || wizard.history.length) {
+        actions.push(el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm',
+          text: 'Atrás',
+          disabled: wizard.busy ? 'disabled' : null,
+          onclick: goBackProjectWizard
+        }));
+      }
+      actions.push(el('button', {
+        type: 'button',
+        class: 'btn btn--ghost btn--sm',
+        text: 'Cancelar',
+        disabled: wizard.busy ? 'disabled' : null,
+        onclick: closeProjectDrawers
+      }));
+      actions.push(el('button', {
+        type: 'submit',
+        class: 'btn btn--primary btn--sm',
+        text: wizard.busy ? 'Creando…' : 'Crear proyecto',
+        disabled: wizard.busy ? 'disabled' : null
+      }));
+    } else {
+      if (step && step.canGoBack) {
+        actions.push(el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm',
+          text: 'Atrás',
+          disabled: wizard.busy ? 'disabled' : null,
+          onclick: goBackProjectWizard
+        }));
+      }
+      actions.push(el('button', {
+        type: 'button',
+        class: 'btn btn--ghost btn--sm',
+        text: 'Cancelar',
+        disabled: wizard.busy ? 'disabled' : null,
+        onclick: closeProjectDrawers
+      }));
+      actions.push(el('button', {
+        type: 'submit',
+        class: 'btn btn--primary btn--sm',
+        text: wizard.busy ? 'Enviando…' : 'Siguiente',
+        disabled: wizard.busy || wizard.loading || !step ? 'disabled' : null
+      }));
+    }
+    children.push(el('div', { class: 'design-new-form__actions wizard-actions' }, actions));
+    var form = el('form', {
+      class: 'design-new-form projects-form',
+      dataset: { projectWizardForm: '' },
+      onsubmit: function (event) {
+        event.preventDefault();
+        if (summary) submitProjectWizardCreate();
+        else submitProjectWizardAnswer();
+      }
+    }, children);
+    if (wizard.error) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: wizard.error }));
+    }
+    if (wizard.pickError) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: wizard.pickError }));
+    }
+    return form;
+  }
+
+  function submitProjectWizardCreate() {
+    var wizard = state.projectWizard;
+    if (!wizard || wizard.busy) return;
+    var trimmedDir = String(wizard.parentDir || state.projectCreateParentDir || '').trim();
+    if (!trimmedDir) {
+      wizard.error = 'Poné la carpeta destino.';
+      renderProjectsView();
+      return;
+    }
+    var answers = copyAnswers(wizard.answers);
+    wizard.busy = true;
+    wizard.error = null;
+    wizard.pickError = null;
+    renderProjectsView();
+    requestJson('/api/projects/create', {
+      method: 'POST',
+      body: { parentDir: trimmedDir, answers: answers }
+    }).then(function (data) {
+      if (state.projectWizard === wizard) {
+        state.projectWizard = null;
+        state.projectCreateOpen = false;
+        state.projectCreateError = null;
+        state.projectPickError = null;
+        state.projectCreateParentDir = '';
+      }
+      var created = data && data.project ? data.project : null;
+      loadProjects(true).then(function () {
+        if (created && created.id) selectProject(created);
+        else renderProjectsView();
+      }, function () {
+        if (created && created.id) selectProject(created);
+        else renderProjectsView();
+      });
+    }, function (error) {
+      if (state.projectWizard !== wizard) return;
+      wizard.busy = false;
+      wizard.error = error && error.message ? error.message : 'No se pudo crear el proyecto.';
+      renderProjectsView();
+    });
+  }
+
+  function renderProjectCreateForm() {
+    var templates = state.templates || [];
+    var nameInput = el('input', {
+      class: 'design-input',
+      type: 'text',
+      name: 'name',
+      placeholder: 'mi-proyecto',
+      autocomplete: 'off',
+      required: 'required',
+      'aria-label': 'Nombre del proyecto'
+    });
+    nameInput.value = state.projectCreateName || '';
+    nameInput.addEventListener('input', function () { state.projectCreateName = nameInput.value; });
+    var templateSelect = el('select', { class: 'design-input projects-select', name: 'template', 'aria-label': 'Plantilla' });
+    if (state.templatesLoading || state.templates === null) {
+      templateSelect.appendChild(el('option', { value: '', text: 'Cargando plantillas…' }));
+    } else if (!templates.length) {
+      templateSelect.appendChild(el('option', { value: '', text: 'Sin plantillas disponibles' }));
+    }
+    templates.forEach(function (template) {
+      templateSelect.appendChild(el('option', { value: template.slug, text: template.name || template.slug }));
+    });
+    var chosenTemplate = state.projectCreateTemplate || (templates[0] ? templates[0].slug : '');
+    templateSelect.value = chosenTemplate;
+    state.projectCreateTemplate = templateSelect.value;
+    templateSelect.addEventListener('change', function () { state.projectCreateTemplate = templateSelect.value; });
+    var parentInput = el('input', {
+      class: 'design-input',
+      type: 'text',
+      name: 'parentDir',
+      placeholder: '/home/usuario/proyectos',
+      autocomplete: 'off',
+      required: 'required',
+      'aria-label': 'Carpeta destino'
+    });
+    parentInput.value = state.projectCreateParentDir || '';
+    parentInput.addEventListener('input', function () {
+      state.projectCreateParentDir = parentInput.value;
+      state.projectPickError = null;
+    });
+    var form = el('form', {
+      class: 'design-new-form projects-form',
+      dataset: { projectCreateForm: '' },
+      onsubmit: function (event) {
+        event.preventDefault();
+        submitProjectCreate(templateSelect.value, nameInput.value, parentInput.value);
+      }
+    }, [
+      el('p', { class: 'design-new-form__title', text: 'Crear proyecto' }),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Nombre' }),
+        nameInput
+      ]),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Plantilla' }),
+        templateSelect
+      ]),
+      el('label', { class: 'design-field' }, [
+        el('span', { class: 'design-field__label', text: 'Carpeta destino' }),
+        el('span', { class: 'projects-field-row' }, [
+          parentInput,
+          pickFolderButton(parentInput, function (value) {
+            state.projectCreateParentDir = value;
+            state.projectPickError = null;
+            renderProjectsView();
+          }, function (message) {
+            state.projectPickError = message;
+            renderProjectsView();
+          })
+        ])
+      ]),
+      el('div', { class: 'design-new-form__actions' }, [
+        el('button', {
+          type: 'submit',
+          class: 'btn btn--primary btn--sm',
+          text: state.projectCreateBusy ? 'Creando…' : 'Crear proyecto',
+          disabled: state.projectCreateBusy ? 'disabled' : null
+        }),
+        el('button', { type: 'button', class: 'btn btn--ghost btn--sm', text: 'Cancelar', onclick: closeProjectDrawers })
+      ])
+    ]);
+    if (state.templatesError) {
+      form.appendChild(el('p', {
+        class: 'design-new-form__error',
+        role: 'alert',
+        text: state.templatesError.message || 'No se pudieron leer las plantillas.'
+      }));
+    }
+    if (state.projectCreateError) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: state.projectCreateError }));
+    }
+    if (state.projectPickError) {
+      form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: state.projectPickError }));
+    }
+    return form;
+  }
+
+  function renderProjectCreateDrawer() {
+    var wrap = el('div', { class: 'design-drawer-wrap', dataset: { projectCreateDrawer: '' } });
+    wrap.appendChild(el('div', {
+      class: 'design-drawer__scrim',
+      'aria-hidden': 'true',
+      onclick: closeProjectDrawers
+    }));
+    var wizard = state.projectWizard;
+    var form = wizard && !wizard.legacy ? renderProjectWizardForm(wizard) : renderProjectCreateForm();
+    wrap.appendChild(el('aside', {
+      class: 'design-drawer',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Crear proyecto'
+    }, [form]));
+    setTimeout(function () {
+      var input = wrap.querySelector('input[name="wizardInput"], input[name="parentDir"], input[name="name"]');
+      if (input && typeof input.focus === 'function') input.focus();
+    }, 0);
+    return wrap;
   }
 
   function renderDesignEditorLoadError(ed) {
@@ -3101,7 +4345,7 @@ export const CLIENT_JS = `
     }));
     right.appendChild(el('a', {
       class: 'btn btn--primary design-editor__preview',
-      href: '/design-preview/' + encodeURIComponent(ed.slug) + '/index.html',
+      href: designPreviewUrl(ed.slug),
       target: '_blank',
       rel: 'noopener',
       text: 'Abrir preview'
@@ -3539,6 +4783,10 @@ export const CLIENT_JS = `
 
   function render() {
     syncShell();
+    if (state.view === 'projects') {
+      renderProjectsView();
+      return;
+    }
     if (state.view === 'skills') {
       renderSkillList();
       renderSkillDetail();
@@ -3603,6 +4851,34 @@ export const CLIENT_JS = `
     };
     loadDesign().then(finish, finish);
     loadDesigns().then(finish, finish);
+  }
+
+  function bootInitialRoute(done) {
+    if (state.projectId) {
+      loadProjects().then(function () {}, function () {});
+      done();
+      return;
+    }
+    var start = function () {
+      var hash = location.hash || '';
+      if (state.projectsSupported === true && (!hash || hash === '#' || hash === '#/' || hash === '#/specs')) {
+        try { history.replaceState(null, '', '#/projects'); } catch (error) { location.hash = '#/projects'; }
+      }
+      done();
+    };
+    fetch('/api/projects', { headers: { accept: 'application/json' } }).then(function (response) {
+      if (!response.ok) throw new Error('unsupported');
+      return response.json();
+    }).then(function (data) {
+      if (!data || !Array.isArray(data.projects)) throw new Error('invalid');
+      state.projects = data.projects;
+      state.projectsSupported = true;
+      start();
+    }, function () {
+      if (isTauri()) state.projectsSupported = true;
+      else state.projectsSupported = false;
+      start();
+    });
   }
 
   function boot() {
@@ -3680,6 +4956,11 @@ export const CLIENT_JS = `
         if (input) input.focus();
         return;
       }
+      if (event.key === 'Escape' && (state.projectAddOpen || state.projectCreateOpen)) {
+        event.preventDefault();
+        closeProjectDrawers();
+        return;
+      }
       if (event.key === 'Escape' && state.drawerOpen) {
         event.preventDefault();
         closeDrawer({ restoreFocus: true });
@@ -3730,10 +5011,13 @@ export const CLIENT_JS = `
       if (!document.hidden) refreshDesignEditorFromServer();
     });
 
-    route();
-    bootSkills();
-    bootSpecs();
-    bootDesign();
+    if (isTauri()) state.projectsSupported = true;
+    bootInitialRoute(function () {
+      route();
+      bootSkills();
+      bootSpecs();
+      bootDesign();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

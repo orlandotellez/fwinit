@@ -161,7 +161,12 @@ Visor local de **solo lectura** en el navegador (escucha en `127.0.0.1`, rutas `
 fwinit studio                 # elige un puerto libre y abre el navegador
 fwinit studio --port 4321     # puerto fijo
 fwinit studio --no-open       # sólo imprime la URL (útil por SSH)
+fwinit studio --token abc123  # exige token de sesión en API, previews y UI
+fwinit studio --projects-config ~/.config/fwinit-studio/projects.json --resources ./resources
+fwinit studio --desktop       # sidecar: puerto efímero, imprime FWINIT_STUDIO_READY y no abre navegador
 ```
+
+El servidor expone `GET /api/health`, `GET/POST /api/projects`, `DELETE /api/projects/<id>`, `POST /api/projects/create`, `POST /api/projects/create/step` y `GET /api/templates`; todas las rutas existentes aceptan `?project=<id>` para operar sobre un proyecto registrado. `POST /api/projects/create/step` recibe `{ answers }` y devuelve el siguiente paso del wizard (`step`, `ready`, `plan`, `answers`) con las mismas preguntas y condicionales del flujo del CLI; `POST /api/projects/create` acepta `{ parentDir, answers }` (o la forma legacy `{ template, name, parentDir }`) y crea el proyecto aplicando ese flujo completo. El registro vive en `--projects-config`, `FWINIT_PROJECTS_FILE` o `projects.json` del directorio de configuración del usuario. Los recursos empaquetados (`templates/`, `galleries/`, `skills/`) se resuelven con `--resources`, `FWINIT_RESOURCES_DIR`, `resources/` junto al ejecutable o la raíz del repo. El modo `--desktop` genera un token aleatorio cuando no se pasa `--token`, y `GET /?token=<t>` setea la cookie de sesión `fwinit_studio`. Para compilar y probar el sidecar: `bun run build:sidecar` y `bun run sidecar:smoke`.
 
 
 #### Editor de diseños (Design → Editor)

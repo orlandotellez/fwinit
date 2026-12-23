@@ -46,3 +46,8 @@ odd
 
 # Galería de dashboards (repo separado)
 material-web/
+
+# Build artifacts sidecar / tauri
+cli/dist-sidecar/
+studio/src-tauri/target/
+studio/src-tauri/gen/

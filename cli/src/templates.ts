@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { resolveTemplatesRoot } from "./studio/resources.js";
+
 export type TemplateRuntime = "node" | "bun" | "dotnet" | "flutter";
 
 export type TemplateLayer = "backend" | "frontend";
@@ -189,8 +193,14 @@ export function getFullStackFrontendTemplates(): Template[] {
   );
 }
 
-export function getDesignSystemTemplates(): Template[] {
-  return TEMPLATES.filter((t) => isDashboardTemplate(t));
+export function listTemplates(resourcesRoot?: string): Template[] {
+  const templatesRoot = resolveTemplatesRoot(resourcesRoot);
+  if (templatesRoot === null) return [...TEMPLATES];
+  return TEMPLATES.filter((t) => existsSync(join(templatesRoot, t.folder)));
+}
+
+export function getDesignSystemTemplates(resourcesRoot?: string): Template[] {
+  return listTemplates(resourcesRoot).filter((t) => isDashboardTemplate(t));
 }
 
 export function findDashboardApp(

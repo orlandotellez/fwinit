@@ -8,7 +8,7 @@ import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
 import { readDesignPreview } from "../design-preview.js";
-import { getDesignSystemTemplates } from "../templates.js";
+import { getDesignSystemTemplates, isDashboardTemplate, listTemplates } from "../templates.js";
 import {
   createDesignRepo,
   buildDesignReport,
@@ -43,6 +43,14 @@ import type {
 import { renderStudioHtml } from "./ui/document.js";
 import { openBrowser } from "./open-browser.js";
 import { regenerateDesignPreviewFiles } from "./mcp.js";
+import { createProject, createProjectFromAnswers } from "./create-project.js";
+import {
+  FlowAnswersError,
+  nextCreationStep,
+  parseFlowAnswers,
+} from "./flow-questions.js";
+import { listProjects, registerProject, removeProject, resolveProjectsConfigPath } from "./projects.js";
+import { resolveResourcesRoot } from "./resources.js";
 
 const HOST = "127.0.0.1";
 const MAX_BODY_BYTES = 10 * 1024 * 1024;
@@ -207,9 +215,14 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(payload);
 }
 
-function sendHtml(response: ServerResponse, html: string): void {
+function sendHtml(
+  response: ServerResponse,
+  html: string,
+  extraHeaders: Record<string, string> = {}
+): void {
   response.writeHead(200, {
     ...SECURITY_HEADERS,
+    ...extraHeaders,
     "Content-Type": "text/html; charset=utf-8",
     "Content-Length": Buffer.byteLength(html),
     "Cache-Control": "no-store",
@@ -315,7 +328,64 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   }
 }
 
+export interface StudioServerOptions extends StudioOpenOptions {
+  projectsConfigPath?: string;
+  token?: string;
+  resourcesRoot?: string;
+}
+
+function parseCookieHeader(header: string | undefined): Map<string, string> {
+  const cookies = new Map<string, string>();
+  if (typeof header !== "string") return cookies;
+  for (const part of header.split(";")) {
+    const separator = part.indexOf("=");
+    if (separator === -1) continue;
+    const name = part.slice(0, separator).trim();
+    const value = part.slice(separator + 1).trim();
+    if (name !== "") cookies.set(name, value);
+  }
+  return cookies;
+}
+
+function hasStudioToken(request: IncomingMessage, token: string): boolean {
+  const authorization = request.headers.authorization;
+  if (
+    typeof authorization === "string" &&
+    authorization.startsWith("Bearer ") &&
+    authorization.slice("Bearer ".length).trim() === token
+  ) {
+    return true;
+  }
+  const headerToken = request.headers["x-fwinit-token"];
+  if (typeof headerToken === "string" && headerToken.trim() === token) return true;
+  const cookieHeader = request.headers.cookie;
+  if (typeof cookieHeader === "string") {
+    return parseCookieHeader(cookieHeader).get("fwinit_studio") === token;
+  }
+  return false;
+}
+
+function isProtectedStudioPath(pathname: string): boolean {
+  return (
+    pathname === "/" ||
+    pathname === "/index.html" ||
+    pathname.startsWith("/api/") ||
+    pathname.startsWith("/design-preview/") ||
+    pathname.startsWith("/design-project/")
+  );
+}
+
 function allowedMethodsFor(pathname: string): string[] | null {
+  if (pathname === "/api/health" || pathname === "/api/templates") {
+    return ["GET", "HEAD"];
+  }
+  if (pathname === "/api/projects") return ["GET", "HEAD", "POST"];
+  if (pathname === "/api/projects/create") return ["POST"];
+  if (pathname === "/api/projects/create/step") return ["POST"];
+  if (pathname.startsWith("/api/projects/")) {
+    const id = pathname.slice("/api/projects/".length);
+    return id !== "" && !id.includes("/") ? ["DELETE"] : null;
+  }
   if (
     READ_ROUTES.has(pathname) ||
     pathname.startsWith("/design-project/") ||
@@ -337,7 +407,7 @@ async function previewMetaForSystem(
   repoRoot: string | null
 ): Promise<DesignSystemPreviewMeta | null> {
   const embedded = EMBEDDED_DESIGN_PREVIEWS[id];
-  const template = getDesignSystemTemplates().find(
+  const template = getDesignSystemTemplates(repoRoot ?? undefined).find(
     (entry) => entry.folder.toLowerCase() === id
   );
   if (embedded) {
@@ -357,14 +427,21 @@ async function previewMetaForSystem(
   };
 }
 
-export async function startStudio(options: StudioOpenOptions = {}): Promise<StudioServer> {
-  const projectRoot = resolve(options.projectRoot ?? process.cwd());
+export async function startStudio(
+  options: StudioServerOptions = {}
+): Promise<StudioServer> {
+  const defaultProjectRoot = resolve(options.projectRoot ?? process.cwd());
+  const projectsConfigPath = resolveProjectsConfigPath(options.projectsConfigPath);
+  const resourcesRoot = resolveResourcesRoot(options.resourcesRoot);
+  const rawToken = options.token ?? process.env.FWINIT_STUDIO_TOKEN;
+  const trimmedToken = typeof rawToken === "string" ? rawToken.trim() : "";
+  const configuredToken = trimmedToken === "" ? null : trimmedToken;
   const version = options.version ?? "0.0.0";
   const home = options.home;
   let listeningPort = options.port ?? 0;
-  const designRepo = createDesignRepo();
-  for (const design of await listDesigns(projectRoot).catch(() => [])) {
-    await regenerateDesignPreviewFiles(projectRoot, design.slug).catch(() => undefined);
+  const designRepo = createDesignRepo(options.resourcesRoot);
+  for (const design of await listDesigns(defaultProjectRoot).catch(() => [])) {
+    await regenerateDesignPreviewFiles(defaultProjectRoot, design.slug).catch(() => undefined);
   }
 
   const server = createServer((request, response) => {
@@ -396,6 +473,30 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
       return;
     }
 
+    let setAuthCookie = false;
+    if (configuredToken !== null && isProtectedStudioPath(pathname)) {
+      let authorized = hasStudioToken(request, configuredToken);
+      if (!authorized && (pathname === "/" || pathname === "/index.html")) {
+        const queryToken = url.searchParams.get("token");
+        if (queryToken !== null && queryToken === configuredToken) {
+          authorized = true;
+          setAuthCookie = true;
+        }
+      }
+      if (!authorized) {
+        sendJson(response, 401, { error: "Token de sesión inválido o ausente." });
+        return;
+      }
+    }
+
+    let projectRoot = defaultProjectRoot;
+    const requestedProject = url.searchParams.get("project");
+    if (requestedProject !== null && requestedProject.trim() !== "") {
+      const projects = await listProjects(projectsConfigPath).catch(() => []);
+      const selected = projects.find((entry) => entry.id === requestedProject.trim());
+      if (selected !== undefined) projectRoot = resolve(selected.path);
+    }
+
     const allowedMethods = allowedMethodsFor(pathname);
     if (allowedMethods === null) {
       sendText(response, 404, "Not found");
@@ -408,27 +509,33 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
     }
 
     const isWrite = WRITE_METHODS.has(method);
+    const projectDeleteWithoutBody =
+      method === "DELETE" &&
+      pathname.startsWith("/api/projects/") &&
+      request.headers["content-type"] === undefined;
     let body: unknown;
     if (isWrite) {
       if (!isAllowedOrigin(request.headers.origin, hostPort)) {
         sendJson(response, 403, { error: "Origen no permitido." });
         return;
       }
-      if (!hasJsonContentType(request.headers["content-type"])) {
-        sendJson(response, 415, {
-          error: "Content-Type debe ser application/json.",
-          code: "unsupported_media_type",
-        });
-        return;
-      }
-      try {
-        body = await readJsonBody(request);
-      } catch (error) {
-        if (error instanceof BodyError) {
-          sendJson(response, error.status, { error: error.message, code: error.code });
+      if (!projectDeleteWithoutBody) {
+        if (!hasJsonContentType(request.headers["content-type"])) {
+          sendJson(response, 415, {
+            error: "Content-Type debe ser application/json.",
+            code: "unsupported_media_type",
+          });
           return;
         }
-        throw error;
+        try {
+          body = await readJsonBody(request);
+        } catch (error) {
+          if (error instanceof BodyError) {
+            sendJson(response, error.status, { error: error.message, code: error.code });
+            return;
+          }
+          throw error;
+        }
       }
     }
 
@@ -439,8 +546,146 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
           version,
           projectRoot,
           home: home ?? process.env.HOME ?? "",
-        })
+        }),
+        setAuthCookie
+          ? { "Set-Cookie": `fwinit_studio=${configuredToken}; HttpOnly; SameSite=Strict; Path=/` }
+          : {}
       );
+      return;
+    }
+
+    if (pathname === "/api/health") {
+      sendJson(response, 200, {
+        ok: true,
+        version,
+        resources: {
+          root: resourcesRoot,
+          templates: resourcesRoot === null ? null : join(resourcesRoot, "templates"),
+          galleries: resourcesRoot === null ? null : join(resourcesRoot, "galleries"),
+          skills: resourcesRoot === null ? null : join(resourcesRoot, "skills"),
+        },
+        projects: projectsConfigPath,
+      });
+      return;
+    }
+
+    if (pathname === "/api/templates") {
+      const templates = listTemplates(options.resourcesRoot).map((template) => ({
+        slug: template.folder.toLowerCase(),
+        name: template.name,
+        folder: template.folder,
+        layer: template.layer,
+        runtime: template.runtime,
+        description: template.description,
+        aliases: [...template.alias],
+        dashboard: isDashboardTemplate(template),
+      }));
+      sendJson(response, 200, { templates });
+      return;
+    }
+
+    if (pathname === "/api/projects") {
+      if (method === "POST") {
+        if (!isRecord(body) || typeof body.path !== "string" || body.path.trim() === "") {
+          sendJson(response, 400, { error: "Falta la ruta del proyecto." });
+          return;
+        }
+        try {
+          const project = await registerProject(body.path, projectsConfigPath);
+          sendJson(response, 201, { project });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          sendJson(response, 400, { error: message });
+        }
+        return;
+      }
+      sendJson(response, 200, {
+        projects: await listProjects(projectsConfigPath),
+        current: null,
+      });
+      return;
+    }
+
+    if (pathname === "/api/projects/create/step") {
+      if (!isRecord(body) || !isRecord(body.answers)) {
+        sendJson(response, 400, {
+          error: "Faltan las respuestas del flujo (answers).",
+        });
+        return;
+      }
+      try {
+        const answers = parseFlowAnswers(body.answers, options.resourcesRoot);
+        const result = await nextCreationStep(answers, {
+          resourcesRoot: options.resourcesRoot,
+        });
+        sendJson(response, 200, result);
+      } catch (error) {
+        if (error instanceof FlowAnswersError) {
+          sendJson(response, 400, { error: error.message });
+          return;
+        }
+        throw error;
+      }
+      return;
+    }
+
+    if (pathname === "/api/projects/create") {
+      if (isRecord(body) && body.answers !== undefined) {
+        if (typeof body.parentDir !== "string" || !isRecord(body.answers)) {
+          sendJson(response, 400, {
+            error: "Faltan los campos parentDir y answers.",
+          });
+          return;
+        }
+        try {
+          const project = await createProjectFromAnswers({
+            parentDir: body.parentDir,
+            answers: body.answers,
+            resourcesRoot: options.resourcesRoot,
+            configPath: projectsConfigPath,
+          });
+          sendJson(response, 201, { project });
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          sendJson(response, 400, { error: message });
+        }
+        return;
+      }
+      if (
+        !isRecord(body) ||
+        typeof body.template !== "string" ||
+        typeof body.name !== "string" ||
+        typeof body.parentDir !== "string"
+      ) {
+        sendJson(response, 400, {
+          error: "Faltan los campos template, name y parentDir.",
+        });
+        return;
+      }
+      try {
+        const project = await createProject({
+          template: body.template,
+          name: body.name,
+          parentDir: body.parentDir,
+          resourcesRoot: options.resourcesRoot,
+          configPath: projectsConfigPath,
+        });
+        sendJson(response, 201, { project });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        sendJson(response, 400, { error: message });
+      }
+      return;
+    }
+
+    if (pathname.startsWith("/api/projects/") && method === "DELETE") {
+      const id = pathname.slice("/api/projects/".length);
+      const removed = await removeProject(id, projectsConfigPath);
+      if (!removed) {
+        sendJson(response, 404, { error: "Proyecto no encontrado." });
+        return;
+      }
+      sendJson(response, 200, { ok: true });
       return;
     }
 
@@ -863,7 +1108,14 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
   listeningPort = port;
   const url = `http://${HOST}:${port}`;
 
-  const opened = options.open === false ? false : openBrowser(url);
+  const opened =
+    options.open === false
+      ? false
+      : openBrowser(
+          configuredToken === null
+            ? url
+            : `${url}/?token=${encodeURIComponent(configuredToken)}`
+        );
   void opened;
 
   let closing: Promise<void> | null = null;
