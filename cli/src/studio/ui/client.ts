@@ -41,6 +41,7 @@ export const CLIENT_JS = `
     designNewOpen: false,
     designNewError: null,
     designNewBusy: false,
+    designNewEscBound: false,
     editor: null,
     doc: null,
     expanded: {},
@@ -2548,11 +2549,7 @@ export const CLIENT_JS = `
           type: 'button',
           class: 'btn btn--ghost btn--sm',
           text: 'Cancelar',
-          onclick: function () {
-            state.designNewOpen = false;
-            state.designNewError = null;
-            renderDesignDetail();
-          }
+          onclick: closeDesignNewForm
         })
       ])
     ]);
@@ -2560,6 +2557,45 @@ export const CLIENT_JS = `
       form.appendChild(el('p', { class: 'design-new-form__error', role: 'alert', text: state.designNewError }));
     }
     return form;
+  }
+
+  function closeDesignNewForm() {
+    state.designNewOpen = false;
+    state.designNewError = null;
+    renderDesignDetail();
+  }
+
+  function bindDesignNewDrawerKeys() {
+    if (state.designNewEscBound) return;
+    state.designNewEscBound = true;
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && state.designNewOpen) {
+        event.preventDefault();
+        closeDesignNewForm();
+      }
+    });
+  }
+
+  function renderDesignNewDrawer() {
+    bindDesignNewDrawerKeys();
+    var wrap = el('div', { class: 'design-drawer-wrap', dataset: { newDesignDrawer: '' } });
+    wrap.appendChild(el('div', {
+      class: 'design-drawer__scrim',
+      'aria-hidden': 'true',
+      onclick: closeDesignNewForm
+    }));
+    var drawer = el('aside', {
+      class: 'design-drawer',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': 'Nuevo diseño'
+    }, [renderDesignNewForm()]);
+    wrap.appendChild(drawer);
+    setTimeout(function () {
+      var input = drawer.querySelector('input[name="name"]');
+      if (input && typeof input.focus === 'function') input.focus();
+    }, 0);
+    return wrap;
   }
 
   function renderDesignPicker() {
@@ -2615,10 +2651,10 @@ export const CLIENT_JS = `
           }
         })
       ]));
-      if (state.designNewOpen) section.appendChild(el('div', { class: 'design-picker__form' }, [renderDesignNewForm()]));
+      if (state.designNewOpen) section.appendChild(renderDesignNewDrawer());
       return section;
     }
-    if (state.designNewOpen) section.appendChild(renderDesignNewForm());
+    if (state.designNewOpen) section.appendChild(renderDesignNewDrawer());
     var grid = el('div', { class: 'design-mine__grid design-picker__grid' });
     state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
     section.appendChild(grid);
@@ -3126,14 +3162,94 @@ export const CLIENT_JS = `
     updateEditorSaveState(ed);
   }
 
+  function clickHtmlNavEntry(entry) {
+    var frame = document.querySelector('[data-design-canvas-frame]');
+    if (!frame || !frame.contentDocument) return;
+    try {
+      var node = frame.contentDocument.querySelector(entry.selector);
+      if (node && typeof node.click === 'function') node.click();
+    } catch (error) {}
+  }
+
+  function isHtmlNavTrigger(node) {
+    var tag = String(node.tagName || '').toLowerCase();
+    if (tag === 'a' || tag === 'button') return true;
+    var role = String(node.getAttribute('role') || '').toLowerCase();
+    return role === 'button' || role === 'link' || role === 'tab';
+  }
+
+  function extractHtmlNavEntries(root) {
+    var attrs = ['data-pv-target', 'data-nav', 'data-screen', 'data-fw-screen', 'data-page', 'data-view', 'data-section'];
+    var attrSelector = attrs.map(function (name) { return '[' + name + ']'; }).join(',');
+    var nodes = Array.prototype.slice.call(root.querySelectorAll(attrSelector)).filter(isHtmlNavTrigger);
+    if (!nodes.length) {
+      nodes = Array.prototype.slice.call(root.querySelectorAll('nav a[href], nav button, [role="navigation"] a[href], [role="navigation"] button, aside a[href], aside button'));
+    }
+    var entries = [];
+    var seen = {};
+    nodes.forEach(function (node) {
+      var attr = '';
+      for (var i = 0; i < attrs.length; i++) {
+        if (node.hasAttribute(attrs[i])) { attr = attrs[i]; break; }
+      }
+      var target = attr ? String(node.getAttribute(attr) || '').trim() : '';
+      var href = String(node.getAttribute('href') || '').trim();
+      var value = attr ? target : href;
+      if (!value || value.indexOf('"') !== -1) return;
+      var key = (attr ? attr + ':' : 'href:') + value;
+      if (seen[key]) return;
+      seen[key] = true;
+      var label = String(node.getAttribute('aria-label') || node.getAttribute('title') || node.textContent || '').replace(/\\s+/g, ' ').trim();
+      if (!label) label = value;
+      if (label.length > 48) label = label.slice(0, 47) + '…';
+      entries.push({ key: key, label: label, selector: attr ? '[' + attr + '="' + value + '"]' : 'a[href="' + value + '"]' });
+    });
+    return entries;
+  }
+
   function renderEditorScreensPanel(container, ed) {
     var panel = el('div', { class: 'design-panel design-screens-panel' });
     if (ed.html) {
-      panel.appendChild(el('p', {
-        class: 'design-panel__hint design-screens__html-note',
-        text: 'Este diseño es HTML autocontenido: su navegación vive en el HTML del preview.'
-      }));
+      panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Navegación del HTML del diseño. Tocá una entrada para abrirla en el canvas.' }));
+      var navList = el('div', { class: 'design-screens__group', dataset: { editorHtmlNav: '' } });
+      panel.appendChild(navList);
       container.appendChild(panel);
+      var fillHtmlNav = function (entries) {
+        navList.textContent = '';
+        if (!entries.length) {
+          panel.appendChild(el('p', { class: 'design-panel__hint design-screens__html-note', text: 'Este diseño HTML no tiene enlaces ni botones de navegación visibles.' }));
+          return;
+        }
+        navList.appendChild(el('p', { class: 'design-screens__group-title', text: 'Pantallas en el HTML' }));
+        var rows = [];
+        entries.forEach(function (entry, index) {
+          var row = el('button', {
+            type: 'button',
+            class: 'design-screen-row',
+            title: entry.label,
+            'aria-current': index === 0 ? 'true' : 'false',
+            dataset: { htmlNavKey: entry.key, editorHtmlNavRow: '' },
+            onclick: function () {
+              rows.forEach(function (other) { other.setAttribute('aria-current', other === row ? 'true' : 'false'); });
+              clickHtmlNavEntry(entry);
+            }
+          }, [
+            el('span', { class: 'design-screen-row__name', text: entry.label })
+          ]);
+          rows.push(row);
+          navList.appendChild(row);
+        });
+      };
+      fetch(designPreviewUrl(ed.slug)).then(function (res) {
+        return res && res.ok ? res.text() : '';
+      }).then(function (html) {
+        var entries = [];
+        try {
+          var doc = new DOMParser().parseFromString(html || '', 'text/html');
+          entries = extractHtmlNavEntries(doc);
+        } catch (error) {}
+        fillHtmlNav(entries);
+      }, function () { fillHtmlNav([]); });
       return;
     }
     panel.appendChild(el('p', { class: 'design-panel__hint', text: 'Pantallas del diseño. Tocá una para verla en el canvas.' }));
@@ -3193,16 +3309,9 @@ export const CLIENT_JS = `
       }));
       return;
     }
-    var navigationTab = el('div', { class: 'design-editor__tabs design-editor__left-modes', role: 'tablist', 'aria-label': 'Panel de navegación' });
-    navigationTab.appendChild(el('button', {
-      type: 'button',
-      class: 'design-editor__tab',
-      role: 'tab',
-      'aria-selected': 'true',
-      dataset: { editorLeftMode: 'navigation' },
-      text: 'Navegación'
-    }));
-    navigationTab.appendChild(el('button', {
+    var header = el('div', { class: 'design-editor__left-head' });
+    header.appendChild(el('p', { class: 'design-editor__left-title', text: 'Navegación' }));
+    header.appendChild(el('button', {
       type: 'button',
       class: 'btn btn--ghost design-editor__panel-toggle',
       'aria-label': 'Colapsar panel de navegación',
@@ -3214,8 +3323,56 @@ export const CLIENT_JS = `
         renderDesignEditor();
       }
     }));
-    container.appendChild(navigationTab);
+    container.appendChild(header);
     renderEditorScreensPanel(container, ed);
+  }
+
+  function previewActiveNavKey(doc) {
+    var attrs = ['data-pv-target', 'data-nav', 'data-screen', 'data-fw-screen', 'data-page', 'data-view', 'data-section'];
+    var selector = attrs.map(function (name) { return '[' + name + ']'; }).join(',');
+    var nodes = Array.prototype.slice.call(doc.querySelectorAll(selector)).filter(isHtmlNavTrigger);
+    if (!nodes.length) {
+      nodes = Array.prototype.slice.call(doc.querySelectorAll('nav a[href], nav button, [role="navigation"] a[href], [role="navigation"] button, aside a[href], aside button'));
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      var node = nodes[i];
+      var cur = node.getAttribute('aria-current');
+      var active = (cur !== null && cur !== 'false') || node.getAttribute('aria-selected') === 'true' || node.getAttribute('aria-pressed') === 'true' || (node.classList && (node.classList.contains('is-active') || node.classList.contains('active')));
+      if (!active) continue;
+      for (var j = 0; j < attrs.length; j++) {
+        if (node.hasAttribute(attrs[j])) {
+          return (attrs[j] + ':') + String(node.getAttribute(attrs[j]) || '').trim();
+        }
+      }
+      var href = String(node.getAttribute('href') || '').trim();
+      return href ? 'href:' + href : '';
+    }
+    return '';
+  }
+
+  function syncHtmlNavRows(frame) {
+    var doc = frame && frame.contentDocument;
+    if (!doc) return;
+    var key = '';
+    try { key = previewActiveNavKey(doc); } catch (error) {}
+    if (!key) return;
+    var rows = document.querySelectorAll('[data-editor-html-nav-row]');
+    Array.prototype.forEach.call(rows, function (row) {
+      row.setAttribute('aria-current', row.getAttribute('data-html-nav-key') === key ? 'true' : 'false');
+    });
+  }
+
+  function bindPreviewNavSync(frame) {
+    var doc = frame && frame.contentDocument;
+    if (!doc || doc.__fwNavSyncBound) return;
+    doc.__fwNavSyncBound = true;
+    doc.addEventListener('click', function () {
+      setTimeout(function () { syncHtmlNavRows(frame); }, 0);
+    }, true);
+    try {
+      var observer = new MutationObserver(function () { syncHtmlNavRows(frame); });
+      observer.observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-current', 'aria-selected', 'aria-pressed'] });
+    } catch (error) {}
   }
 
   function syncPreviewActiveScreen(frame, ed) {
@@ -3240,7 +3397,11 @@ export const CLIENT_JS = `
       title: (ed.name || ed.slug || 'Diseño') + ' · preview',
       dataset: { designCanvasFrame: '' }
     });
-    iframe.addEventListener('load', function () { syncPreviewActiveScreen(iframe, ed); });
+    iframe.addEventListener('load', function () {
+      syncPreviewActiveScreen(iframe, ed);
+      bindPreviewNavSync(iframe);
+      syncHtmlNavRows(iframe);
+    });
     frame.appendChild(iframe);
     container.appendChild(frame);
   }
