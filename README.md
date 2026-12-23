@@ -18,6 +18,10 @@ Repositorio de templates para scaffoldear proyectos con [fwinit CLI](https://git
 
 Sesión real del menú interactivo (`fwinit`): **Crear proyecto** → backend y frontend con su detalle y badges → sistema de diseño con paleta/tipografía reales → dashboard de ejemplo → skills del proyecto (Espacio y `a` para seleccionar destinos) → **Resumen** con ficha y árbol de directorios que se va a generar → proyecto creado.
 
+**Lobby de proyectos (`fwinit` fuera de un proyecto):** cards de todos tus proyectos fwinit registrados — nombre, ruta, specs, diseños y sistema instalado — con navegación por teclado, filtro (`/`) y Enter para entrar al menú del proyecto elegido (donde **Ver todos los proyectos** vuelve a desplegar el lobby):
+
+![fwinit lobby: cards de proyectos en la terminal, filtro y entrada al menú del proyecto](docs/fwinit-lobby.gif)
+
 ## Instalación de la CLI
 
 ```bash
