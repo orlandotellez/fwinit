@@ -108,6 +108,14 @@ describe("project design system flow", () => {
     expect(existsSync(join(project, "design-system", "md3", "dashboard"))).toBe(
       false
     );
+    const repoRoot = join(import.meta.dir, "..", "..");
+    for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
+      const copied = join(project, "design-system", "md3", "reference", file);
+      expect(existsSync(copied)).toBe(true);
+      expect(readFileSync(copied).equals(
+        readFileSync(join(repoRoot, "galleries", "md3-gallery", "reference", file))
+      )).toBe(true);
+    }
   });
 
   test("--dashboard pos copies the POS example dashboard inside design-system/md3/dashboard/pos", () => {
@@ -307,6 +315,14 @@ describe("project design system flow", () => {
     expect(
       existsSync(join(cwd, "mi-app", "design-system", "hig", "design.json"))
     ).toBe(false);
+    const repoRoot = join(import.meta.dir, "..", "..");
+    for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
+      const copied = join(cwd, "mi-app", "design-system", "hig", "reference", file);
+      expect(existsSync(copied)).toBe(true);
+      expect(readFileSync(copied).equals(
+        readFileSync(join(repoRoot, "galleries", "hig-gallery", "reference", file))
+      )).toBe(true);
+    }
   });
 
   test("fullstack with --design-system hig --dashboard crm copies the CRM example dashboard", () => {
@@ -461,6 +477,14 @@ describe("fwinit design", () => {
     );
     expect(existsSync(join(dashboardDir, "assets", "cajora.css"))).toBe(true);
     expect(existsSync(join(dashboardDir, "assets", "app.js"))).toBe(true);
+    const repoRoot = join(import.meta.dir, "..", "..");
+    for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
+      const copied = join(project, "design-system", "cajora", "reference", file);
+      expect(existsSync(copied)).toBe(true);
+      expect(readFileSync(copied).equals(
+        readFileSync(join(repoRoot, "galleries", "cajora-gallery", "reference", file))
+      )).toBe(true);
+    }
   });
 
   test("fwinit design cajora mi-design copies the complete system to the project root", () => {
@@ -544,5 +568,6 @@ describe("design system gallery fallback", () => {
       "Material Design 3 · Galería de componentes"
     );
     expect(existsSync(join(cwd, "mi-app", "design-system", "md3", "design.json"))).toBe(false);
+    expect(existsSync(join(cwd, "mi-app", "design-system", "md3", "reference"))).toBe(false);
   });
 });

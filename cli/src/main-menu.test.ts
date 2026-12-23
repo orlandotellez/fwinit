@@ -90,7 +90,7 @@ describe("renderMainMenu wide layout", () => {
     expect(skills).toContain("create-specs-from-code");
     expect(skills).toContain("create-prompt");
     expect(skills).toContain("create-design-system");
-    expect(skills).toContain("biblioteca de diseño");
+    expect(skills).not.toContain("biblioteca de diseño");
     expect(skills).toContain("OpenCode");
     expect(skills).toContain("Pi");
     expect(skills).toContain("Gentle Shell");

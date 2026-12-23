@@ -12,6 +12,7 @@ import { getDesignSystemTemplates } from "../templates.js";
 import {
   createDesignRepo,
   buildDesignReport,
+  listInstalledProjectSystems,
   readDesignGallery,
   readProjectDesignFile,
   DesignGalleryError,
@@ -629,12 +630,32 @@ export async function startStudio(options: StudioOpenOptions = {}): Promise<Stud
             sendJson(response, 400, { error: "designSystem debe ser string o null." });
             return;
           }
+          const requestedDesignSystem =
+            body.designSystem === undefined || body.designSystem === null
+              ? null
+              : (body.designSystem as string).trim() || null;
+          const installedSystems = await listInstalledProjectSystems(projectRoot);
+          let designSystem = requestedDesignSystem;
+          if (installedSystems.length > 0) {
+            if (designSystem === null) {
+              if (installedSystems.length === 1) {
+                designSystem = installedSystems[0];
+              } else {
+                sendJson(response, 400, {
+                  error: `Elegí un sistema de diseño instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedSystems.join(", ")}.`,
+                });
+                return;
+              }
+            } else if (!installedSystems.includes(designSystem)) {
+              sendJson(response, 400, {
+                error: `El sistema de diseño "${designSystem}" no está instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedSystems.join(", ")}.`,
+              });
+              return;
+            }
+          }
           const created = await createDesign(projectRoot, {
             name: body.name,
-            designSystem:
-              body.designSystem === undefined || body.designSystem === null
-                ? null
-                : (body.designSystem as string),
+            designSystem,
           });
           sendJson(response, 201, created);
           return;

@@ -1,15 +1,7 @@
 /**
- * Instalación global del bundle: copia real sobre el filesystem.
- *
- * `planAgentBundle` dice qué se copia, pero no prueba que la copia funcione.
- * Este archivo cierra esa brecha con un HOME aislado — el mismo camino que
- * corre `fwinit skills` — sobre la biblioteca de diseño, que es la entrada más
- * frágil del bundle: adentro viaja el catálogo search-driven
- * (`ui-ux-pro-max/`) con su motor Python y su base de datos. Si esa carpeta se
- * copia incompleta, cada búsqueda devuelve 0 resultados y el agente cae a
- * defaults genéricos sin avisar. Se cubren los dos modos de fallo que un plan
- * correcto no detecta: que falte parte del catálogo y que la reinstalación
- * acumule drift en vez de refrescar.
+ * Instalación global del bundle: copia real sobre el filesystem en un HOME
+ * aislado, para los 4 destinos reales y en los modos instalar, reinstalar y
+ * desinstalar.
  */
 import { describe, expect, test, beforeAll, afterAll } from "bun:test";
 import { mkdtemp, rm, lstat, readdir } from "node:fs/promises";
@@ -23,20 +15,8 @@ import {
 import { AGENT_BUNDLE } from "./agent-bundle.js";
 
 const REPO_ROOT = join(import.meta.dir, "..", "..");
-const SOLO_DESIGN = AGENT_BUNDLE.filter((e) => e.dir === "design");
+const SOLO_DESIGN_SYSTEM = AGENT_BUNDLE.filter((e) => e.dir === "create-design-system");
 
-// Cuántos commands publica la biblioteca. Se deriva del repo en vez de
-// hardcodearlo: sumar un estilo no debería romper este test.
-async function comandosDeLaBiblioteca(): Promise<number> {
-  return (await readdir(join(REPO_ROOT, "skills", "design", "commands"))).filter(
-    (f) => f.endsWith(".md")
-  ).length;
-}
-
-// Los 4 destinos reales (mismo layout que resolveGlobalTargets), pero con
-// `root` adentro de un HOME temporal: no tocamos las skills globales de quien
-// corre los tests. `agents` va sin commandsDir a propósito, para ejercitar el
-// destino que no soporta comandos.
 function destinos(home: string): GlobalTargetSpec[] {
   return [
     {
@@ -74,112 +54,64 @@ afterAll(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
-describe("instalación global de la biblioteca de diseño", () => {
-  test("copia la biblioteca entera en los 4 destinos", async () => {
-    const targets = destinos(home);
-    const resultados = await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN);
-    const comandos = await comandosDeLaBiblioteca();
-
+describe("instalación global del bundle", () => {
+  test("instala las skills y commands del bundle en los 4 destinos", async () => {
+    const targets = destinos(join(home, "a"));
+    const resultados = await installGlobalSkills(REPO_ROOT, targets, AGENT_BUNDLE);
     for (const result of resultados) {
       expect(result.error, result.error).toBeUndefined();
-      // La biblioteca (recursiva) + un archivo por command, salvo en los
-      // destinos sin carpeta de commands.
-      expect(result.copied).toBe(1 + (result.target.commandsDir ? comandos : 0));
-
-      const design = join(result.target.root, "skills", "design");
-      // Los estilos curados siguen viajando…
-      expect((await lstat(join(design, "dark-luxury", "SKILL.md"))).isFile()).toBe(
-        true
-      );
-      // …y el catálogo viaja COMPLETO. Sin data/ ni scripts/ la skill degrada
-      // en silencio a defaults genéricos: por eso se verifica cada pieza.
-      const catalogo = join(design, "ui-ux-pro-max");
-      expect((await lstat(join(catalogo, "SKILL.md"))).isFile()).toBe(true);
-      expect((await lstat(join(catalogo, "NOTICE.md"))).isFile()).toBe(true);
-      expect((await readdir(join(catalogo, "scripts"))).length).toBeGreaterThan(0);
-      expect((await readdir(join(catalogo, "data"))).length).toBeGreaterThan(0);
-      expect((await readdir(join(catalogo, "references"))).length).toBeGreaterThan(0);
-
-      // El comando de la familia de diseño, con el nombre pedido.
-      if (result.target.commandsDir) {
-        const cmdDir = join(result.target.root, result.target.commandsDir);
+      expect(result.copied).toBeGreaterThan(0);
+      for (const entry of AGENT_BUNDLE) {
         expect(
-          (await lstat(join(cmdDir, "design-ui-ux-pro-max.md"))).isFile()
+          (await lstat(join(result.target.root, result.target.skillsDir, entry.dir, "SKILL.md"))).isFile(),
+          `${result.target.id}: falta ${entry.dir}/SKILL.md`
         ).toBe(true);
-        // Y el resto de la familia sigue ahí.
-        expect((await lstat(join(cmdDir, "design-dark-luxury.md"))).isFile()).toBe(
-          true
-        );
+        if (result.target.commandsDir) {
+          expect(
+            (await lstat(join(result.target.root, result.target.commandsDir, `${entry.dir}.md`))).isFile(),
+            `${result.target.id}: falta ${entry.dir}.md`
+          ).toBe(true);
+        }
       }
+      expect(await readdir(join(result.target.root, result.target.skillsDir)).catch(() => [])).not.toContain("design");
     }
   });
 
-  test("reinstalar refresca sin anidar ni duplicar el catálogo", async () => {
-    const targets = destinos(home);
-    await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN);
-    await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN);
-
+  test("reinstalar refresca sin anidar carpetas", async () => {
+    const targets = destinos(join(home, "b"));
+    await installGlobalSkills(REPO_ROOT, targets, AGENT_BUNDLE);
+    await installGlobalSkills(REPO_ROOT, targets, AGENT_BUNDLE);
     for (const target of targets) {
-      const catalogo = join(target.root, "skills", "design", "ui-ux-pro-max");
-      // NOTICE.md tiene que seguir siendo un ARCHIVO: como carpeta quedaría en
-      // NOTICE.md/NOTICE.md y la licencia dejaría de viajar legible.
-      expect((await readdir(catalogo)).includes("NOTICE.md")).toBe(true);
-      expect(await readdir(join(catalogo, "NOTICE.md")).catch(() => null)).toBeNull();
-      // El catálogo no se re-anida dentro de sí mismo al reinstalar.
-      expect(
-        await readdir(join(catalogo, "ui-ux-pro-max")).catch(() => null)
-      ).toBeNull();
+      expect(await readdir(join(target.root, target.skillsDir, "create-specs", "create-specs")).catch(() => null)).toBeNull();
+      expect(await readdir(join(target.root, target.skillsDir, "create-design-system", "create-design-system")).catch(() => null)).toBeNull();
     }
   });
 
-  test("desinstalar no deja restos", async () => {
-    const targets = destinos(home);
-    await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN);
-    const resultados = await uninstallGlobalSkills(targets, SOLO_DESIGN);
-
+  test("desinstalar no deja restos del bundle", async () => {
+    const targets = destinos(join(home, "c"));
+    await installGlobalSkills(REPO_ROOT, targets, AGENT_BUNDLE);
+    const resultados = await uninstallGlobalSkills(targets, AGENT_BUNDLE);
     for (const result of resultados) {
       expect(result.error, result.error).toBeUndefined();
-      const skills = join(result.target.root, "skills");
-      expect(await readdir(skills).catch(() => [])).not.toContain("design");
-
-      // La familia entera de commands se limpia por prefijo `design-`, incluido
-      // el del catálogo, que no comparte nombre con ninguna carpeta suelta.
+      const restantes = await readdir(join(result.target.root, result.target.skillsDir)).catch(() => []);
+      for (const entry of AGENT_BUNDLE) {
+        expect(restantes).not.toContain(entry.dir);
+      }
       if (result.target.commandsDir) {
-        const cmdDir = join(result.target.root, result.target.commandsDir);
-        const restantes = await readdir(cmdDir).catch(() => []);
-        expect(restantes.filter((f) => f.startsWith("design"))).toEqual([]);
+        const cmds = await readdir(join(result.target.root, result.target.commandsDir)).catch(() => []);
+        for (const entry of AGENT_BUNDLE) {
+          expect(cmds).not.toContain(`${entry.dir}.md`);
+        }
       }
     }
   });
 
-  // El motor es Python 3 stdlib. En una máquina sin Python la skill degrada a
-  // sus defaults por diseño, así que el test se saltea en vez de fallar.
-  const python = Bun.which("python3") ?? Bun.which("python");
-  test.skipIf(python === null)(
-    "el buscador instalado responde consultas reales",
-    async () => {
-      const targets = destinos(home);
-      await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN);
-      const script = join(
-        targets[0].root,
-        "skills",
-        "design",
-        "ui-ux-pro-max",
-        "scripts",
-        "search.py"
-      );
-
-      // cwd fuera del skill: el motor resuelve data/ contra su propio path.
-      const proc = Bun.spawnSync(
-        [python!, script, "keyboard focus modal", "--domain", "ux"],
-        { cwd: tmpdir() }
-      );
-      const salida = proc.stdout.toString();
-
-      expect(proc.exitCode).toBe(0);
-      // 0 resultados es el síntoma exacto de una skill instalada sin su data/.
-      expect(salida).not.toContain("Found:** 0 results");
-      expect(salida).toContain("Found:");
-    }
-  );
+  test("el filtro --only instala solo la skill pedida", async () => {
+    const targets = [destinos(join(home, "d"))[0]];
+    const resultados = await installGlobalSkills(REPO_ROOT, targets, SOLO_DESIGN_SYSTEM);
+    expect(resultados[0].error).toBeUndefined();
+    const skills = await readdir(join(targets[0].root, targets[0].skillsDir));
+    expect(skills).toContain("create-design-system");
+    expect(skills).not.toContain("create-specs");
+  });
 });

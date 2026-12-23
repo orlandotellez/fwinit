@@ -55,7 +55,7 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
     action: "skills",
     description: "Instala el bundle global de skills en los destinos elegidos.",
     bullets: [
-      "Bundle: create-specs, create-specs-from-code, create-prompt, create-design-system y la biblioteca de diseño.",
+      "Bundle: create-specs, create-specs-from-code, create-prompt y create-design-system.",
       "Destinos globales: OpenCode, Pi, Gentle Shell y Agent Skills.",
     ],
   },

@@ -1,10 +1,15 @@
 /** Stdio MCP server that exposes the studio's design systems, designs and validated file editing tools. */
 import { rmSync } from "node:fs";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { dirname, extname, join, resolve } from "node:path";
+import { mkdir, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, extname, join, resolve, sep } from "node:path";
 import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
+import { localRepoRoot } from "../downloader.js";
 import { getDesignSystemTemplates } from "../templates.js";
-import { ProjectDesignPathError, readProjectDesignFile } from "./design.js";
+import {
+  ProjectDesignPathError,
+  listInstalledProjectSystems,
+  readProjectDesignFile,
+} from "./design.js";
 import { listDesigns, readDesignDocument, readDesignFile, writeDesignFile } from "./designs.js";
 import { defaultMcpStateRoot, mcpSessionStatusPath } from "./mcp-status.js";
 import {
@@ -57,6 +62,11 @@ interface DesignSystemGalleryPointer {
   bytes: number | null;
 }
 
+interface DesignSystemReference {
+  desktop: string | null;
+  mobile: string | null;
+}
+
 interface DesignSystemContext {
   id: string;
   name: string;
@@ -65,14 +75,38 @@ interface DesignSystemContext {
   palette: DesignPaletteToken[];
   fontFamily: string | null;
   source: DesignSystemSource;
+  installedInProject: boolean;
   files: string[];
   responsive: DesignSystemResponsiveRules | null;
   gallery: DesignSystemGalleryPointer;
+  reference: DesignSystemReference;
+}
+
+type ReferenceKind = "desktop" | "mobile";
+const REFERENCE_KINDS: readonly ReferenceKind[] = ["desktop", "mobile"];
+
+interface ReferencePaths extends DesignSystemReference {
+  source: "project" | "repo" | "none";
 }
 
 interface McpSessionState {
   readGalleries: Set<string>;
+  readReferences: Set<string>;
+  seenReferences: Set<string>;
 }
+
+interface ToolTextContent {
+  type: "text";
+  text: string;
+}
+
+interface ToolImageContent {
+  type: "image";
+  data: string;
+  mimeType: string;
+}
+
+type ToolContentBlock = ToolTextContent | ToolImageContent;
 
 interface StoredDocument {
   name: string;
@@ -105,7 +139,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "studio_context",
     description:
-      "Devuelve el contexto del Studio: diseños del proyecto, sistemas de diseño disponibles con su paleta, tipografía, reglas de composición y responsive parseadas de su galería y el puntero a la galería (ruta y tamaño), y el sistema activo de un diseño.",
+      "Devuelve el contexto del Studio: diseños del proyecto, sistemas de diseño disponibles (con installedInProject, paleta, tipografía, reglas de composición y responsive parseadas de su galería, el puntero a la galería con ruta y tamaño y reference: { desktop, mobile } con las rutas de las imágenes de referencia del shell), projectSystems con los ids instalados en el proyecto y recommendedSystem (el sistema del diseño activo o el único sistema instalado del proyecto). Después del bloque JSON adjunta como bloques image las imágenes de referencia del shell (sidebar de escritorio y navegación móvil) del sistema recomendado/activo, y verlas ahí ya cuenta como leídas en esta sesión. Si el proyecto tiene un sistema instalado, usá ese sistema y nunca elijas otro por criterio estético; si no hay diseño, pedile al usuario que lo cree en Studio (Nuevo diseño) o usá solo un sistema instalado en el proyecto. También devuelve el sistema activo de un diseño.",
     inputSchema: {
       type: "object",
       properties: {
@@ -116,7 +150,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "read_design",
     description:
-      "Lee un diseño completo: metadatos, design.json, styles.css, assets y el contexto de su sistema de diseño con las reglas de composición y responsive parseadas de su galería.",
+      "Lee un diseño completo: metadatos, design.json, styles.css, assets y el contexto de su sistema de diseño con las reglas de composición y responsive parseadas de su galería y reference: { desktop, mobile } con las rutas de las imágenes de referencia del shell.",
     inputSchema: {
       type: "object",
       properties: {
@@ -162,9 +196,26 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
     },
   },
   {
+    name: "read_design_system_reference",
+    description:
+      "Vuelve a devolver las imágenes de referencia del shell del sistema de diseño (sidebar de escritorio y navegación móvil) como bloques image (PNG base64) con su explicación y marca su lectura en esta sesión del MCP; studio_context ya las devuelve para el sistema recomendado/activo. Es obligatorio haberlas visto antes de write_design cuando el proyecto tiene design-system/<system>/reference/desktop-shell.png o mobile-shell.png.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        system: { type: "string", description: "Id del sistema de diseño; por defecto, el del diseño indicado en slug." },
+        slug: { type: "string", description: "Slug opcional del diseño para resolver su sistema de diseño." },
+        which: {
+          type: "string",
+          enum: ["all", "desktop", "mobile"],
+          description: "Imagen a devolver: all (por defecto), desktop o mobile.",
+        },
+      },
+    },
+  },
+  {
     name: "write_design",
     description:
-      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño. Rechaza el guardado si esta sesión no leyó completa la galería del sistema activo cuando el proyecto la tiene.",
+      "Valida y guarda design.json, y regenera styles.css e index.html con el preview multi-pantalla usando los tokens del sistema de diseño. Cuando el proyecto tiene al menos un sistema instalado, rechaza el guardado (sin tocar el documento) si el sistema del diseño no está instalado en el proyecto. Rechaza el guardado si esta sesión no leyó completa la galería del sistema activo cuando el proyecto la tiene. También rechaza el guardado, sin tocar el documento, si el proyecto tiene imágenes de referencia del shell del sistema y esta sesión no las vio todas con read_design_system_reference.",
     inputSchema: {
       type: "object",
       properties: {
@@ -177,7 +228,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
 ];
 
 const INSTRUCTIONS =
-  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html). Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync.";
+  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect projectSystems and recommendedSystem (systems installed in the project have installedInProject=true and their gallery at design-system/<id>/index.html), the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and the shell reference images (desktop sidebar and mobile navigation) that studio_context already returns as image blocks for the recommended/active system: look at them on this first call, because viewing them in studio_context already counts as seen in this session. Use read_design_system_reference to re-read or fetch those shell reference images for a system (reference.desktop and reference.mobile in studio_context/read_design, design-system/<id>/reference/desktop-shell.png and mobile-shell.png); write_design rejects the write until this session has viewed all existing reference images of the project system when the project has them. Then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). When the project has any installed system (projectSystems non-empty), use only a project-installed system; never choose another system for aesthetic reasons. If there is no design yet, ask the user to create it in Studio (Nuevo diseño) or use only a project-installed system. Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html), and rejects any design whose system is not installed in the project when the project has at least one installed system. Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync.";
 
 const PREVIEW_SHELL_CSS = [
   "*,*::before,*::after{box-sizing:border-box}",
@@ -556,6 +607,158 @@ async function readProjectSystemData(projectRoot: string, id: string): Promise<{
   return { html, htmlBytes, stylesCss, descriptor, files };
 }
 
+function repoRootForReferences(): string | null {
+  const root = localRepoRoot();
+  return typeof root === "string" && root.trim() !== "" ? resolve(root) : null;
+}
+
+function isPathWithin(root: string, candidate: string): boolean {
+  if (candidate === root) return true;
+  const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
+  return candidate.startsWith(prefix);
+}
+
+async function projectReferenceExists(
+  projectRoot: string,
+  system: string,
+  kind: ReferenceKind
+): Promise<boolean> {
+  if (!SYSTEM_ID_PATTERN.test(system)) return false;
+  try {
+    await readProjectDesignFile(projectRoot, system, `reference/${kind}-shell.png`);
+    return true;
+  } catch (error) {
+    if (error instanceof ProjectDesignPathError) return false;
+    throw error;
+  }
+}
+
+async function repoReferenceFile(
+  repoRoot: string | null,
+  system: string,
+  kind: ReferenceKind
+): Promise<string | null> {
+  if (repoRoot === null || !SYSTEM_ID_PATTERN.test(system)) return null;
+  const base = resolve(repoRoot);
+  const galleriesRoot = resolve(base, "galleries");
+  const referenceRoot = resolve(galleriesRoot, `${system}-gallery`, "reference");
+  const candidate = resolve(referenceRoot, `${kind}-shell.png`);
+  if (
+    !isPathWithin(referenceRoot, candidate) ||
+    !isPathWithin(galleriesRoot, candidate) ||
+    !isPathWithin(base, candidate)
+  ) {
+    return null;
+  }
+  try {
+    const realBase = await realpath(base);
+    const realCandidate = await realpath(candidate);
+    if (!isPathWithin(realBase, realCandidate)) return null;
+    const info = await stat(realCandidate);
+    if (!info.isFile()) return null;
+    return realCandidate;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveReferencePaths(
+  projectRoot: string,
+  repoRoot: string | null,
+  system: string
+): Promise<ReferencePaths> {
+  if (!SYSTEM_ID_PATTERN.test(system)) {
+    return { desktop: null, mobile: null, source: "none" };
+  }
+  const projectDesktop = await projectReferenceExists(projectRoot, system, "desktop");
+  const projectMobile = await projectReferenceExists(projectRoot, system, "mobile");
+  if (projectDesktop || projectMobile) {
+    return {
+      desktop: projectDesktop ? `design-system/${system}/reference/desktop-shell.png` : null,
+      mobile: projectMobile ? `design-system/${system}/reference/mobile-shell.png` : null,
+      source: "project",
+    };
+  }
+  const repoDesktop = await repoReferenceFile(repoRoot, system, "desktop");
+  const repoMobile = await repoReferenceFile(repoRoot, system, "mobile");
+  if (repoDesktop !== null || repoMobile !== null) {
+    return {
+      desktop: repoDesktop !== null ? `galleries/${system}-gallery/reference/desktop-shell.png` : null,
+      mobile: repoMobile !== null ? `galleries/${system}-gallery/reference/mobile-shell.png` : null,
+      source: "repo",
+    };
+  }
+  return { desktop: null, mobile: null, source: "none" };
+}
+
+async function readReferencePng(
+  projectRoot: string,
+  repoRoot: string | null,
+  system: string,
+  kind: ReferenceKind,
+  source: ReferencePaths["source"]
+): Promise<Buffer> {
+  if (source === "project") {
+    const file = await readProjectDesignFile(projectRoot, system, `reference/${kind}-shell.png`);
+    return Buffer.from(file.data);
+  }
+  const file = await repoReferenceFile(repoRoot, system, kind);
+  if (file === null) {
+    throw new Error(
+      `No se pudo leer la imagen de referencia ${kind}-shell.png del sistema de diseño "${system}".`
+    );
+  }
+  return readFile(file);
+}
+
+function referenceCaption(kind: ReferenceKind, label: string, breakpointPx: number | null): string {
+  if (kind === "desktop") {
+    const suffix = breakpointPx !== null ? ` (breakpoint ${breakpointPx}px)` : "";
+    return `Sidebar de escritorio de ${label}: barra lateral fija que no scrollea con la app${suffix}.`;
+  }
+  return `Navegación móvil de ${label}: barra superior con hamburguesa 44×44, barra inferior fija con ítems + FAB central, respetando safe-area.`;
+}
+
+function markReferencesSeen(
+  session: McpSessionState,
+  system: string,
+  available: ReferenceKind[],
+  requested: ReferenceKind[]
+): void {
+  const normalized = normalizeSystemId(system);
+  for (const kind of requested) {
+    session.seenReferences.add(`${normalized}:${kind}`);
+  }
+  if (available.every((kind) => session.seenReferences.has(`${normalized}:${kind}`))) {
+    session.readReferences.add(normalized);
+  }
+}
+
+async function referenceContentBlocks(
+  projectRoot: string,
+  repoRoot: string | null,
+  system: string,
+  references: ReferencePaths,
+  requested: ReferenceKind[]
+): Promise<ToolContentBlock[]> {
+  const context = await buildSystemContext(projectRoot, system);
+  const label = context?.name ?? context?.title ?? system;
+  const breakpointPx = context?.responsive?.breakpointPx ?? null;
+  const blocks: ToolContentBlock[] = [];
+  for (const kind of requested) {
+    const data = await readReferencePng(
+      projectRoot,
+      repoRoot,
+      system,
+      kind,
+      references.source
+    );
+    blocks.push({ type: "text", text: referenceCaption(kind, label, breakpointPx) });
+    blocks.push({ type: "image", data: data.toString("base64"), mimeType: "image/png" });
+  }
+  return blocks;
+}
+
 async function buildSystemContext(
   projectRoot: string,
   id: string,
@@ -566,6 +769,11 @@ async function buildSystemContext(
     (entry) => entry.folder.toLowerCase() === id
   );
   const embedded = EMBEDDED_DESIGN_PREVIEWS[id];
+  const referencePaths = await resolveReferencePaths(projectRoot, repoRootForReferences(), id);
+  const reference: DesignSystemReference = {
+    desktop: referencePaths.desktop,
+    mobile: referencePaths.mobile,
+  };
   const project = await readProjectSystemData(projectRoot, id);
   const hasProjectFiles = project.files.length > 0;
   if (hasProjectFiles) {
@@ -601,6 +809,7 @@ async function buildSystemContext(
       palette,
       fontFamily,
       source: "project",
+      installedInProject: project.html !== null,
       files: project.files,
       responsive:
         project.html !== null && galleryPath !== null
@@ -610,6 +819,7 @@ async function buildSystemContext(
         path: galleryPath,
         bytes: project.htmlBytes,
       },
+      reference,
     };
   }
   if (embedded || template) {
@@ -622,9 +832,11 @@ async function buildSystemContext(
       palette: embedded?.palette.map((entry) => ({ ...entry })) ?? [],
       fontFamily: embedded?.fontFamily ?? null,
       source: "embedded",
+      installedInProject: false,
       files: [],
       responsive: null,
       gallery: { path: null, bytes: null },
+      reference,
     };
   }
   return null;
@@ -668,8 +880,10 @@ function publicSystemEntry(context: DesignSystemContext): Omit<DesignSystemConte
     palette: context.palette,
     fontFamily: context.fontFamily,
     source: context.source,
+    installedInProject: context.installedInProject,
     responsive: context.responsive,
     gallery: context.gallery,
+    reference: context.reference,
   };
 }
 
@@ -819,6 +1033,7 @@ async function studioContextTool(
   }
   const designs = await listDesigns(projectRoot);
   const systemContexts = await listSystemContexts(projectRoot);
+  const projectSystems = await listInstalledProjectSystems(projectRoot);
   let projectDesignSystemDoc: { path: string; content: string } | null = null;
   try {
     const content = await readFile(join(projectRoot, "design", "system.md"), "utf8");
@@ -832,15 +1047,62 @@ async function studioContextTool(
     projectRoot,
     projectDesignSystemDoc,
     designs,
+    projectSystems,
     designSystems: systemContexts.map((context) => publicSystemEntry(context)),
   };
+  let recommendedSystem: string | null = null;
   if (typeof slug === "string") {
     const summary = designs.find((entry) => entry.slug === slug);
     if (!summary) throw new Error(`No existe el diseño ${slug}.`);
     result.design = summary;
     result.designSystem = await resolveSystemContext(projectRoot, summary.designSystem);
+    if (typeof summary.designSystem === "string" && summary.designSystem.trim() !== "") {
+      recommendedSystem = summary.designSystem.trim();
+    }
   }
+  if (recommendedSystem === null && projectSystems.length === 1) {
+    recommendedSystem = projectSystems[0];
+  }
+  result.recommendedSystem = recommendedSystem;
   return result;
+}
+
+async function studioContextReferenceBlocks(
+  projectRoot: string,
+  result: Record<string, unknown>,
+  session: McpSessionState
+): Promise<ToolContentBlock[]> {
+  let system: string | null = null;
+  const recommended = result.recommendedSystem;
+  if (typeof recommended === "string" && recommended.trim() !== "") {
+    system = recommended.trim();
+  } else {
+    const designSystem = result.designSystem as DesignSystemContext | null | undefined;
+    if (typeof designSystem?.id === "string" && designSystem.id.trim() !== "") {
+      system = designSystem.id.trim();
+    } else if (
+      Array.isArray(result.projectSystems) &&
+      result.projectSystems.length === 1 &&
+      typeof result.projectSystems[0] === "string" &&
+      result.projectSystems[0].trim() !== ""
+    ) {
+      system = result.projectSystems[0].trim();
+    }
+  }
+  if (system === null || !SYSTEM_ID_PATTERN.test(system)) return [];
+  const repoRoot = repoRootForReferences();
+  const references = await resolveReferencePaths(projectRoot, repoRoot, system);
+  const available = REFERENCE_KINDS.filter((kind) => references[kind] !== null);
+  if (available.length === 0) return [];
+  const blocks = await referenceContentBlocks(
+    projectRoot,
+    repoRoot,
+    system,
+    references,
+    available
+  );
+  markReferencesSeen(session, system, available, available);
+  return blocks;
 }
 
 async function readDesignTool(
@@ -946,6 +1208,50 @@ async function readDesignSystemGalleryTool(
   };
 }
 
+async function readDesignSystemReferenceTool(
+  projectRoot: string,
+  args: Record<string, unknown>,
+  session: McpSessionState
+): Promise<ToolContentBlock[]> {
+  const system = await resolveGallerySystem(projectRoot, args);
+  if (!SYSTEM_ID_PATTERN.test(system)) {
+    throw new Error(`Sistema de diseño inválido: ${system}.`);
+  }
+  const rawWhich = args.which;
+  if (rawWhich !== undefined && rawWhich !== null && typeof rawWhich !== "string") {
+    throw new Error('which debe ser "all", "desktop" o "mobile".');
+  }
+  const which = typeof rawWhich === "string" && rawWhich.trim() !== "" ? rawWhich.trim() : "all";
+  if (which !== "all" && which !== "desktop" && which !== "mobile") {
+    throw new Error('which debe ser "all", "desktop" o "mobile".');
+  }
+  const repoRoot = repoRootForReferences();
+  const references = await resolveReferencePaths(projectRoot, repoRoot, system);
+  const available = REFERENCE_KINDS.filter((kind) => references[kind] !== null);
+  if (available.length === 0) {
+    throw new Error(
+      `El sistema de diseño "${system}" no tiene imágenes de referencia del shell (design-system/${system}/reference/desktop-shell.png o mobile-shell.png).`
+    );
+  }
+  const requested: ReferenceKind[] = which === "all" ? available : [which];
+  const missing = requested.filter((kind) => references[kind] === null);
+  if (missing.length > 0) {
+    const files = missing.map((kind) => `reference/${kind}-shell.png`).join(" y ");
+    throw new Error(
+      `Falta la imagen de referencia ${files} del sistema de diseño "${system}" (no existe en el proyecto ni en la galería del repo).`
+    );
+  }
+  const blocks = await referenceContentBlocks(
+    projectRoot,
+    repoRoot,
+    system,
+    references,
+    requested
+  );
+  markReferencesSeen(session, system, available, requested);
+  return blocks;
+}
+
 async function projectSystemHasGallery(projectRoot: string, system: string): Promise<boolean> {
   if (!SYSTEM_ID_PATTERN.test(system)) return false;
   try {
@@ -975,6 +1281,32 @@ async function resolveDesignSystemForWrite(
   return null;
 }
 
+async function enforceInstalledProjectSystem(
+  projectRoot: string,
+  slug: string,
+  document: Record<string, unknown>
+): Promise<void> {
+  const system = await resolveDesignSystemForWrite(projectRoot, slug, document);
+  const installed = await listInstalledProjectSystems(projectRoot);
+  if (installed.length === 0) return;
+  if (system !== null && installed.includes(system)) return;
+  const installedList = installed
+    .map((id) => `${id} (design-system/${id}/index.html)`)
+    .join(", ");
+  const projectChoice =
+    installed.length === 1
+      ? `Usá el sistema del proyecto (${installed[0]})`
+      : `Usá uno de los sistemas del proyecto (${installed.join(", ")})`;
+  if (system === null) {
+    throw new Error(
+      `El diseño ${slug} no tiene un sistema de diseño instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedList}. ${projectChoice} y guardá el documento con un sistema del proyecto, o pedile al usuario que cree el diseño en Studio (Nuevo diseño) eligiendo un sistema instalado.`
+    );
+  }
+  throw new Error(
+    `El sistema de diseño "${system}" no está instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedList}. ${projectChoice} o pedile al usuario que instale "${system}" en design-system/${system}/index.html antes de diseñar.`
+  );
+}
+
 async function enforceGalleryRead(
   projectRoot: string,
   slug: string,
@@ -987,6 +1319,26 @@ async function enforceGalleryRead(
   if (!(await projectSystemHasGallery(projectRoot, system))) return;
   throw new Error(
     `La galería del sistema de diseño ${system} (design-system/${system}/index.html) todavía no se leyó completa en esta sesión del MCP. Llamá a studio_context y después a read_design_system_gallery con system "${system}" (o a read_design_system_file con path "index.html") para leer la galería completa de ${system}, y reintentá write_design.`
+  );
+}
+
+async function enforceReferenceRead(
+  projectRoot: string,
+  slug: string,
+  document: Record<string, unknown>,
+  session: McpSessionState
+): Promise<void> {
+  const system = await resolveDesignSystemForWrite(projectRoot, slug, document);
+  if (system === null || !SYSTEM_ID_PATTERN.test(system)) return;
+  const desktop = await projectReferenceExists(projectRoot, system, "desktop");
+  const mobile = await projectReferenceExists(projectRoot, system, "mobile");
+  if (!desktop && !mobile) return;
+  if (session.readReferences.has(normalizeSystemId(system))) return;
+  const files = [desktop ? "desktop-shell.png" : null, mobile ? "mobile-shell.png" : null]
+    .filter((name): name is string => name !== null)
+    .join(" y ");
+  throw new Error(
+    `Las imágenes de referencia del shell del sistema de diseño ${system} (${files} en design-system/${system}/reference/) todavía no se leyeron en esta sesión del MCP. Llamá primero a read_design_system_reference con system "${system}" (which "all") para mirar el sidebar de escritorio y la navegación móvil, y reintentá write_design.`
   );
 }
 
@@ -1043,7 +1395,9 @@ async function writeDesignTool(
   if (!isRecord(document)) {
     throw new Error("document debe ser un objeto JSON.");
   }
+  await enforceInstalledProjectSystem(projectRoot, slug, document);
   await enforceGalleryRead(projectRoot, slug, document, session);
+  await enforceReferenceRead(projectRoot, slug, document, session);
   if (typeof document.name !== "string" || document.name.trim() === "") {
     throw new Error("document.name debe ser un string no vacío.");
   }
@@ -1063,10 +1417,17 @@ async function executeTool(
   name: string,
   args: Record<string, unknown>,
   session: McpSessionState
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown> | ToolContentBlock[]> {
   switch (name) {
-    case "studio_context":
-      return studioContextTool(projectRoot, args);
+    case "studio_context": {
+      const payload = await studioContextTool(projectRoot, args);
+      const referenceBlocks = await studioContextReferenceBlocks(projectRoot, payload, session);
+      if (referenceBlocks.length === 0) return payload;
+      return [
+        { type: "text", text: JSON.stringify(payload, null, 2) },
+        ...referenceBlocks,
+      ];
+    }
     case "read_design":
       return readDesignTool(projectRoot, args);
     case "read_design_file":
@@ -1075,6 +1436,8 @@ async function executeTool(
       return readDesignSystemFileTool(projectRoot, args, session);
     case "read_design_system_gallery":
       return readDesignSystemGalleryTool(projectRoot, args, session);
+    case "read_design_system_reference":
+      return readDesignSystemReferenceTool(projectRoot, args, session);
     case "write_design":
       return writeDesignTool(projectRoot, args, session);
     default:
@@ -1104,6 +1467,7 @@ async function handleToolCall(
   const args = isRecord(rawArgs) ? rawArgs : {};
   try {
     const payload = await executeTool(projectRoot, name, args, session);
+    if (Array.isArray(payload)) return { content: payload };
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }] };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -1255,7 +1619,11 @@ export async function runStudioMcp(options: StudioMcpOptions = {}): Promise<void
     }
     await writeSession();
   };
-  const mcpSession: McpSessionState = { readGalleries: new Set() };
+  const mcpSession: McpSessionState = {
+    readGalleries: new Set(),
+    readReferences: new Set(),
+    seenReferences: new Set(),
+  };
   const usesProcessStreams = !options.input && !options.output;
   await writeSession();
   if (usesProcessStreams) process.once("exit", clearSession);

@@ -7,7 +7,7 @@
 import { Command } from "commander";
 import ora from "ora";
 import chalk from "chalk";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { mkdir, cp, readFile, readdir } from "fs/promises";
 import { join, basename, resolve } from "path";
 import {
@@ -748,6 +748,31 @@ async function copyDesignSystemDashboard(
   await copyTemplate(sourceDir, join(targetParent, app.slug));
 }
 
+async function copyGalleryReference(
+  sourceDir: string,
+  targetDir: string
+): Promise<void> {
+  const referenceSource = join(sourceDir, "reference");
+  try {
+    if (!statSync(referenceSource).isDirectory()) return;
+  } catch {
+    return;
+  }
+  await cp(referenceSource, join(targetDir, "reference"), {
+    recursive: true,
+    filter: (source) => {
+      try {
+        return (
+          statSync(source).isDirectory() ||
+          source.toLowerCase().endsWith(".png")
+        );
+      } catch {
+        return false;
+      }
+    },
+  });
+}
+
 async function copyDesignSystemGallery(
   repoRoot: string,
   systemId: string,
@@ -790,6 +815,7 @@ async function copyDesignSystemGallery(
       if (hasDesignJson) {
         await cp(join(sourceDir, "design.json"), join(targetDir, "design.json"));
       }
+      await copyGalleryReference(sourceDir, targetDir);
       return;
     }
   }
@@ -1133,7 +1159,6 @@ async function runSkillsFlow(
     chalk.dim("  create-specs-from-code — specs desde código existente (/create-specs-from-code)"),
     chalk.dim("  create-prompt — detalla una idea en specs/prompt.md (/create-prompt)"),
     chalk.dim("  create-design-system — galería del sistema de diseño real (/create-design-system)"),
-    chalk.dim("  design/ — dark-luxury, glassmorphism, minimal-dashboard, minimal-light, neo-brutalist, docs-starship + catálogo ui-ux-pro-max (/design-<estilo>; el catálogo requiere Python 3)\n"),
     "",
   ];
 

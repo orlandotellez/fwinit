@@ -913,7 +913,10 @@ describe("studio server", () => {
   });
 
   test("confines design endpoints and keeps read routes method-restricted", async () => {
-    const created = await writeJson("/api/designs", "POST", { name: "Confined Design" });
+    const created = await writeJson("/api/designs", "POST", {
+      name: "Confined Design",
+      designSystem: "md3",
+    });
     const { slug } = (await created.json()) as { slug: string };
     try {
       const traversal = await fetch(
@@ -961,7 +964,7 @@ describe("studio server", () => {
           "content-type": "application/json",
           origin: `http://localhost:${studio.address.port}`,
         },
-        body: JSON.stringify({ name: "Origen OK" }),
+        body: JSON.stringify({ name: "Origen OK", designSystem: "md3" }),
       });
       expect(goodOrigin.status).toBe(201);
       const good = (await goodOrigin.json()) as { slug: string };
@@ -994,6 +997,80 @@ describe("studio server", () => {
     } finally {
       await writeJson(`/api/designs?slug=${slug}`, "DELETE");
     }
+  });
+
+  test("enforces installed project systems when creating designs over HTTP", async () => {
+    const listBefore = (await (await fetch(`${studio.address.url}/api/designs`)).json()) as {
+      designs: Array<{ slug: string }>;
+    };
+    const rejected = await writeJson("/api/designs", "POST", {
+      name: "Landing Cajora",
+      designSystem: "cajora",
+    });
+    expect(rejected.status).toBe(400);
+    const rejectedBody = (await rejected.json()) as { error: string };
+    expect(rejectedBody.error).toContain("cajora");
+    expect(rejectedBody.error).toContain("md3");
+    expect(rejectedBody.error).toContain("mi-cafe");
+
+    const missingSeveral = await writeJson("/api/designs", "POST", { name: "Sin sistema" });
+    expect(missingSeveral.status).toBe(400);
+    const missingSeveralBody = (await missingSeveral.json()) as { error: string };
+    expect(missingSeveralBody.error).toContain("md3");
+    expect(missingSeveralBody.error).toContain("mi-cafe");
+
+    const listAfter = (await (await fetch(`${studio.address.url}/api/designs`)).json()) as {
+      designs: Array<{ slug: string }>;
+    };
+    expect(listAfter.designs.map((entry) => entry.slug)).toEqual(
+      listBefore.designs.map((entry) => entry.slug)
+    );
+
+    const soloRoot = await makeDir("fwinit-studio-solo-");
+    await mkdir(join(soloRoot, "design-system", "md3"), { recursive: true });
+    await writeFile(
+      join(soloRoot, "design-system", "md3", "index.html"),
+      "<!doctype html><html><head><title>MD3</title></head><body>galería</body></html>",
+      "utf8"
+    );
+    const soloStudio = await startStudio({
+      port: 0,
+      projectRoot: soloRoot,
+      home,
+      open: false,
+      version: "9.9.9",
+    });
+    try {
+      const defaultedResponse = await fetch(`${soloStudio.address.url}/api/designs`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "Solo MD3" }),
+      });
+      expect(defaultedResponse.status).toBe(201);
+      const defaulted = (await defaultedResponse.json()) as {
+        slug: string;
+        designSystem: string | null;
+      };
+      expect(defaulted.designSystem).toBe("md3");
+    } finally {
+      await soloStudio.close();
+    }
+
+    const emptyCreatedResponse = await fetch(`${emptyStudio.address.url}/api/designs`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Sin sistemas" }),
+    });
+    expect(emptyCreatedResponse.status).toBe(201);
+    const emptyCreated = (await emptyCreatedResponse.json()) as {
+      slug: string;
+      designSystem: string | null;
+    };
+    expect(emptyCreated.designSystem).toBeNull();
+    await fetch(`${emptyStudio.address.url}/api/designs?slug=${emptyCreated.slug}`, {
+      method: "DELETE",
+      headers: { "content-type": "application/json" },
+    });
   });
 
   test("extends the design catalog with palette tokens and fontFamily", async () => {

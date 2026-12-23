@@ -30,6 +30,27 @@ function gallerySourcePath(id: string): string {
   return join(dir, file);
 }
 
+async function installGallerySystem(
+  root: string,
+  id: string,
+  includeReferences = true
+): Promise<void> {
+  const source = join(REPO_ROOT, "galleries", `${id}-gallery`);
+  const target = join(root, "design-system", id);
+  await mkdir(target, { recursive: true });
+  const html = readdirSync(source).find((name) => /^01-galeria-.*\.html$/.test(name));
+  if (!html) throw new Error(`missing gallery html for ${id}`);
+  await copyFile(join(source, html), join(target, "index.html"));
+  try {
+    await copyFile(join(source, "design.json"), join(target, "design.json"));
+  } catch {}
+  if (!includeReferences) return;
+  await mkdir(join(target, "reference"), { recursive: true });
+  for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
+    await copyFile(join(source, "reference", file), join(target, "reference", file));
+  }
+}
+
 async function makeDir(prefix: string): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   cleaned.push(dir);
@@ -89,10 +110,18 @@ interface ToolCall {
   args: unknown;
 }
 
+interface ToolCallContent {
+  type: string;
+  text?: string;
+  data?: string;
+  mimeType?: string;
+}
+
 interface ToolCallOutcome {
   response: JsonRpcResponse;
   payload: Record<string, unknown> | null;
   text: string;
+  content: ToolCallContent[];
 }
 
 async function callTools(projectRoot: string, calls: ToolCall[]): Promise<ToolCallOutcome[]> {
@@ -102,14 +131,19 @@ async function callTools(projectRoot: string, calls: ToolCall[]): Promise<ToolCa
   );
   return responses.map((response) => {
     const result = response.result as
-      | { content: Array<{ type: string; text: string }>; isError?: boolean }
+      | { content?: ToolCallContent[]; isError?: boolean }
       | undefined;
-    const text = result?.content?.[0]?.text ?? "";
+    const content = result?.content ?? [];
+    const text = content[0]?.text ?? "";
     let payload: Record<string, unknown> | null = null;
-    if (result && !result.isError) {
-      payload = JSON.parse(text) as Record<string, unknown>;
+    if (result && !result.isError && content[0]?.type === "text") {
+      try {
+        payload = JSON.parse(text) as Record<string, unknown>;
+      } catch {
+        payload = null;
+      }
     }
-    return { response, payload, text };
+    return { response, payload, text, content };
   });
 }
 
@@ -192,6 +226,8 @@ describe("studio MCP stdio protocol", () => {
     expect(init.serverInfo).toEqual({ name: "fwinit-studio", version: "1.2.3" });
     expect(init.instructions).toContain("design system");
     expect(init.instructions).toContain("token");
+    expect(init.instructions).toContain("studio_context already returns");
+    expect(init.instructions).toContain("image blocks");
 
     expect(responses[1]).toMatchObject({ jsonrpc: "2.0", id: 2, result: {} });
 
@@ -202,6 +238,7 @@ describe("studio MCP stdio protocol", () => {
       "read_design_file",
       "read_design_system_file",
       "read_design_system_gallery",
+      "read_design_system_reference",
       "studio_context",
       "write_design",
     ]);
@@ -324,9 +361,14 @@ describe("studio MCP tools", () => {
           source: string;
         } | null;
         gallery: { path: string | null; bytes: number | null };
+        installedInProject: boolean;
       }>;
+      projectSystems: string[];
+      recommendedSystem: string | null;
     };
     expect(payload.projectRoot).toBe(root);
+    expect(payload.projectSystems).toEqual(["mi-marca"]);
+    expect(payload.recommendedSystem).toBe("mi-marca");
     expect(payload.projectDesignSystemDoc?.path).toBe("design/system.md");
     expect(payload.projectDesignSystemDoc?.content).toContain("tokens semánticos");
     expect(payload.designs.map((entry) => entry.slug)).toContain(created.slug);
@@ -334,6 +376,7 @@ describe("studio MCP tools", () => {
     const custom = payload.designSystems.find((entry) => entry.id === "mi-marca");
     expect(custom).toBeTruthy();
     expect(custom?.source).toBe("project");
+    expect(custom?.installedInProject).toBe(true);
     expect(custom?.title).toBe("Mi Marca");
     expect(custom?.brief).toBe("Sistema propio de Mi Marca");
     expect(custom?.palette).toContainEqual({ token: "--primary", hex: "#0F766E" });
@@ -346,6 +389,7 @@ describe("studio MCP tools", () => {
 
     const embedded = payload.designSystems.find((entry) => entry.id === "md3");
     expect(embedded?.source).toBe("embedded");
+    expect(embedded?.installedInProject).toBe(false);
     expect(embedded?.palette.length).toBeGreaterThan(0);
     expect(embedded?.responsive).toBeNull();
     expect(embedded?.gallery).toEqual({ path: null, bytes: null });
@@ -353,6 +397,7 @@ describe("studio MCP tools", () => {
     const withSlug = await callTool(root, "studio_context", { slug: created.slug });
     const slugPayload = withSlug.payload as {
       design: { slug: string; name: string; designSystem: string | null };
+      recommendedSystem: string | null;
       designSystem: {
         id: string;
         palette: Array<{ token: string; hex: string }>;
@@ -360,6 +405,7 @@ describe("studio MCP tools", () => {
         files: string[];
       };
     };
+    expect(slugPayload.recommendedSystem).toBe("mi-marca");
     expect(slugPayload.design).toMatchObject({
       slug: created.slug,
       name: "Landing",
@@ -373,6 +419,20 @@ describe("studio MCP tools", () => {
     expect(slugPayload.designSystem.fontFamily).toContain("Inter");
     expect(slugPayload.designSystem.files).toContain("index.html");
     expect(slugPayload.designSystem.files).toContain("design.json");
+  });
+
+  test("studio_context reports no installed project systems and a null recommendation when none exist", async () => {
+    const root = await makeDir("fwinit-mcp-no-systems-");
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      projectSystems: string[];
+      recommendedSystem: string | null;
+      designSystems: Array<{ id: string; installedInProject: boolean }>;
+    };
+    expect(payload.projectSystems).toEqual([]);
+    expect(payload.recommendedSystem).toBeNull();
+    const embedded = payload.designSystems.find((entry) => entry.id === "md3");
+    expect(embedded?.installedInProject).toBe(false);
   });
 
   test("read_design returns document files and the resolved design system context", async () => {
@@ -703,8 +763,90 @@ describe("studio MCP tools", () => {
     expect((bySlug.payload as { system: string }).system).toBe("mi-marca");
   });
 
+  test("write_design rejects a design whose system is not installed in the project without touching the file", async () => {
+    const root = await makeDir("fwinit-mcp-installed-project-");
+    await mkdir(join(root, "design-system", "md3"), { recursive: true });
+    await writeFile(
+      join(root, "design-system", "md3", "index.html"),
+      "<!doctype html><html><head><title>MD3</title></head><body>galería md3</body></html>",
+      "utf8"
+    );
+    const created = await createDesign(root, { name: "Landing Cajora", designSystem: "cajora" });
+    const designPath = join(root, "design", created.slug, "design.json");
+    const before = await readFile(designPath, "utf8");
+    const rejected = await callTool(root, "write_design", {
+      slug: created.slug,
+      document: { name: "Landing Cajora", designSystem: "cajora", blocks: [] },
+    });
+    const result = rejected.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toContain("cajora");
+    expect(result.content[0].text).toContain("md3");
+    expect(result.content[0].text).toContain("design-system/md3/index.html");
+    expect(result.content[0].text).toContain("sistema del proyecto");
+    expect(await readFile(designPath, "utf8")).toBe(before);
+
+    const withoutSystem = await createDesign(root, { name: "Landing sin sistema", designSystem: null });
+    const withoutSystemPath = join(root, "design", withoutSystem.slug, "design.json");
+    const withoutSystemBefore = await readFile(withoutSystemPath, "utf8");
+    const rejectedWithout = await callTool(root, "write_design", {
+      slug: withoutSystem.slug,
+      document: { name: "Landing sin sistema", designSystem: null, blocks: [] },
+    });
+    const withoutResult = rejectedWithout.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(withoutResult.isError).toBe(true);
+    expect(withoutResult.content[0].text).toContain("md3");
+    expect(withoutResult.content[0].text).toContain("sistema del proyecto");
+    expect(withoutResult.content[0].text).toContain("Nuevo diseño");
+    expect(await readFile(withoutSystemPath, "utf8")).toBe(withoutSystemBefore);
+  });
+
+  test("write_design with an installed md3 design still requires the full gallery read first", async () => {
+    const root = await makeDir("fwinit-mcp-md3-project-");
+    await mkdir(join(root, "design-system", "md3"), { recursive: true });
+    await writeFile(
+      join(root, "design-system", "md3", "index.html"),
+      "<!doctype html><html><head><title>MD3</title></head><body>galería md3 completa</body></html>",
+      "utf8"
+    );
+    const created = await createDesign(root, { name: "Landing MD3", designSystem: "md3" });
+    const designPath = join(root, "design", created.slug, "design.json");
+    const before = await readFile(designPath, "utf8");
+    const document = {
+      name: "Landing MD3",
+      designSystem: "md3",
+      blocks: [{ id: "blk-1", type: "heading", text: "Hola" }],
+    };
+    const blocked = await callTool(root, "write_design", { slug: created.slug, document });
+    const blockedResult = blocked.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(blockedResult.isError).toBe(true);
+    expect(blockedResult.content[0].text).toContain("md3");
+    expect(blockedResult.content[0].text).toContain("read_design_system_gallery");
+    expect(await readFile(designPath, "utf8")).toBe(before);
+
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    expect((session[0].payload as { content: string }).content).toContain("galería md3 completa");
+    expect((session[1].payload as { files: string[] }).files).toEqual([
+      "design.json",
+      "index.html",
+      "styles.css",
+    ]);
+  });
+
   test("a system without a gallery file in the project is not blocked and reports no responsive rules", async () => {
-    const root = await seedProject();
+    const root = await makeDir("fwinit-mcp-no-gallery-");
     await mkdir(join(root, "design-system", "sin-galeria"), { recursive: true });
     await writeFile(
       join(root, "design-system", "sin-galeria", "design.json"),
@@ -743,23 +885,301 @@ describe("studio MCP tools", () => {
     expect((missingGallery.response.result as { isError?: boolean }).isError).toBe(true);
   });
 
+  test("studio_context and read_design expose reference shell image paths for project and repo galleries", async () => {
+    const root = await makeDir("fwinit-mcp-references-");
+    await installGallerySystem(root, "md3");
+    const created = await createDesign(root, { name: "Landing MD3", designSystem: "md3" });
+
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      designSystems: Array<{
+        id: string;
+        reference: { desktop: string | null; mobile: string | null };
+      }>;
+    };
+    const md3 = payload.designSystems.find((entry) => entry.id === "md3");
+    expect(md3?.reference).toEqual({
+      desktop: "design-system/md3/reference/desktop-shell.png",
+      mobile: "design-system/md3/reference/mobile-shell.png",
+    });
+    const hig = payload.designSystems.find((entry) => entry.id === "hig");
+    expect(hig?.reference).toEqual({
+      desktop: "galleries/hig-gallery/reference/desktop-shell.png",
+      mobile: "galleries/hig-gallery/reference/mobile-shell.png",
+    });
+
+    const read = await callTool(root, "read_design", { slug: created.slug });
+    const readPayload = read.payload as {
+      designSystem: { reference: { desktop: string | null; mobile: string | null } };
+    };
+    expect(readPayload.designSystem.reference).toEqual({
+      desktop: "design-system/md3/reference/desktop-shell.png",
+      mobile: "design-system/md3/reference/mobile-shell.png",
+    });
+  });
+
+  test("read_design_system_reference returns captions and PNG image blocks for desktop and mobile", async () => {
+    const root = await makeDir("fwinit-mcp-reference-images-");
+    await installGallerySystem(root, "md3");
+
+    const result = await callTool(root, "read_design_system_reference", { system: "md3" });
+    expect(result.response.error).toBeUndefined();
+    const resultPayload = result.response.result as {
+      isError?: boolean;
+      content: ToolCallContent[];
+    };
+    expect(resultPayload.isError).toBeUndefined();
+    const images = result.content.filter((block) => block.type === "image");
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image.mimeType).toBe("image/png");
+      const bytes = Buffer.from(image.data ?? "", "base64");
+      expect(Array.from(bytes.subarray(0, 8))).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+    }
+    const text = result.content
+      .filter((block) => block.type === "text")
+      .map((block) => block.text ?? "")
+      .join(" ");
+    expect(text).toContain("Sidebar de escritorio");
+    expect(text).toContain("Navegación móvil");
+    const desktop = await readFile(
+      join(root, "design-system", "md3", "reference", "desktop-shell.png")
+    );
+    const mobile = await readFile(
+      join(root, "design-system", "md3", "reference", "mobile-shell.png")
+    );
+    expect(images[0].data).toBe(desktop.toString("base64"));
+    expect(images[1].data).toBe(mobile.toString("base64"));
+  });
+
+  test("read_design_system_reference reports a clear error when a requested image is missing", async () => {
+    const root = await makeDir("fwinit-mcp-reference-missing-");
+    await installGallerySystem(root, "md3");
+    await rm(join(root, "design-system", "md3", "reference", "mobile-shell.png"));
+
+    const onlyDesktop = await callTool(root, "read_design_system_reference", {
+      system: "md3",
+      which: "desktop",
+    });
+    expect(onlyDesktop.content.filter((block) => block.type === "image")).toHaveLength(1);
+
+    const missing = await callTool(root, "read_design_system_reference", {
+      system: "md3",
+      which: "mobile",
+    });
+    const missingResult = missing.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(missingResult.isError).toBe(true);
+    expect(missingResult.content[0].text).toContain("mobile-shell.png");
+
+    const noSystem = await callTool(root, "read_design_system_reference", { system: "mi-marca" });
+    const noSystemResult = noSystem.response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(noSystemResult.isError).toBe(true);
+    expect(noSystemResult.content[0].text).toContain("mi-marca");
+  });
+
+  test("studio_context includes shell reference image blocks and satisfies the reference gate", async () => {
+    const root = await makeDir("fwinit-mcp-context-references-");
+    await installGallerySystem(root, "md3");
+    const created = await createDesign(root, { name: "Landing MD3", designSystem: "md3" });
+    const document = {
+      name: "Landing MD3",
+      designSystem: "md3",
+      blocks: [{ id: "blk-1", type: "heading", text: "Hola" }],
+    };
+    const session = await callTools(root, [
+      { id: 1, name: "studio_context", args: {} },
+      { id: 2, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 3, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    const context = session[0];
+    expect(context.response.error).toBeUndefined();
+    expect(context.content[0]?.type).toBe("text");
+    const payload = JSON.parse(context.content[0]?.text ?? "") as {
+      recommendedSystem: string | null;
+    };
+    expect(payload.recommendedSystem).toBe("md3");
+    const images = context.content.filter((block) => block.type === "image");
+    expect(images).toHaveLength(2);
+    for (const image of images) {
+      expect(image.mimeType).toBe("image/png");
+      const bytes = Buffer.from(image.data ?? "", "base64");
+      expect(Array.from(bytes.subarray(0, 8))).toEqual([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+    }
+    const desktop = await readFile(
+      join(root, "design-system", "md3", "reference", "desktop-shell.png")
+    );
+    const mobile = await readFile(
+      join(root, "design-system", "md3", "reference", "mobile-shell.png")
+    );
+    expect(images[0]?.data).toBe(desktop.toString("base64"));
+    expect(images[1]?.data).toBe(mobile.toString("base64"));
+    const captions = context.content
+      .filter((block) => block.type === "text")
+      .slice(1)
+      .map((block) => block.text ?? "")
+      .join(" ");
+    expect(captions).toContain("Sidebar de escritorio");
+    expect(captions).toContain("Navegación móvil");
+    expect(session[2].response.error).toBeUndefined();
+    const written = session[2].payload as { slug: string; files: string[] };
+    expect(written.slug).toBe(created.slug);
+    expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
+  });
+
+  test("studio_context returns only the JSON text block when the project has no reference images", async () => {
+    const root = await seedProject();
+    const context = await callTool(root, "studio_context", {});
+    expect(context.response.error).toBeUndefined();
+    expect(context.content).toHaveLength(1);
+    expect(context.content[0]?.type).toBe("text");
+    expect((context.payload as { recommendedSystem: string | null }).recommendedSystem).toBe(
+      "mi-marca"
+    );
+    expect(context.content.some((block) => block.type === "image")).toBe(false);
+  });
+
+  test("studio_context with slug includes the active design system references when several systems are installed", async () => {
+    const root = await makeDir("fwinit-mcp-context-slug-references-");
+    await installGallerySystem(root, "md3");
+    await installGallerySystem(root, "hig");
+    const created = await createDesign(root, { name: "Landing HIG", designSystem: "hig" });
+    const noSlug = await callTool(root, "studio_context", {});
+    expect(noSlug.content).toHaveLength(1);
+    expect((noSlug.payload as { recommendedSystem: string | null }).recommendedSystem).toBeNull();
+    const withSlug = await callTool(root, "studio_context", { slug: created.slug });
+    const payload = JSON.parse(withSlug.content[0]?.text ?? "") as {
+      recommendedSystem: string | null;
+    };
+    expect(payload.recommendedSystem).toBe("hig");
+    const images = withSlug.content.filter((block) => block.type === "image");
+    expect(images).toHaveLength(2);
+    const desktop = await readFile(
+      join(root, "design-system", "hig", "reference", "desktop-shell.png")
+    );
+    const mobile = await readFile(
+      join(root, "design-system", "hig", "reference", "mobile-shell.png")
+    );
+    expect(images[0]?.data).toBe(desktop.toString("base64"));
+    expect(images[1]?.data).toBe(mobile.toString("base64"));
+  });
+
+  test("write_design rejects until the session views all reference images and succeeds after", async () => {
+    const root = await makeDir("fwinit-mcp-reference-gate-");
+    await installGallerySystem(root, "md3");
+    const created = await createDesign(root, { name: "Landing MD3", designSystem: "md3" });
+    const document = {
+      name: "Landing MD3",
+      designSystem: "md3",
+      blocks: [{ id: "blk-1", type: "heading", text: "Hola" }],
+    };
+    const designPath = join(root, "design", created.slug, "design.json");
+    const before = await readFile(designPath, "utf8");
+
+    const galleryOnly = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    const blocked = galleryOnly[1].response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(blocked.isError).toBe(true);
+    expect(blocked.content[0].text).toContain("md3");
+    expect(blocked.content[0].text).toContain("read_design_system_reference");
+    expect(await readFile(designPath, "utf8")).toBe(before);
+
+    const desktopOnly = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "read_design_system_reference", args: { system: "md3", which: "desktop" } },
+      { id: 3, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    expect(desktopOnly[1].content.filter((block) => block.type === "image")).toHaveLength(1);
+    const stillBlocked = desktopOnly[2].response.result as {
+      isError?: boolean;
+      content: Array<{ text: string }>;
+    };
+    expect(stillBlocked.isError).toBe(true);
+    expect(stillBlocked.content[0].text).toContain("read_design_system_reference");
+    expect(await readFile(designPath, "utf8")).toBe(before);
+
+    const complete = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "read_design_system_reference", args: { system: "md3" } },
+      { id: 3, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    expect(complete[1].content.filter((block) => block.type === "image")).toHaveLength(2);
+    const written = complete[2].payload as { slug: string; files: string[] };
+    expect(written.slug).toBe(created.slug);
+    expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
+  });
+
+  test("write_design is not blocked when the project system has no reference images", async () => {
+    const root = await makeDir("fwinit-mcp-no-references-");
+    await installGallerySystem(root, "md3", false);
+    const created = await createDesign(root, {
+      name: "Landing MD3 sin referencias",
+      designSystem: "md3",
+    });
+    const document = {
+      name: "Landing MD3 sin referencias",
+      designSystem: "md3",
+      blocks: [],
+    };
+    const session = await callTools(root, [
+      { id: 1, name: "read_design_system_gallery", args: { system: "md3" } },
+      { id: 2, name: "write_design", args: { slug: created.slug, document } },
+    ]);
+    const written = session[1].payload as { slug: string; files: string[] };
+    expect(written.slug).toBe(created.slug);
+    expect(written.files).toEqual(["design.json", "index.html", "styles.css"]);
+  });
+
   test("MCP instructions and the connect AGENTS block state the mandatory gallery read rule", async () => {
     const root = await seedProject();
     const responses = await runSession(root, [request(1, "initialize", {})]);
     const instructions = (responses[0].result as { instructions: string }).instructions;
-    for (const needle of ["studio_context", "read_design_system_gallery", "390", "820", "1440", "mobile-first"]) {
+    for (const needle of [
+      "studio_context",
+      "read_design_system_gallery",
+      "read_design_system_reference",
+      "390",
+      "820",
+      "1440",
+      "mobile-first",
+      "projectSystems",
+      "recommendedSystem",
+      "Nuevo diseño",
+    ]) {
       expect(instructions).toContain(needle);
     }
     const agents = renderStudioInstructions();
     for (const needle of [
       "studio_context",
       "read_design_system_gallery",
+      "read_design_system_reference",
       "read_design_system_file",
+      "ya devuelve",
+      "cuenta como vistas",
       "obligatorio",
       "mobile-first",
       "390",
       "820",
       "1440",
+      "projectSystems",
+      "recommendedSystem",
+      "installedInProject",
+      "criterio estético",
+      "Nuevo diseño",
     ]) {
       expect(agents).toContain(needle);
     }

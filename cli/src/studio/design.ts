@@ -373,6 +373,31 @@ export async function readProjectDesignSystems(
   return { found: true, systems };
 }
 
+export async function listInstalledProjectSystems(projectRoot: string): Promise<string[]> {
+  const designRoot = join(projectRoot, "design-system");
+  let entries;
+  try {
+    entries = await readdir(designRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const candidates = entries
+    .filter((entry) => entry.isDirectory() && SLUG_PATTERN.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+  const installed: string[] = [];
+  for (const id of candidates) {
+    try {
+      await readProjectDesignFile(projectRoot, id, "index.html");
+      installed.push(id);
+    } catch (error) {
+      if (error instanceof ProjectDesignPathError) continue;
+      throw error;
+    }
+  }
+  return installed;
+}
+
 export async function buildDesignReport(
   repoRoot: string | null,
   reason?: string,

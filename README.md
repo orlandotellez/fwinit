@@ -333,7 +333,7 @@ mi-proyecto/
 ├── backend/          # API (template elegido — trae su DB: Prisma o EF)
 ├── frontend/         # App (template frontend elegido)
 ├── .gitignore        # .atl/ · odd  (.opencode/, .pi/ y .agents/ SÍ se versionan)
-├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system + biblioteca de diseño)
+├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system)
 ├── .pi/              # Mismo bundle para Pi y Gentle Shell (skills + prompt templates)
 ├── .agents/          # Mismo bundle para Freebuff y agentes Agent Skills
 ├── README.md         # Cómo correr backend y frontend
@@ -400,82 +400,15 @@ El único template que pide una identidad propia es Flutter: `fwinit flutter mi-
 
 ## Skills de opencode
 
-Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, `.opencode/skills/create-design-system`, sus comandos y la biblioteca de diseño completa:
+Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, `.opencode/skills/create-design-system` y sus comandos:
 
 - `/create-prompt <idea>` **detalla tu idea antes de generar las specs**. Toma una descripción suelta (`una tienda de floristería`) y escribe `specs/prompt.md`: el prompt módulo por módulo que escribirías a mano, con pantallas, reglas de negocio, endpoints, modelo de datos y requisitos no funcionales. Las decisiones que tu idea no define van marcadas `[PENDIENTE]` para que las revises. Después `/create-specs` lo consume.
 - `/create-specs <descripción>` genera la carpeta `specs/` solo con documentación: `specs/docs/` (documentación general y el PRD en `03-requisitos-del-producto.md`) y `specs/modules/` con los módulos `backend/`, `db/` y `frontend/` en detalle. No crea tasks.
 - `/create-specs-from-code` hace lo mismo pero sobre un proyecto que **ya existe**: lee el código real y documenta lo que hay. Cada entidad, endpoint, pantalla y tabla queda con su path, y `tasks/` contiene la deuda y los huecos que encuentra (tests faltantes, validación ausente, endpoints sin auth). No inventa nada.
 - `/create-specs` **rutea solo**: si el proyecto ya tiene código con historia de git, pregunta cuál de las dos querés. Si es un scaffold recién generado, va directo a modo proyecto nuevo.
 - `/create-design-system [slug]` lee el diseño real de un proyecto Astro, Flutter, React Native o Tauri (tokens, tema, componentes y pantallas) y genera o actualiza `design-system/<slug>/index.html` + `design.json` con su galería autocontenida. Se ve en la pestaña **Design** del studio como "Este proyecto".
-- `skills/design/` — biblioteca de diseño: 6 estilos curados listos para usar — `dark-luxury`, `docs-starship`, `minimal-dashboard`, `minimal-light`, `neo-brutalist` y `glassmorphism` (cada uno con su `SKILL.md` y `DESIGN.md`) — más el catálogo search-driven `ui-ux-pro-max/`.
-- `/design` y `/design-<estilo>` — comandos para aplicar un sistema de diseño: cargan la skill elegida y leen automáticamente el design system del proyecto en `specs/frontend/02-design.md`.
-- `skills/design/ui-ux-pro-max/` — **catálogo de diseño search-driven** (79 estilos, 192 paletas, 74 pares tipográficos, 119 guidelines de UX, 25 tipos de gráfico y 22 stacks). Se activa sola por descripción — o con `/design-ui-ux-pro-max` — y consulta su base local offline; genera un design system completo (`MASTER.md`) o responde consultas puntuales de UX/accesibilidad. Requiere Python 3 (solo stdlib, sin pip ni red).
 - La db se documenta en `specs/db/` (schemas por entidad, enums y use-cases) aunque la implementación viva en el template backend.
 - Los templates y los proyectos traen `.gitignore` que excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` se versionan: las skills, los commands y el design system viajan con el repo para que todo el equipo los tenga.
-
-### Biblioteca de skills de diseño
-
-El repo es la fuente de verdad de **skills de diseño** para opencode, una por estilo, listas para usar en cualquier proyecto:
-
-```
-skills/design/
-├── dark-luxury/       # Oscuro premium: negro cálido, acentos dorados/plata, grano, glow
-├── minimal-dashboard/ # UI funcional densa: paneles admin, POS, back-office (no es estilo de página)
-├── minimal-light/     # Light minimal: blanco, whitespace generoso, un acento
-├── neo-brutalist/     # Brutalista: sombras duras, bordes gruesos negros, colores vivos
-├── glassmorphism/     # Cristal: paneles translúcidos con blur, fondos aurora
-├── docs-starship/     # Docs: sitios de documentación, catálogos y landings técnicas (negro azulado, un acento eléctrico, doble tema)
-├── ui-ux-pro-max/     # Catálogo search-driven + motor Python (no es un estilo fijo: se consulta)
-└── commands/          # /design, /design-<estilo> y /design-ui-ux-pro-max (cargar skill + leer specs/frontend/02-design.md)
-```
-
-Cada una es una carpeta con `SKILL.md` (frontmatter + reglas y triggers de activación, inglés + español) y `DESIGN.md` (paleta, tipografía y especificación completa). Están registradas globalmente en `~/.config/opencode/opencode.json` vía `skills.paths`, así que al pedir un estilo ("hacelo dark luxury", "estilo brutalista", "efecto vidrio"...) la skill correspondiente se carga sola, en cualquier proyecto.
-
-**Cobertura total**: cada skill declara un contrato normativo — el estilo se aplica a la **aplicación completa**: páginas públicas, landing y panel administrativo/privado, sin excepción. Si pedís un estilo y alguna vista queda sin aplicarlo, es un defecto; exígile al agente que cubra toda la app antes de dar la tarea por terminada.
-
-Para sumar un estilo nuevo: creá la carpeta `skills/design/<estilo>/` con su `SKILL.md` (mismo nombre de carpeta en el frontmatter `name`, `description` con triggers distintivos en inglés y español), su `DESIGN.md` y un command `skills/design/commands/design-<estilo>.md`, reiniciá opencode y listo.
-
-### Catálogo de diseño search-driven (`ui-ux-pro-max`)
-
-Además de los 6 estilos curados de `skills/design/`, y **dentro de esa misma carpeta**, el repo vendoriza el catálogo **ui-ux-pro-max**: una base de datos consultable con 79 estilos, 192 paletas de producto, 74 pares tipográficos, 119 guidelines de UX, 105 iconos, 25 tipos de gráfico y guías de 22 stacks.
-
-```
-skills/design/ui-ux-pro-max/
-├── SKILL.md      # contrato de uso, prioridades y workflow de consulta
-├── scripts/      # motor de búsqueda (Python 3, solo stdlib, offline)
-├── data/         # el catálogo: CSVs de estilos, colores, fuentes, UX, stacks
-├── references/   # quick-reference.md (119 guidelines) y pro-rules.md (checklist de entrega)
-└── NOTICE.md     # procedencia y licencia del upstream (MIT)
-```
-
-Viaja dentro de la biblioteca de diseño, así que se activa como el resto de la familia: con `/design-ui-ux-pro-max` o por su `description`. Sirve para dos cosas — **generar un design system** para una página o proyecto (`--design-system`, con diales opcionales de varianza, movimiento y densidad) y **responder consultas puntuales** (`--domain ux`, `--domain color`, `--stack nextjs`...). Cuando el proyecto ya eligió uno de los 6 estilos curados, esa skill tiene prioridad; el catálogo es para lo que no cubren.
-
-Es la única skill del bundle con un runtime propio: **Python 3, solo librería estándar, sin red**. Si no hay `python3` en la máquina, el `SKILL.md` le indica al agente degradar a su tabla de defaults y decirlo explícitamente en vez de inventar resultados. El upstream es [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (MIT); ver `NOTICE.md` para la revisión vendorizada.
-
-### Comandos `/design`
-
-Para aplicar un sistema de diseño a un estilo concreto:
-
-- `/design` — pregunta qué estilo querés aplicar y lo carga.
-- `/design-dark-luxury`, `/design-minimal-dashboard`, `/design-minimal-light`, `/design-neo-brutalist`, `/design-glassmorphism`, `/design-docs-starship` — cargan directamente la skill del estilo. `minimal-dashboard` es el único que **no** es un estilo de página: es UI funcional densa para paneles admin, POS y back-office, y su propia skill descarta landings y páginas de marketing (usá `dark-luxury` para eso).
-- `/design-ui-ux-pro-max` — carga el **catálogo search-driven** en vez de un estilo fijo: busca el estilo por nombre o por tipo de producto, genera el design system completo, o responde una consulta puntual de UX/accesibilidad. Requiere Python 3.
-
-Todos leen automáticamente el design system del proyecto (`specs/frontend/02-design.md`) y lo usan como fuente de verdad (accent, paleta, tipografía, componentes); si el archivo no existe, usan los defaults de la skill y avisan. Cualquier texto después del comando se pasa como contexto extra (ej. `/design-dark-luxury rehacé el header`).
-
-Los commands viven en `skills/design/commands/`, viajan a `.opencode/commands/` en cada proyecto generado (la CLI los copia al hacer scaffold) y también se pueden instalar globalmente en `~/.config/opencode/command/` para que funcionen en cualquier proyecto sin re-scaffold. Reiniciá opencode después de agregar o modificar un command.
-
-### Sistema de tokens de diseño
-
-Cada skill de diseño distingue **invariantes del sistema** (protectores, no negociables: base, superficies, textos, bordes) de **un único token de marca**: el `accent`. Todos los valores derivados del accent (hover, glows, bordes accent, sombras) se **computan por fórmula** desde ese único input — así un proyecto puede traer su color sin romper la armonía del estilo.
-
-Resolución del accent (en orden):
-
-1. **Override en el prompt** — `/dark-luxury accent #42b872`.
-2. **Design system del proyecto** — el token `accent` en `specs/frontend/02-design.md` (generado por `/create-specs`).
-3. **Tokens del framework** — `tailwind.config` / variables CSS existentes.
-4. **Default del sistema** — `#d4a03c`.
-
-El modelo aplica guardrails (base oscura con luminancia < 15%, texto con contraste AA); si un valor entrante los viola, la skill lo ajusta al rango válido y lo avisa, en vez de romper el sistema. `dark-luxury` ya implementa esto; el resto de la biblioteca lo adopta en iteraciones siguientes.
 
 ### Uso Directo (sin CLI)
 
@@ -498,14 +431,6 @@ fwinit/
 │   ├── create-specs/           # Skill embebida en los proyectos generados
 │   ├── create-prompt/          # Detalla una idea de proyecto nuevo en specs/prompt.md
 │   ├── create-design-system/   # Galería del sistema de diseño real del proyecto
-│   └── design/                 # Biblioteca de skills de diseño (registrada vía skills.paths)
-│       ├── dark-luxury/
-│       ├── minimal-dashboard/
-│       ├── minimal-light/
-│       ├── neo-brutalist/
-│       ├── glassmorphism/
-│       ├── docs-starship/
-│       └── commands/    # /design y /design-<estilo>
 ├── templates/           # Templates clasificados por capa (metadata "layer")
 │   ├── ASPNET/          # API ASP.NET Core + Clean Architecture (backend)
 │   ├── EXPRESS/         # API Express + Prisma + TypeScript (backend)
