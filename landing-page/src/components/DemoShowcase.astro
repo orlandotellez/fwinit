@@ -1,0 +1,175 @@
+---
+import { Maximize2, X } from 'lucide-astro';
+
+const demo = {
+  src: '/demo/fwinit-demo.gif',
+  width: 920,
+  height: 797,
+  alt: 'Flujo completo de Crear proyecto en fwinit: alcance, backend, frontend, sistema de diseño, dashboard, skills y resumen',
+};
+---
+
+<div class="demo" data-demo-showcase>
+  <button
+    type="button"
+    class="demo__shot"
+    data-demo-open
+    aria-label="Ver la demo en grande"
+  >
+    <img
+      class="demo__img"
+      src={demo.src}
+      width={demo.width}
+      height={demo.height}
+      alt={demo.alt}
+      decoding="async"
+    />
+    <span class="demo__hint" aria-hidden="true">
+      <Maximize2 size={12} stroke-width={1.75} aria-hidden="true" focusable="false" />
+      Tocá para ampliar
+    </span>
+  </button>
+</div>
+
+<dialog class="demo-modal" data-demo-modal aria-label="Demo de fwinit en grande">
+  <div class="demo-modal__inner">
+    <button type="button" class="demo-modal__close" data-demo-close aria-label="Cerrar demo">
+      <X size={18} stroke-width={1.75} aria-hidden="true" focusable="false" />
+    </button>
+    <img
+      class="demo-modal__img"
+      src={demo.src}
+      width={demo.width}
+      height={demo.height}
+      alt={demo.alt}
+    />
+  </div>
+</dialog>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-demo-showcase]');
+  const modal = document.querySelector<HTMLDialogElement>('[data-demo-modal]');
+
+  if (root && modal) {
+    const opener = root.querySelector<HTMLElement>('[data-demo-open]');
+    opener?.addEventListener('click', () => {
+      if (typeof modal.showModal === 'function') modal.showModal();
+      else modal.setAttribute('open', '');
+    });
+    modal.querySelector('[data-demo-close]')?.addEventListener('click', () => modal.close());
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) modal.close();
+    });
+    modal.addEventListener('close', () => opener?.focus());
+  }
+</script>
+
+<style>
+  .demo {
+    width: 100%;
+  }
+
+  .demo__shot {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: zoom-in;
+    border-radius: var(--shape-m);
+    overflow: hidden;
+  }
+
+  .demo__img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--shape-m);
+  }
+
+  .demo__shot:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 3px;
+  }
+
+  .demo__hint {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--shape-full);
+    background: color-mix(in srgb, var(--surface) 82%, transparent);
+    color: var(--on-surface);
+    font-size: var(--text-label-small);
+    opacity: 0;
+    transition: opacity 150ms ease;
+    pointer-events: none;
+  }
+
+  .demo__shot:hover .demo__hint,
+  .demo__shot:focus-visible .demo__hint {
+    opacity: 1;
+  }
+
+  .demo-modal {
+    margin: auto;
+    width: auto;
+    max-width: 96vw;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .demo-modal::backdrop {
+    background: rgb(0 0 0 / 0.8);
+  }
+
+  .demo-modal__inner {
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+
+  .demo-modal__close {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid color-mix(in srgb, var(--outline-variant) 80%, transparent);
+    border-radius: var(--shape-full);
+    background: var(--surface-container);
+    color: var(--on-surface);
+    cursor: pointer;
+  }
+
+  .demo-modal__close:hover {
+    border-color: var(--primary);
+  }
+
+  .demo-modal__img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(96vw, 1500px);
+    max-height: 92vh;
+    object-fit: contain;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .demo__hint {
+      transition: none;
+    }
+  }
+</style>

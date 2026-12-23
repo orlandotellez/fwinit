@@ -2,7 +2,7 @@
 import { ArrowRight, ArrowUpRight } from 'lucide-astro';
 import AsciiLogo from '../components/AsciiLogo.astro';
 import InstallTabs from '../components/InstallTabs.astro';
-import TerminalPanel from '../components/TerminalPanel.astro';
+import DemoShowcase from '../components/DemoShowcase.astro';
 import { packageManagers, site } from '../data/site';
 ---
 
@@ -46,7 +46,7 @@ import { packageManagers, site } from '../data/site';
     </div>
 
     <div class="hero__panel">
-      <TerminalPanel />
+      <DemoShowcase />
     </div>
   </div>
 </section>
@@ -55,6 +55,7 @@ import { packageManagers, site } from '../data/site';
   .hero {
     padding-block: calc(var(--header-height) + var(--space-2xl)) var(--space-3xl);
     border-bottom: 1px solid color-mix(in srgb, var(--outline-variant) 55%, transparent);
+    overflow-x: clip;
   }
 
   .hero__grid {
@@ -172,12 +173,19 @@ import { packageManagers, site } from '../data/site';
 
   .hero__panel {
     min-width: 0;
+    margin-right: calc(
+      -1 * (var(--container-pad) + max(0px, (100vw - var(--container)) / 2))
+    );
   }
 
   @media (max-width: 1024px) {
     .hero__grid {
       grid-template-columns: minmax(0, 1fr);
       gap: var(--space-lg);
+    }
+
+    .hero__panel {
+      margin-right: 0;
     }
 
     .hero__title {
