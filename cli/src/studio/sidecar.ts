@@ -149,12 +149,3 @@ export function parseSidecarArgs(argv: string[]): DesktopStudioOptions {
   }
   return options;
 }
-
-if ((import.meta as ImportMeta & { main?: boolean }).main === true) {
-  const options = parseSidecarArgs(process.argv.slice(2));
-  runDesktopStudio(options).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`fwinit studio sidecar: ${message}\n`);
-    process.exit(1);
-  });
-}

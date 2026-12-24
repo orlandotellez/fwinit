@@ -1,6 +1,6 @@
 {
   "name": "fwinit",
-  "version": "2.1.5",
+  "version": "2.1.6",
   "description": "CLI para crear proyectos desde templates",
   "type": "module",
   "bin": {
@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "prepublishOnly": "chmod +x dist/index.js",
-    "build:sidecar": "bun build --compile --outfile dist-sidecar/fwinit-studio src/studio/sidecar.ts",
+    "build:sidecar": "bun build --compile --outfile dist-sidecar/fwinit-studio src/studio/sidecar-entry.ts",
     "sidecar:smoke": "bun run scripts/sidecar-smoke.ts"
   },
   "dependencies": {
