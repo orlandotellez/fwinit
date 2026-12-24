@@ -1,3 +1,4 @@
+// Mensajes de error reutilizables de la API.
 export const ErrorMessages = {
   BAD_REQUEST: "Invalid request",
   UNAUTHORIZED: "Authentication required",

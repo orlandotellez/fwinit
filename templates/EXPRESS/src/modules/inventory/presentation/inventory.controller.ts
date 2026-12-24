@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de inventario: valida la request y llama al servicio.
 import type { Request, Response } from "express"
 import { createInventoryService } from "../application/inventory.service.ts"
 import { InventoryRepository } from "../infrastructure/inventory.drizzle.repository.ts"

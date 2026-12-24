@@ -1,3 +1,4 @@
+// Fakes de errores de PostgreSQL con la forma real de DrizzleQueryError.
 /**
  * These fakes reproduce the REAL shape `drizzle-orm` 1.0.0-rc.4 produces on a constraint
  * violation: the driver's error (the pg `DatabaseError` that carries the SQLSTATE `code`

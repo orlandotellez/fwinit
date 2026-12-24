@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo services.
 ### 1. List services
 GET http://localhost:3000/services
 Cookie: access_token=REPLACE_WITH_ACCESS_TOKEN

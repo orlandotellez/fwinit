@@ -1,3 +1,4 @@
+// DTOs zod del módulo de usuarios: validación y normalización de entrada.
 import { z } from "zod"
 
 export const CreateUserDtoSchema = z.object({

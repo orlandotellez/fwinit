@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo roles.
 ### 1. List roles (admin only)
 GET http://localhost:3000/roles
 Cookie: access_token=REPLACE_WITH_ACCESS_TOKEN

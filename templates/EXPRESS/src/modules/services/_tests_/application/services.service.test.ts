@@ -1,3 +1,4 @@
+// Tests del servicio de aplicación de servicios.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { NotFoundError } from "../../../../core/errors/AppError.ts"

@@ -28,12 +28,14 @@ export const TECH_BADGES: Record<string, Badge> = {
   drizzle: { key: "drizzle", glyph: "∴", ascii: "DRZ", label: "Drizzle", color: "#C5F74F" },
   express: { key: "express", glyph: "◇", ascii: "EXP", label: "Express", color: "#B8C2CC" },
   fastify: { key: "fastify", glyph: "➤", ascii: "FST", label: "Fastify", color: "#4C8DFF" },
+  axum: { key: "axum", glyph: "◆", ascii: "AXM", label: "Axum", color: "#F74C00" },
 };
 
 const TEMPLATE_BADGE_SEEDS: Record<string, BadgeSeed> = {
   aspnet: { key: "dotnet", glyph: "◆", ascii: "DOT", color: "#8B5CF6" },
   express: { key: "express", glyph: "◇", ascii: "EXP", color: "#B8C2CC" },
   fastify: { key: "fastify", glyph: "➤", ascii: "FST", color: "#4C8DFF" },
+  axum: { key: "axum", glyph: "◆", ascii: "AXM", color: "#F74C00" },
   "nodejs-vanilla": { key: "node", glyph: "⬡", ascii: "NOD", color: "#5FA04E" },
   astro: { key: "astro", glyph: "✦", ascii: "AST", color: "#FF5D01" },
   tauri: { key: "tauri", glyph: "◈", ascii: "TAU", color: "#FFC131" },

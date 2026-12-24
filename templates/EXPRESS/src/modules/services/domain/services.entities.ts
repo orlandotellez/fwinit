@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de servicios.
 export interface IServiceEntity {
   id: string
   name: string

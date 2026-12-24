@@ -1,3 +1,4 @@
+// DTOs zod del módulo de productos: validación y normalización de entrada.
 import { z } from "zod"
 
 export const CreateProductDtoSchema = z.object({

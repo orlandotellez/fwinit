@@ -1,3 +1,4 @@
+// Middleware/error handler global que traduce errores al envelope {code,message}.
 import type { NextFunction, Request, Response } from "express"
 import { ZodError, z } from "zod"
 import { AppError } from "../core/errors/AppError.ts"

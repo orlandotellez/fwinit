@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de roles: valida la request y llama al servicio.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { IdParamsSchema } from "@/core/validation/schemas"
 import { createRoleService } from "../application/roles.service"

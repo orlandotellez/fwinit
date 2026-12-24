@@ -1,3 +1,4 @@
+// Servicio de aplicación de inventario: reglas y orquestación de casos de uso.
 import type { CreateMovementData } from "../domain/inventory.entities"
 import type { IInventoryMovementListResponse, IInventoryMovementResponse, ILowStockProduct } from "../domain/inventory.types"
 import type { IInventoryRepository } from "../domain/inventory.interface"

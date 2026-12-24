@@ -1,3 +1,4 @@
+// Guards de autenticación y autorización: validan el token, el usuario activo y el rol.
 import type { NextFunction, Request, Response } from "express"
 import { ForbiddenError, UnauthorizedError } from "../../../../core/errors/AppError.ts"
 import type { IAuthRepository } from "../../domain/auth.interface.ts"

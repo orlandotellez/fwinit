@@ -1,3 +1,4 @@
+// Registro central de routers de todos los módulos bajo sus prefijos.
 import type { Express } from "express"
 import { authRoutes } from "../modules/auth/presentation/auth.routes.ts"
 import { rolesRoutes } from "../modules/roles/presentation/roles.routes.ts"

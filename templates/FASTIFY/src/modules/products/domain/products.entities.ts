@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de productos.
 export interface IProductEntity {
   id: string
   barcode: string | null

@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de inventario y guards aplicados.
 import { Router } from "express"
 import { inventoryController } from "./inventory.controller.ts"
 import { authGuard } from "../../auth/application/common/auth.guard.ts"

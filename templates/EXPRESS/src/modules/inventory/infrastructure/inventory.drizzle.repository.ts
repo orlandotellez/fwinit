@@ -1,3 +1,4 @@
+// Repositorio Drizzle del módulo de inventario: consultas y persistencia en PostgreSQL.
 import { randomUUID } from "node:crypto"
 import { and, asc, count, desc, eq, isNull, lte } from "drizzle-orm"
 import { db } from "../../../db/index.ts"

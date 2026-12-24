@@ -1,3 +1,4 @@
+// Registro central de routers de todos los módulos bajo sus prefijos.
 import type { FastifyInstance } from "fastify"
 import { authRoutes } from "@/modules/auth/presentation/auth.routes"
 import { rolesRoutes } from "@/modules/roles/presentation/roles.routes"

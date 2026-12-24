@@ -1,3 +1,4 @@
+// Tests del servicio de aplicación de autenticación.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { UnauthorizedError } from "../../../../core/errors/AppError.ts"

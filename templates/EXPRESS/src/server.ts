@@ -1,3 +1,4 @@
+// Arranque del servidor HTTP y registro del apagado ordenado.
 import { buildApp } from "./app.ts"
 import { env } from "./config/env.ts"
 import { logger } from "./config/logger.ts"

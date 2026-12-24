@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de productos: valida la request y llama al servicio.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { IdParamsSchema } from "@/core/validation/schemas"
 import { createProductService } from "../application/products.service"

@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de inventario: valida la request y llama al servicio.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { createInventoryService } from "../application/inventory.service"
 import { InventoryRepository } from "../infrastructure/inventory.drizzle.repository"

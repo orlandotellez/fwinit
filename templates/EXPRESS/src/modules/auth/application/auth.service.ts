@@ -1,3 +1,4 @@
+// Servicio de aplicación de autenticación: reglas y orquestación de casos de uso.
 import { UnauthorizedError } from "../../../core/errors/AppError.ts"
 import { normalizeEmail } from "../../../core/validation/normalize.ts"
 import type { IAuthRepository } from "../domain/auth.interface.ts"

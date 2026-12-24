@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de autenticación y guards aplicados.
 import { Router } from "express"
 import { rateLimit } from "express-rate-limit"
 import { authController } from "./auth.controller.ts"

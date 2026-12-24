@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de roles: valida la request y llama al servicio.
 import type { Request, Response } from "express"
 import { IdParamsSchema } from "../../../core/validation/schemas.ts"
 import { createRoleService } from "../application/roles.service.ts"

@@ -1,3 +1,4 @@
+// Configuración de Vitest para tests unitarios e integración.
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 

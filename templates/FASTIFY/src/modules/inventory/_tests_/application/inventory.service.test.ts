@@ -1,3 +1,4 @@
+// Tests del servicio de aplicación de inventario.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { createInventoryService } from "../../application/inventory.service"

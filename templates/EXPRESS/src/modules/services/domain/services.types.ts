@@ -1,3 +1,4 @@
+// Tipos de respuesta HTTP del módulo de servicios.
 export interface IServiceResponse {
   id: string
   name: string

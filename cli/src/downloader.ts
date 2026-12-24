@@ -106,6 +106,7 @@ const COPY_EXCLUDED_DIRS = new Set([
   ".atl",
   "node_modules",
   "build",
+  "target",
 ]);
 
 export async function copyTemplate(
@@ -134,6 +135,8 @@ async function cleanTemplate(dir: string): Promise<void> {
     // Cada proyecto Flutter instala su propio árbol de dependencias, igual
     // que con los lock files de npm.
     "pubspec.lock",
+    // Cargo genera el lock con el nombre del paquete del proyecto.
+    "Cargo.lock",
   ];
 
   for (const file of lockFiles) {
@@ -187,6 +190,16 @@ async function substituteNodejs(
     await writeFile(packageJsonPath, JSON.stringify(pkg, null, 2) + "\n");
   } catch {
     // package.json no encontrado o inválido, saltar
+  }
+
+  // Cargo.toml (Rust): reemplazar el nombre del paquete
+  const cargoTomlPath = join(dir, "Cargo.toml");
+  try {
+    const content = await readFile(cargoTomlPath, "utf-8");
+    const replaced = content.replace(/^name = "[^"]*"/m, `name = "${projectName}"`);
+    await writeFile(cargoTomlPath, replaced);
+  } catch {
+    // Cargo.toml no encontrado, saltar
   }
 
   // app.json (Expo/React Native): reemplazar name, slug y scheme

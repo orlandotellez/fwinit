@@ -78,6 +78,7 @@ function positionOf(step: FlowStepId): number {
 const OWN_TOOLCHAIN: ReadonlySet<TemplateRuntime> = new Set([
   "dotnet",
   "flutter",
+  "rust",
 ]);
 
 function usesPackageManager(runtime: TemplateRuntime): boolean {

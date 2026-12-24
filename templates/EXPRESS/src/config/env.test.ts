@@ -1,3 +1,4 @@
+// Tests de validación y defaults del esquema de entorno.
 import { expect, test } from "vitest"
 import { createEnvSchema } from "./env.ts"
 

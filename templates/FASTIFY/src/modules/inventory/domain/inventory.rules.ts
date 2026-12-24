@@ -1,3 +1,4 @@
+// Reglas de dominio de inventario.
 import { BadRequestError, ConflictError } from "@/core/errors/AppError"
 import type { MovementType } from "./inventory.entities"
 

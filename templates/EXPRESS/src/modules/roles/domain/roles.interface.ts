@@ -1,3 +1,4 @@
+// Contrato del repositorio del dominio de roles.
 import type { CreateRoleData, IRoleEntity, UpdateRoleData } from "./roles.entities.ts"
 
 export interface IListRolesParams {

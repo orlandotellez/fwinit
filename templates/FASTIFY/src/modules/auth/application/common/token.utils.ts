@@ -1,3 +1,4 @@
+// Firma, verificación y expiración de JWT de acceso y refresh.
 import { randomUUID } from "node:crypto"
 import jwt from "jsonwebtoken"
 import { env } from "@/config/env"

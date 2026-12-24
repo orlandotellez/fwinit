@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de productos y guards aplicados.
 import type { FastifyInstance, FastifyPluginOptions } from "fastify"
 import { validateIdParams } from "@/core/validation/schemas"
 import { productsController } from "./products.controller"

@@ -1,3 +1,4 @@
+// Servicio de aplicación de productos: reglas y orquestación de casos de uso.
 import { ConflictError, NotFoundError } from "../../../core/errors/AppError.ts"
 import { isUniqueViolation } from "../../../core/errors/db-errors.ts"
 import type { CreateProductData, UpdateProductData } from "../domain/products.entities.ts"

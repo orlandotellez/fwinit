@@ -1,3 +1,4 @@
+// Contrato del repositorio del dominio de servicios.
 import type { CreateServiceData, IServiceEntity, UpdateServiceData } from "./services.entities.ts"
 
 export interface IListServicesParams {

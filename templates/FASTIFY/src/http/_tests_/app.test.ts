@@ -1,3 +1,4 @@
+// Tests HTTP de integración de la app: errores, 404, UUID inválido, CORS y rate limit.
 import { afterAll, expect, test } from "vitest"
 import Fastify from "fastify"
 import { buildApp } from "@/app"

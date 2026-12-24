@@ -1,3 +1,4 @@
+// Seed de desarrollo: roles admin/staff, usuarios de ejemplo y productos iniciales.
 import { randomUUID } from "node:crypto"
 import { sql } from "drizzle-orm"
 import { db } from "../db/index.ts"

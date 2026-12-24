@@ -1,3 +1,4 @@
+// Contrato del repositorio del dominio de productos.
 import type { CreateProductData, IProductEntity, UpdateProductData } from "./products.entities"
 
 export interface IListProductsParams {

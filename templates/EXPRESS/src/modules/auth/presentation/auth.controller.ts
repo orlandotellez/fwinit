@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de autenticación: valida la request y llama al servicio.
 import type { Request, Response } from "express"
 import { createAuthService } from "../application/auth.service.ts"
 import { AuthRepository } from "../infrastructure/auth.drizzle.repository.ts"

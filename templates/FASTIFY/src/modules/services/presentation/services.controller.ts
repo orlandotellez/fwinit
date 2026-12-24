@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de servicios: valida la request y llama al servicio.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { IdParamsSchema } from "@/core/validation/schemas"
 import { createServiceService } from "../application/services.service"

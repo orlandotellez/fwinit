@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo inventory.
 ### 1. List inventory movements
 GET http://localhost:3000/inventory/movements
 Cookie: access_token=REPLACE_WITH_ACCESS_TOKEN

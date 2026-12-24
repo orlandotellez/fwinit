@@ -1,3 +1,4 @@
+// Apagado ordenado con guard de doble señal y timeout forzado.
 import type { FastifyInstance } from "fastify"
 import { logger } from "./logger"
 import { db } from "@/db"

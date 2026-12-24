@@ -1,3 +1,4 @@
+// Tests de detección de errores unique/FK envueltos por Drizzle.
 import { expect, test } from "vitest"
 import { isForeignKeyViolation, isUniqueViolation } from "../db-errors.ts"
 import { makeForeignKeyViolation, makeUniqueViolation } from "../../../tests/fakes.ts"

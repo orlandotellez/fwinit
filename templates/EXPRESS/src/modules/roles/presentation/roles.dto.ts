@@ -1,3 +1,4 @@
+// DTOs zod del módulo de roles: validación y normalización de entrada.
 import { z } from "zod"
 
 export const CreateRoleDtoSchema = z.object({

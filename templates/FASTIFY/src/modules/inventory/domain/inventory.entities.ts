@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de inventario.
 export type MovementType = "entrada" | "salida" | "ajuste"
 
 export interface IInventoryMovementEntity {

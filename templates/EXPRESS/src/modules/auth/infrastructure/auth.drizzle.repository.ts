@@ -1,3 +1,4 @@
+// Repositorio Drizzle del módulo de autenticación: consultas y persistencia en PostgreSQL.
 import { randomUUID } from "node:crypto"
 import { and, eq, isNull } from "drizzle-orm"
 import { db } from "../../../db/index.ts"

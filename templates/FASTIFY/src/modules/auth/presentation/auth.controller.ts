@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de autenticación: valida la request y llama al servicio.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { createAuthService } from "../application/auth.service"
 import { AuthRepository } from "../infrastructure/auth.drizzle.repository"

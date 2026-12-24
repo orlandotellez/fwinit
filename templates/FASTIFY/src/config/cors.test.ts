@@ -1,3 +1,4 @@
+// Tests del parseo de orígenes CORS.
 import { expect, test } from "vitest"
 import { parseCorsOrigins } from "./cors"
 

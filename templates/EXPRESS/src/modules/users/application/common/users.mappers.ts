@@ -1,3 +1,4 @@
+// Mappers de respuesta del módulo de usuarios.
 import type { IUserEntity } from "../../domain/users.entities.ts"
 import type { IUserResponse } from "../../domain/users.types.ts"
 

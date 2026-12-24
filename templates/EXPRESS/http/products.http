@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo products.
 ### 1. List products (any authenticated user)
 GET http://localhost:3000/products
 Cookie: access_token=REPLACE_WITH_ACCESS_TOKEN

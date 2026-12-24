@@ -1,3 +1,4 @@
+// Configuración del logger pino según el entorno.
 import pino from "pino"
 import { env } from "./env.ts"
 

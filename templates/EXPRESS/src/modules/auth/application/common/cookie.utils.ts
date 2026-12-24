@@ -1,3 +1,4 @@
+// Helpers para setear y limpiar las cookies de sesión.
 import type { Response } from "express"
 import { env } from "../../../../config/env.ts"
 

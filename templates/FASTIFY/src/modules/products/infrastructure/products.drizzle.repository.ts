@@ -1,3 +1,4 @@
+// Repositorio Drizzle del módulo de productos: consultas y persistencia en PostgreSQL.
 import { randomUUID } from "node:crypto"
 import { and, asc, count, eq, ilike, isNull, or } from "drizzle-orm"
 import { db } from "@/db"

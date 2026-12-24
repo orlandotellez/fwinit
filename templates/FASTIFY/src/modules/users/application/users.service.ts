@@ -1,3 +1,4 @@
+// Servicio de aplicación de usuarios: reglas y orquestación de casos de uso.
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"
 import { normalizeEmail } from "@/core/validation/normalize"
 import { hashPassword } from "@/modules/auth/application/common/crypto.utils"

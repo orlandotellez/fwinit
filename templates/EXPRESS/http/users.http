@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo users.
 ### 1. List users (admin only)
 GET http://localhost:3000/users
 Cookie: access_token=REPLACE_WITH_ACCESS_TOKEN

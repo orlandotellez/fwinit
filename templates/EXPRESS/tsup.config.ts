@@ -1,3 +1,4 @@
+// Configuración de build con tsup.
 import { defineConfig } from "tsup"
 
 export default defineConfig({

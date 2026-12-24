@@ -1,3 +1,4 @@
+// Contrato del repositorio del dominio de usuarios.
 import type { CreateUserData, IUserEntity, UpdateUserData } from "./users.entities"
 
 export interface IListUsersParams {

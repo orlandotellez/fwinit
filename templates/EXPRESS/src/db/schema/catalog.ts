@@ -1,3 +1,4 @@
+// Esquema Drizzle de productos y servicios.
 import { pgTable, text, uuid, boolean, timestamp, integer, numeric } from "drizzle-orm/pg-core"
 
 export const product = pgTable("product", {

@@ -1,3 +1,4 @@
+// Esquema Drizzle de roles, usuarios y sesiones.
 import { pgTable, text, uuid, boolean, timestamp } from "drizzle-orm/pg-core"
 
 export const role = pgTable("role", {

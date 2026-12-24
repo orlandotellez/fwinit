@@ -1,3 +1,4 @@
+-- Migración inicial de Drizzle: tablas de auth, catálogo e inventario.
 CREATE TABLE "role" (
 	"id" uuid PRIMARY KEY,
 	"name" text NOT NULL UNIQUE,

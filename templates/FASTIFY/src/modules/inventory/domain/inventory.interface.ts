@@ -1,3 +1,4 @@
+// Contrato del repositorio del dominio de inventario.
 import type { CreateMovementData, IInventoryMovementEntity, MovementType } from "./inventory.entities"
 import type { ILowStockProduct } from "./inventory.types"
 

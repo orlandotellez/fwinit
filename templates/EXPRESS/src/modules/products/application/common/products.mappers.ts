@@ -1,3 +1,4 @@
+// Mappers de respuesta del módulo de productos.
 import type { IProductEntity } from "../../domain/products.entities.ts"
 import type { IProductResponse } from "../../domain/products.types.ts"
 

@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de usuarios: valida la request y llama al servicio.
 import type { Request, Response } from "express"
 import { BadRequestError } from "../../../core/errors/AppError.ts"
 import { IdParamsSchema } from "../../../core/validation/schemas.ts"

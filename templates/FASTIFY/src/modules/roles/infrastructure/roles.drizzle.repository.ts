@@ -1,3 +1,4 @@
+// Repositorio Drizzle del módulo de roles: consultas y persistencia en PostgreSQL.
 import { randomUUID } from "node:crypto"
 import { and, asc, count, eq, ilike, isNull } from "drizzle-orm"
 import { db } from "@/db"

@@ -1,3 +1,4 @@
+// Mappers de respuesta del módulo de servicios.
 import type { IServiceEntity } from "../../domain/services.entities"
 import type { IServiceResponse } from "../../domain/services.types"
 

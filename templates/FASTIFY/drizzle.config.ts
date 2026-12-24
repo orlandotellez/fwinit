@@ -1,3 +1,4 @@
+// Configuración de drizzle-kit: esquema, carpeta de migraciones y credenciales.
 import "dotenv/config"
 import { defineConfig } from "drizzle-kit"
 

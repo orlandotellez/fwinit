@@ -1,3 +1,4 @@
+// Tipos de respuesta HTTP del módulo de usuarios.
 export interface IUserResponse {
   id: string
   name: string

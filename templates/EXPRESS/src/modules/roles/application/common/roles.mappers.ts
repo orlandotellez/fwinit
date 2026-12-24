@@ -1,3 +1,4 @@
+// Mappers de respuesta del módulo de roles.
 import type { IRoleEntity } from "../../domain/roles.entities.ts"
 import type { IRoleResponse } from "../../domain/roles.types.ts"
 

@@ -1,3 +1,4 @@
+// Tests de las reglas de dominio de inventario.
 import { expect, test } from "vitest"
 import { BadRequestError, ConflictError } from "@/core/errors/AppError"
 import { computeNewStock } from "../../domain/inventory.rules"

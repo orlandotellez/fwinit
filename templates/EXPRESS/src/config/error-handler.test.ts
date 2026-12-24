@@ -1,3 +1,4 @@
+// Tests del error handler global y del envelope de errores.
 import { expect, test } from "vitest"
 import { errorHandler } from "./error-handler.ts"
 

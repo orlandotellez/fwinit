@@ -1,3 +1,4 @@
+// DTOs zod del módulo de servicios: validación y normalización de entrada.
 import { z } from "zod"
 
 export const CreateServiceDtoSchema = z.object({

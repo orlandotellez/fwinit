@@ -1,3 +1,4 @@
+// Tests del apagado ordenado: cierre normal, doble señal, timeout y error.
 import { expect, test } from "vitest"
 import { createShutdownHandler } from "./graceful-shutdown.ts"
 

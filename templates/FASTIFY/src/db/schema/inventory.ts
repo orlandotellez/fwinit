@@ -1,3 +1,4 @@
+// Esquema Drizzle de movimientos de inventario.
 import { pgTable, text, uuid, timestamp, integer, numeric } from "drizzle-orm/pg-core"
 import { user } from "./auth"
 import { product } from "./catalog"

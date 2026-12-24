@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de inventario y guards aplicados.
 import type { FastifyInstance, FastifyPluginOptions } from "fastify"
 import { inventoryController } from "./inventory.controller"
 import { authGuard } from "@/modules/auth/application/common/auth.guard"

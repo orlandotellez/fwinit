@@ -1,3 +1,4 @@
+// Controller HTTP del módulo de servicios: valida la request y llama al servicio.
 import type { Request, Response } from "express"
 import { IdParamsSchema } from "../../../core/validation/schemas.ts"
 import { createServiceService } from "../application/services.service.ts"

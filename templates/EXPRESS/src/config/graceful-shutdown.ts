@@ -1,3 +1,4 @@
+// Apagado ordenado con guard de doble señal y timeout forzado.
 import type { Server } from "node:http"
 import { logger } from "./logger.ts"
 import { db } from "../db/index.ts"

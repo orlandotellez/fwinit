@@ -1,3 +1,4 @@
+// Tipos de respuesta HTTP del módulo de inventario.
 import type { MovementType } from "./inventory.entities"
 
 export interface IInventoryMovementResponse {

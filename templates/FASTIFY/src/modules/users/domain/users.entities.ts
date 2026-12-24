@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de usuarios.
 export interface IUserEntity {
   id: string
   name: string

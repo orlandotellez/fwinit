@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de roles y guards aplicados.
 import { Router } from "express"
 import { validateIdParams } from "../../../core/validation/schemas.ts"
 import { rolesController } from "./roles.controller.ts"

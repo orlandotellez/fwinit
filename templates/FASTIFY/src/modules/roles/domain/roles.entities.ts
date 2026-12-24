@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de roles.
 export interface IRoleEntity {
   id: string
   name: string

@@ -1,3 +1,4 @@
+// Aumento de tipos de Fastify para exponer el usuario autenticado.
 import "fastify"
 
 declare module "fastify" {

@@ -1,3 +1,4 @@
+// Servicio de aplicación de usuarios: reglas y orquestación de casos de uso.
 import { ConflictError, NotFoundError } from "../../../core/errors/AppError.ts"
 import { normalizeEmail } from "../../../core/validation/normalize.ts"
 import { hashPassword } from "../../auth/application/common/crypto.utils.ts"

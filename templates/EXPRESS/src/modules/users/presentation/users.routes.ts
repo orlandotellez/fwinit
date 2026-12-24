@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de usuarios y guards aplicados.
 import { Router } from "express"
 import { validateIdParams } from "../../../core/validation/schemas.ts"
 import { usersController } from "./users.controller.ts"

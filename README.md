@@ -330,7 +330,7 @@ fwinit design fluent mi-app --no-git
 fwinit fullstack mi-proyecto
 ```
 
-Pregunta qué backend querés (ASP.NET, Express, Fastify, Node.js Vanilla) y qué frontend (React Native). Genera:
+Pregunta qué backend querés (ASP.NET, Express, Fastify, Axum, Node.js Vanilla) y qué frontend (React Native). Genera:
 
 ```
 mi-proyecto/
@@ -382,6 +382,7 @@ Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fw
 | `aspnet` | backend | API REST con ASP.NET Core, Clean Architecture y C# | dotnet |
 | `express` | backend | API REST con Express, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun) | node |
 | `fastify` | backend | API REST con Fastify, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun) | node |
+| `axum` | backend | API REST con Axum, SQLx, PostgreSQL y Rust | rust |
 | `nodejs` | backend | API con Node.js puro, Prisma, TypeScript y tsx | node |
 | `astro` | frontend | Landing estática con Astro 7 y TypeScript | node |
 | `tauri` | frontend | Dashboard de escritorio con React, Vite y Tauri 2 | node |
@@ -439,6 +440,7 @@ fwinit/
 │   ├── ASPNET/          # API ASP.NET Core + Clean Architecture (backend)
 │   ├── EXPRESS/         # API Express + Drizzle + PostgreSQL + TypeScript (backend)
 │   ├── FASTIFY/         # API Fastify + Drizzle + PostgreSQL + TypeScript (backend)
+│   ├── AXUM/            # API Axum + SQLx + PostgreSQL + Rust (backend)
 │   ├── NODEJS-VANILLA/  # API Node.js puro + Prisma + TypeScript (backend)
 │   ├── ASTRO/           # Landing estática Astro 7 (frontend)
 │   ├── TAURI/           # Dashboard de escritorio Tauri 2 (frontend)

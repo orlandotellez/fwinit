@@ -1,3 +1,4 @@
+// Test de integración contra Postgres real del bloqueo de stock en movimientos concurrentes.
 import "dotenv/config"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, describe, expect, test } from "vitest"

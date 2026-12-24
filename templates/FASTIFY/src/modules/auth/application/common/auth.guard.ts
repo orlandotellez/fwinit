@@ -1,3 +1,4 @@
+// Guards de autenticación y autorización: validan el token, el usuario activo y el rol.
 import type { FastifyReply, FastifyRequest } from "fastify"
 import { UnauthorizedError, ForbiddenError } from "@/core/errors/AppError"
 import type { IAuthRepository } from "../../domain/auth.interface"

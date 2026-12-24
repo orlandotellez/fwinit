@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de servicios y guards aplicados.
 import { Router } from "express"
 import { validateIdParams } from "../../../core/validation/schemas.ts"
 import { servicesController } from "./services.controller.ts"

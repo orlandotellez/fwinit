@@ -1,3 +1,4 @@
+// Tests HTTP de integración de la app: errores, 404, UUID inválido, CORS y rate limit.
 import { afterAll, beforeAll, expect, test } from "vitest"
 import { once } from "node:events"
 import type { Server } from "node:http"

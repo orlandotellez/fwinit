@@ -1,3 +1,4 @@
+// Tests de validación de DTOs de inventario.
 import { expect, test } from "vitest"
 import { CreateMovementDtoSchema } from "../../presentation/inventory.dto"
 

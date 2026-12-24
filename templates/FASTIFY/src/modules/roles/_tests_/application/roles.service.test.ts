@@ -1,3 +1,4 @@
+// Tests del servicio de aplicación de roles.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"

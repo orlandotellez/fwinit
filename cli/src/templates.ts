@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { resolveTemplatesRoot } from "./studio/resources.js";
 
-export type TemplateRuntime = "node" | "bun" | "dotnet" | "flutter";
+export type TemplateRuntime = "node" | "bun" | "dotnet" | "flutter" | "rust";
 
 export type TemplateLayer = "backend" | "frontend";
 
@@ -55,6 +55,14 @@ export const TEMPLATES: Template[] = [
     description: "API REST con Fastify, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun)",
     folder: "FASTIFY",
     runtime: "node",
+    layer: "backend",
+  },
+  {
+    name: "Axum",
+    alias: ["axum", "rust"],
+    description: "API REST con Axum, SQLx, PostgreSQL y Rust",
+    folder: "AXUM",
+    runtime: "rust",
     layer: "backend",
   },
   {

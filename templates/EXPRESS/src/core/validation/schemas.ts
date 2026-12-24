@@ -1,3 +1,4 @@
+// Esquemas compartidos de validación (id de path) y middleware de validación.
 import type { NextFunction, Request, Response } from "express"
 import { z } from "zod"
 

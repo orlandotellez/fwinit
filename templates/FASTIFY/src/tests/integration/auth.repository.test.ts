@@ -1,3 +1,4 @@
+// Test de integración contra Postgres real de sesiones y rotación de refresh tokens.
 import "dotenv/config"
 import { randomUUID } from "node:crypto"
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest"

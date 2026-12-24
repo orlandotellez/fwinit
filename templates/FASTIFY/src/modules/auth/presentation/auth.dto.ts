@@ -1,3 +1,4 @@
+// DTOs zod del módulo de autenticación: validación y normalización de entrada.
 import { z } from "zod"
 
 export const LoginDtoSchema = z.object({

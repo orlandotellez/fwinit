@@ -1,3 +1,4 @@
+# Colección de requests HTTP de ejemplo para el módulo auth.
 ### 1. Login as admin
 # Response sets httpOnly access_token and refresh_token cookies
 POST http://localhost:3000/auth/login

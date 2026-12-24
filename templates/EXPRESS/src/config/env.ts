@@ -1,3 +1,4 @@
+// Validación de variables de entorno con zod y defaults seguros para tests.
 import { config } from "dotenv"
 import { z } from "zod"
 

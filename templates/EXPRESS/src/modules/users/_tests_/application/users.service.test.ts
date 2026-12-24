@@ -1,3 +1,4 @@
+// Tests del servicio de aplicación de usuarios.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { ConflictError, NotFoundError } from "../../../../core/errors/AppError.ts"

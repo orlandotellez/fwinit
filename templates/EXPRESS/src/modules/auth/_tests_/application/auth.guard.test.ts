@@ -1,3 +1,4 @@
+// Tests de autenticación.
 import { expect, test } from "vitest"
 import { UnauthorizedError } from "../../../../core/errors/AppError.ts"
 import { createAuthGuard } from "../../application/common/auth.guard.ts"

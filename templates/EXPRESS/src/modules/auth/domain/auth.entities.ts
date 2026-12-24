@@ -1,3 +1,4 @@
+// Entidades y tipos de datos del dominio de autenticación.
 export interface IUserWithRole {
   id: string
   name: string

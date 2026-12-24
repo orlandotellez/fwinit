@@ -1,3 +1,4 @@
+// Jerarquía de errores de aplicación con statusCode y código de error.
 export interface AppErrorOptions {
   message: string
   statusCode: number

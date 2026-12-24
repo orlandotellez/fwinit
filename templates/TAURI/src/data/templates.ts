@@ -16,6 +16,7 @@ export const FWINIT_TEMPLATES: TemplateInfo[] = [
   { name: "ASP.NET", layer: "backend", runtime: "dotnet", description: "API REST con ASP.NET Core, Clean Architecture y C#" },
   { name: "Express", layer: "backend", runtime: "node", description: "API REST con Express, Drizzle ORM, PostgreSQL, TypeScript y Node" },
   { name: "Fastify", layer: "backend", runtime: "node", description: "API REST con Fastify, Drizzle ORM, PostgreSQL, TypeScript y Node" },
+  { name: "Axum", layer: "backend", runtime: "rust", description: "API REST con Axum, SQLx, PostgreSQL y Rust" },
   { name: "Node.js Vanilla", layer: "backend", runtime: "node", description: "API con Node.js puro, Prisma, TypeScript y tsx" },
   { name: "Astro", layer: "frontend", runtime: "node", description: "Landing estática con Astro 7 y TypeScript" },
   { name: "Tauri", layer: "frontend", runtime: "node", description: "Dashboard de escritorio con React, Vite y Tauri 2" },

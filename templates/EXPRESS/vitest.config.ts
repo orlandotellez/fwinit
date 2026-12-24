@@ -1,3 +1,4 @@
+// Configuración de Vitest para tests unitarios e integración.
 import { defineConfig } from "vitest/config"
 
 export default defineConfig({

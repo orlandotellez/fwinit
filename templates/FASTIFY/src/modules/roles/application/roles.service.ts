@@ -1,3 +1,4 @@
+// Servicio de aplicación de roles: reglas y orquestación de casos de uso.
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"
 import { normalizeRoleName } from "@/core/validation/normalize"
 import type { CreateRoleData, UpdateRoleData } from "../domain/roles.entities"

@@ -1,3 +1,4 @@
+// Helpers de hashing de passwords y tokens.
 import bcrypt from "bcryptjs"
 import { createHash } from "node:crypto"
 

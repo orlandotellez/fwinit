@@ -1,3 +1,4 @@
+// Tipos de respuesta HTTP del módulo de roles.
 export interface IRoleResponse {
   id: string
   name: string

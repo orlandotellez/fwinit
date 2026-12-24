@@ -1,3 +1,4 @@
+// Servicio de aplicación de servicios: reglas y orquestación de casos de uso.
 import { NotFoundError } from "../../../core/errors/AppError.ts"
 import type { CreateServiceData, UpdateServiceData } from "../domain/services.entities.ts"
 import type { IServiceListResponse, IServiceResponse } from "../domain/services.types.ts"

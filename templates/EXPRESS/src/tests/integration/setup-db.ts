@@ -1,3 +1,4 @@
+// Helpers para resetear el schema de una base de test y aplicar las migraciones.
 import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"

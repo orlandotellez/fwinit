@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de servicios y guards aplicados.
 import type { FastifyInstance, FastifyPluginOptions } from "fastify"
 import { validateIdParams } from "@/core/validation/schemas"
 import { servicesController } from "./services.controller"

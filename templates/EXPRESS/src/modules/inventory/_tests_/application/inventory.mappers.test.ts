@@ -1,3 +1,4 @@
+// Tests de los mappers de inventario.
 import { expect, test } from "vitest"
 import { mapMovementToResponse } from "../../application/common/inventory.mappers.ts"
 import type { IInventoryMovementEntity } from "../../domain/inventory.entities.ts"

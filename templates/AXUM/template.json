@@ -1,0 +1,12 @@
+{
+  "name": "axum",
+  "description": "API REST con Axum, SQLx, PostgreSQL y Rust",
+  "version": "0.1.0",
+  "runtime": "rust",
+  "layer": "backend",
+  "postInit": {
+    "install": "cargo build",
+    "dev": "cargo run"
+  },
+  "tags": ["axum", "sqlx", "postgresql", "rust", "api"]
+}

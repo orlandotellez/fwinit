@@ -1,3 +1,4 @@
+// Configuración de la app Express: plugins globales, CORS, rate limit, errores y rutas.
 import express from "express"
 import helmet from "helmet"
 import cors from "cors"

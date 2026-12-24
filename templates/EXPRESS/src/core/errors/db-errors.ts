@@ -1,3 +1,4 @@
+// Helpers para detectar violaciones unique/FK de PostgreSQL a través de la cadena de cause de Drizzle.
 /**
  * Postgres SQLSTATE 23505 is the unique constraint violation code.
  */

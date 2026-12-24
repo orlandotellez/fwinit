@@ -1,3 +1,4 @@
+// Tipos de respuesta HTTP del módulo de productos.
 export interface IProductResponse {
   id: string
   barcode: string | null

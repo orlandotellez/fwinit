@@ -1,3 +1,4 @@
+// Rutas HTTP del módulo de autenticación y guards aplicados.
 import type { FastifyInstance, FastifyPluginOptions } from "fastify"
 import { authController } from "./auth.controller"
 import { authGuard } from "../application/common/auth.guard"

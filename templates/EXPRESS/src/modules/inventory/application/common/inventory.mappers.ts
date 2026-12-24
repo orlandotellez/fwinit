@@ -1,3 +1,4 @@
+// Mappers de respuesta del módulo de inventario.
 import type { IInventoryMovementEntity } from "../../domain/inventory.entities.ts"
 import type { IInventoryMovementResponse } from "../../domain/inventory.types.ts"
 

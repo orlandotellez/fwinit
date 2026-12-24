@@ -1,3 +1,4 @@
+// Esquemas compartidos de validación (id de path) y middleware de validación.
 import type { FastifyRequest } from "fastify"
 import { z } from "zod"
 

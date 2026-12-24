@@ -82,7 +82,7 @@ describe("dashboard registry", () => {
       expect(tpl!.layer).toBe("frontend");
       expect(isDashboardTemplate(tpl!)).toBe(true);
     }
-    expect(TEMPLATES.length).toBe(16);
+    expect(TEMPLATES.length).toBe(17);
   });
 
   test("each system carries the eight apps with labels from material-web", () => {

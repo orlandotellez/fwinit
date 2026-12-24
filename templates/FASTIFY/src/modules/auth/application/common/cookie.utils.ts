@@ -1,3 +1,4 @@
+// Helpers para setear y limpiar las cookies de sesión.
 import type { FastifyReply } from "fastify"
 import { env } from "@/config/env"
 

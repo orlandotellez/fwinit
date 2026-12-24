@@ -1,3 +1,4 @@
+// Tests de los mappers de productos.
 import { expect, test } from "vitest"
 import { mapProductToResponse } from "../../application/common/products.mappers.ts"
 import type { IProductEntity } from "../../domain/products.entities.ts"

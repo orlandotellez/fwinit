@@ -1,3 +1,4 @@
+// Tests del controller HTTP de autenticación.
 import { test } from "vitest"
 import assert from "node:assert/strict"
 import { UnauthorizedError } from "@/core/errors/AppError"
