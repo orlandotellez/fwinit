@@ -5,5 +5,5 @@ export interface IAuthRepository {
   findUserById(id: string): Promise<IUserWithRole | null>
   createSession(userId: string, refreshToken: string, expiresAt: Date): Promise<ISessionEntity>
   findSessionByToken(refreshToken: string): Promise<ISessionEntity | null>
-  deleteSession(refreshToken: string): Promise<void>
+  deleteSession(refreshToken: string): Promise<boolean>
 }

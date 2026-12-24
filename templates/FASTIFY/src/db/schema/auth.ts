@@ -24,6 +24,7 @@ export const user = pgTable("user", {
 export const session = pgTable("session", {
   id: uuid("id").primaryKey(),
   userId: uuid("user_id").references(() => user.id, { onDelete: "cascade" }).notNull(),
+  // SHA-256 hash of the refresh token; the raw token is never persisted.
   refreshToken: text("refresh_token").notNull().unique(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

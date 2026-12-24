@@ -6,7 +6,7 @@ export const LoginDtoSchema = z.object({
 })
 
 export const RefreshTokenDtoSchema = z.object({
-  refresh_token: z.string().min(1, "Refresh token is required"),
+  refresh_token: z.string().min(1, "Refresh token is required").optional(),
 })
 
 export type LoginDto = z.infer<typeof LoginDtoSchema>

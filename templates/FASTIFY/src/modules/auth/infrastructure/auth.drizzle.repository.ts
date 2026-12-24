@@ -64,6 +64,10 @@ export const AuthRepository: IAuthRepository = {
   },
 
   async deleteSession(refreshToken) {
-    await db.delete(session).where(eq(session.refreshToken, refreshToken))
+    const deleted = await db
+      .delete(session)
+      .where(eq(session.refreshToken, refreshToken))
+      .returning({ id: session.id })
+    return deleted.length > 0
   },
 }

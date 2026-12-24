@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify"
+import { IdParamsSchema } from "@/core/validation/schemas"
 import { createRoleService } from "../application/roles.service"
 import { RoleRepository } from "../infrastructure/roles.drizzle.repository"
 import { CreateRoleDtoSchema, RoleQuerySchema, UpdateRoleDtoSchema } from "./roles.dto"
@@ -13,7 +14,7 @@ export const rolesController = {
   },
 
   async getById(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const result = await roleService.getById(id)
     return reply.status(200).send(result)
   },
@@ -25,14 +26,14 @@ export const rolesController = {
   },
 
   async update(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const body = UpdateRoleDtoSchema.parse(request.body)
     const result = await roleService.update(id, body)
     return reply.status(200).send(result)
   },
 
   async delete(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     await roleService.delete(id)
     return reply.status(200).send({ message: "Role deleted successfully" })
   },

@@ -105,26 +105,36 @@ export const UserRepository: IUserRepository = {
   },
 
   async update(id, data: UpdateUserData) {
-    const [updated] = await db
-      .update(user)
-      .set({
-        ...(data.name !== undefined && { name: data.name }),
-        ...(data.email !== undefined && { email: data.email }),
-        ...(data.role_id !== undefined && { roleId: data.role_id }),
-        ...(data.is_active !== undefined && { isActive: data.is_active }),
-      })
-      .where(eq(user.id, id))
-      .returning({ id: user.id })
-    if (!updated) throw new NotFoundError("User not found")
+    try {
+      const [updated] = await db
+        .update(user)
+        .set({
+          ...(data.name !== undefined && { name: data.name }),
+          ...(data.email !== undefined && { email: data.email }),
+          ...(data.role_id !== undefined && { roleId: data.role_id }),
+          ...(data.is_active !== undefined && { isActive: data.is_active }),
+        })
+        .where(and(eq(user.id, id), isNull(user.deletedAt)))
+        .returning({ id: user.id })
+      if (!updated) throw new NotFoundError("User not found")
 
-    const [row] = await db
-      .select(userSelect)
-      .from(user)
-      .innerJoin(role, eq(user.roleId, role.id))
-      .where(eq(user.id, updated.id))
-      .limit(1)
-    if (!row) throw new NotFoundError("User not found")
-    return mapToEntity(row)
+      const [row] = await db
+        .select(userSelect)
+        .from(user)
+        .innerJoin(role, eq(user.roleId, role.id))
+        .where(eq(user.id, updated.id))
+        .limit(1)
+      if (!row) throw new NotFoundError("User not found")
+      return mapToEntity(row)
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictError("Email already registered")
+      }
+      if (isForeignKeyViolation(error)) {
+        throw new ConflictError("Role does not exist")
+      }
+      throw error
+    }
   },
 
   async softDelete(id) {

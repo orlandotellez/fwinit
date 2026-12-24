@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto"
 import { and, asc, count, desc, eq, isNull, lte } from "drizzle-orm"
 import { db } from "@/db"
 import { inventoryMovement, product, user } from "@/db/schema"
-import { NotFoundError } from "@/core/errors/AppError"
+import { ConflictError, NotFoundError } from "@/core/errors/AppError"
 import type { IInventoryRepository } from "../domain/inventory.interface"
+import { computeNewStock } from "../domain/inventory.rules"
 import type { CreateMovementData, IInventoryMovementEntity, MovementType } from "../domain/inventory.entities"
 
 const movementSelect = {
@@ -42,15 +43,6 @@ function mapToEntity(row: MovementRow): IInventoryMovementEntity {
 }
 
 export const InventoryRepository: IInventoryRepository = {
-  async findProductById(id) {
-    const [row] = await db
-      .select({ id: product.id, stock: product.stock, active: product.active, deleted_at: product.deletedAt })
-      .from(product)
-      .where(eq(product.id, id))
-      .limit(1)
-    return row ?? null
-  },
-
   async listMovements(params) {
     const conditions = []
     if (params?.product_id) {
@@ -79,8 +71,30 @@ export const InventoryRepository: IInventoryRepository = {
     return { movements: rows.map(mapToEntity), total: totalRows[0]?.total ?? 0, page, limit }
   },
 
-  async createMovement(data: CreateMovementData, userId, newStock) {
-    const movement = await db.transaction(async (tx) => {
+  async createMovement(data: CreateMovementData, userId) {
+    return db.transaction(async (tx) => {
+      // Lock the product row so concurrent movements are serialized before reading its stock.
+      const [locked] = await tx
+        .select({
+          id: product.id,
+          stock: product.stock,
+          active: product.active,
+          deletedAt: product.deletedAt,
+        })
+        .from(product)
+        .where(eq(product.id, data.product_id))
+        .for("update")
+        .limit(1)
+
+      if (!locked || locked.deletedAt) {
+        throw new NotFoundError("Product not found")
+      }
+      if (!locked.active) {
+        throw new ConflictError("Product is inactive")
+      }
+
+      const newStock = computeNewStock(locked.stock, data.type, data.quantity)
+
       const [inserted] = await tx
         .insert(inventoryMovement)
         .values({
@@ -101,13 +115,12 @@ export const InventoryRepository: IInventoryRepository = {
         .from(inventoryMovement)
         .innerJoin(product, eq(inventoryMovement.productId, product.id))
         .innerJoin(user, eq(inventoryMovement.userId, user.id))
-        .where(eq(inventoryMovement.id, inserted.id))
+        .where(eq(inventoryMovement.id, inserted!.id))
         .limit(1)
-      return row ? mapToEntity(row) : null
-    })
 
-    if (!movement) throw new NotFoundError("Inventory movement not found")
-    return movement
+      if (!row) throw new NotFoundError("Inventory movement not found")
+      return mapToEntity(row)
+    })
   },
 
   async findLowStockProducts() {

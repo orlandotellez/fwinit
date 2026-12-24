@@ -1,4 +1,4 @@
-import type { CreateMovementData, IInventoryMovementEntity, IProductStockInfo, MovementType } from "./inventory.entities"
+import type { CreateMovementData, IInventoryMovementEntity, MovementType } from "./inventory.entities"
 import type { ILowStockProduct } from "./inventory.types"
 
 export interface IListMovementsParams {
@@ -16,8 +16,7 @@ export interface IListMovementsResult {
 }
 
 export interface IInventoryRepository {
-  findProductById(id: string): Promise<IProductStockInfo | null>
   listMovements(params?: IListMovementsParams): Promise<IListMovementsResult>
-  createMovement(data: CreateMovementData, userId: string, newStock: number): Promise<IInventoryMovementEntity>
+  createMovement(data: CreateMovementData, userId: string): Promise<IInventoryMovementEntity>
   findLowStockProducts(): Promise<ILowStockProduct[]>
 }

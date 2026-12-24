@@ -2,15 +2,15 @@ import { test } from "bun:test"
 import assert from "node:assert/strict"
 import { UnauthorizedError } from "@/core/errors/AppError"
 import { createAuthService } from "../../application/auth.service"
-import { hashPassword } from "../../application/common/crypto.utils"
+import { hashPassword, hashToken } from "../../application/common/crypto.utils"
 import { generateRefreshToken } from "../../application/common/token.utils"
 
 const makeFakeAuthRepository = (overrides: Record<string, unknown> = {}) => ({
   findUserByEmail: async () => null,
   findUserById: async () => null,
-  createSession: async () => ({ id: "s1", user_id: "u1", refresh_token: "refresh-token", expires_at: new Date(), created_at: new Date() }),
+  createSession: async () => ({ id: "s1", user_id: "u1", refresh_token: "hashed-token", expires_at: new Date(), created_at: new Date() }),
   findSessionByToken: async () => null,
-  deleteSession: async () => {},
+  deleteSession: async () => true,
   ...overrides,
 })
 
@@ -28,6 +28,17 @@ function makeUser(passwordHash: string) {
   }
 }
 
+function makeSession(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "s1",
+    user_id: "u1",
+    refresh_token: "hashed-token",
+    expires_at: new Date(Date.now() + 1000 * 60 * 60),
+    created_at: new Date(),
+    ...overrides,
+  }
+}
+
 test("login returns tokens and user when credentials are valid", async () => {
   const hashed = await hashPassword("password123")
   let sessionCreated = false
@@ -35,7 +46,7 @@ test("login returns tokens and user when credentials are valid", async () => {
     findUserByEmail: async () => makeUser(hashed),
     createSession: async () => {
       sessionCreated = true
-      return { id: "s1", user_id: "u1", refresh_token: "refresh-token", expires_at: new Date(), created_at: new Date() }
+      return makeSession()
     },
   })
   const service = createAuthService(repository)
@@ -47,6 +58,25 @@ test("login returns tokens and user when credentials are valid", async () => {
   assert.equal(result.user.email, "admin@example.com")
   assert.equal(result.user.role, "admin")
   assert.equal(sessionCreated, true)
+})
+
+test("login stores only a hash of the refresh token", async () => {
+  const hashed = await hashPassword("password123")
+  let storedToken: string | undefined
+  const repository = makeFakeAuthRepository({
+    findUserByEmail: async () => makeUser(hashed),
+    createSession: async (_userId: string, token: string) => {
+      storedToken = token
+      return makeSession()
+    },
+  })
+  const service = createAuthService(repository)
+
+  const result = await service.login("admin@example.com", "password123")
+
+  assert.ok(storedToken)
+  assert.notEqual(storedToken, result.refreshToken)
+  assert.equal(storedToken, hashToken(result.refreshToken))
 })
 
 test("login throws UnauthorizedError when password is wrong", async () => {
@@ -71,11 +101,15 @@ test("login throws UnauthorizedError when user does not exist", async () => {
   )
 })
 
-test("refresh returns a new access token for a valid session", async () => {
+test("refresh returns a new access token for a valid session and looks it up by hash", async () => {
   const hashed = await hashPassword("password123")
   const refreshToken = generateRefreshToken({ userId: "u1" })
+  let lookedUpToken: string | undefined
   const repository = makeFakeAuthRepository({
-    findSessionByToken: async () => ({ id: "s1", user_id: "u1", refresh_token: refreshToken, expires_at: new Date(Date.now() + 1000 * 60 * 60), created_at: new Date() }),
+    findSessionByToken: async (token: string) => {
+      lookedUpToken = token
+      return makeSession()
+    },
     findUserById: async () => makeUser(hashed),
   })
   const service = createAuthService(repository)
@@ -83,12 +117,53 @@ test("refresh returns a new access token for a valid session", async () => {
   const result = await service.refresh(refreshToken)
 
   assert.ok(result.accessToken)
+  assert.equal(lookedUpToken, hashToken(refreshToken))
+})
+
+test("refresh rotates the refresh token and invalidates the old session", async () => {
+  const hashed = await hashPassword("password123")
+  const oldToken = generateRefreshToken({ userId: "u1" })
+  let deletedToken: string | undefined
+  let createdToken: string | undefined
+  const repository = makeFakeAuthRepository({
+    findSessionByToken: async () => makeSession(),
+    deleteSession: async (token: string) => {
+      deletedToken = token
+      return true
+    },
+    createSession: async (_userId: string, token: string) => {
+      createdToken = token
+      return makeSession({ refresh_token: token })
+    },
+    findUserById: async () => makeUser(hashed),
+  })
+  const service = createAuthService(repository)
+
+  const result = await service.refresh(oldToken)
+
+  assert.ok(result.refreshToken)
+  assert.notEqual(result.refreshToken, oldToken)
+  assert.equal(deletedToken, hashToken(oldToken))
+  assert.equal(createdToken, hashToken(result.refreshToken))
+})
+
+test("refresh throws UnauthorizedError when another request already rotated the session", async () => {
+  const hashed = await hashPassword("password123")
+  const refreshToken = generateRefreshToken({ userId: "u1" })
+  const repository = makeFakeAuthRepository({
+    findSessionByToken: async () => makeSession(),
+    deleteSession: async () => false,
+    findUserById: async () => makeUser(hashed),
+  })
+  const service = createAuthService(repository)
+
+  await assert.rejects(() => service.refresh(refreshToken), UnauthorizedError)
 })
 
 test("refresh throws UnauthorizedError when the session is expired", async () => {
   const refreshToken = generateRefreshToken({ userId: "u1" })
   const repository = makeFakeAuthRepository({
-    findSessionByToken: async () => ({ id: "s1", user_id: "u1", refresh_token: refreshToken, expires_at: new Date(Date.now() - 1000 * 60 * 60), created_at: new Date() }),
+    findSessionByToken: async () => makeSession({ expires_at: new Date(Date.now() - 1000 * 60 * 60) }),
     findUserById: async () => null,
   })
   const service = createAuthService(repository)
@@ -96,16 +171,17 @@ test("refresh throws UnauthorizedError when the session is expired", async () =>
   await assert.rejects(() => service.refresh(refreshToken), UnauthorizedError)
 })
 
-test("logout deletes the session", async () => {
-  let deleted = false
+test("logout deletes the session by token hash", async () => {
+  let deletedToken: string | undefined
   const repository = makeFakeAuthRepository({
-    deleteSession: async () => {
-      deleted = true
+    deleteSession: async (token: string) => {
+      deletedToken = token
+      return true
     },
   })
   const service = createAuthService(repository)
 
   await service.logout("refresh-token")
 
-  assert.equal(deleted, true)
+  assert.equal(deletedToken, hashToken("refresh-token"))
 })

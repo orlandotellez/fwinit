@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify"
+import { IdParamsSchema } from "@/core/validation/schemas"
 import { createProductService } from "../application/products.service"
 import { ProductRepository } from "../infrastructure/products.drizzle.repository"
 import { CreateProductDtoSchema, ProductQuerySchema, UpdateProductDtoSchema } from "./products.dto"
@@ -16,7 +17,7 @@ export const productsController = {
   },
 
   async getById(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const result = await productService.getById(id)
     return reply.status(200).send(result)
   },
@@ -28,14 +29,14 @@ export const productsController = {
   },
 
   async update(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const body = UpdateProductDtoSchema.parse(request.body)
     const result = await productService.update(id, body)
     return reply.status(200).send(result)
   },
 
   async delete(request: FastifyRequest, reply: FastifyReply) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     await productService.delete(id)
     return reply.status(200).send({ message: "Product deleted successfully" })
   },
