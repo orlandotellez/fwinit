@@ -69,8 +69,16 @@ describe("Mis diseños in Ver (S1)", () => {
     expect(card).toContain("design-card__fallback");
     expect(card).toContain("'design/' + design.slug + '/'");
     expect(card).toContain("Abrir en editor");
-    expect(card).toContain("Duplicar");
-    expect(card).toContain("Borrar");
+    expect(card).toContain("designMineMenu(design, state.designMenuSlug === design.slug)");
+    expect(card).not.toContain("Duplicar");
+    expect(card).not.toContain("Borrar");
+    const menu = sourceOf("designMineMenu");
+    expect(menu).toContain("design-card__more");
+    expect(menu).toContain("'aria-haspopup': 'menu'");
+    expect(menu).toContain("Duplicar");
+    expect(menu).toContain("Borrar");
+    expect(menu).toContain("duplicateDesignEntry(design)");
+    expect(menu).toContain("openDesignDelete(design)");
     expect(card).toContain("'#/design/editor/'");
     const date = sourceOf("fmtDesignDate");
     expect(date).toContain("toLocaleDateString('es-AR'");
@@ -84,6 +92,37 @@ describe("Mis diseños in Ver (S1)", () => {
     expect(cssBlock(".design-card__media")).toContain("aspect-ratio: 16 / 10");
     expect(cssBlock(".design-card__media")).toContain("pointer-events: none");
     expect(cssBlock(".design-mine__grid")).toContain("minmax(min(100%, 280px), 1fr)");
+  });
+
+  test("shows duplicate and delete behind the 3-dot menu and confirms deletion in a dialog", () => {
+    const menu = sourceOf("designMineMenu");
+    expect(menu).toContain("dataset: { designMenu: design.slug }");
+    expect(menu).toContain("role: 'menu'");
+    expect(menu).toContain("role: 'menuitem'");
+    expect(menu).toContain("state.designMenuSlug = state.designMenuSlug === design.slug ? null : design.slug");
+    expect(sourceOf("openDesignDelete")).toContain("state.designDeleteSlug = design.slug");
+    expect(sourceOf("openDesignDelete")).toContain("state.designDeleteError = null");
+    const dialog = sourceOf("renderDesignDeleteDialog");
+    expect(dialog).toContain("role: 'alertdialog'");
+    expect(dialog).toContain("'aria-modal': 'true'");
+    expect(dialog).toContain("Cancelar");
+    expect(dialog).toContain("Borrar diseño");
+    expect(dialog).toContain("closeDesignDelete");
+    expect(dialog).toContain("deleteDesignEntry(design)");
+    expect(dialog).toContain("state.designDeleteError");
+    expect(sourceOf("deleteDesignEntry")).not.toContain("window.confirm");
+    expect(sourceOf("deleteDesignEntry")).toContain("method: 'DELETE'");
+    expect(sourceOf("deleteDesignEntry")).toContain("state.designDeleteBusy = true");
+    expect(sourceOf("closeDesignDelete")).toContain("state.designDeleteSlug = null");
+    expect(sourceOf("renderDesignPicker")).toContain("renderDesignDeleteDialog(pendingDelete)");
+    expect(CLIENT_JS).toContain("event.key === 'Escape' && state.designDeleteSlug");
+    expect(CLIENT_JS).toContain("event.key === 'Escape' && state.designMenuSlug");
+    expect(cssBlock(".design-card__menu")).toContain("position: absolute");
+    expect(cssBlock(".design-card__menu-item--danger")).toContain("var(--error)");
+    expect(cssBlock(".design-confirm-wrap")).toContain("position: fixed");
+    expect(cssBlock(".design-confirm")).toContain("background: var(--surface-container)");
+    expect(cssBlock(".design-confirm__danger")).toContain("var(--error-container)");
+    expect(cssBlock(".design-card__actions--mine")).toContain("grid-template-columns: minmax(0, 1fr) auto");
   });
 
   test("offers Nuevo diseño with an inline card, swatch and design-system form", () => {
@@ -130,8 +169,7 @@ describe("Mis diseños in Ver (S1)", () => {
     const detail = sourceOf("renderDesignDetail");
     expect(detail).not.toContain("renderDesignMineBlock");
     expect(CLIENT_JS).not.toContain("function renderDesignMineBlock(");
-    expect(STUDIO_CSS).toContain(".view--design[data-design-stage='ver'] [data-design-mine-group]");
-    expect(cssBlock(".view--design[data-design-stage='ver'] [data-design-mine-group]")).toContain("display: none");
+    expect(STUDIO_CSS).not.toContain(".view--design[data-design-stage='ver'] [data-design-mine-group]");
     expect(cssBlock(".design-system-section")).toContain("width: 100%");
     expect(cssBlock(".design-system-section")).toContain("padding: 0");
     expect(cssBlock(".design-system-section")).toContain("background: transparent");
@@ -145,14 +183,16 @@ describe("Mis diseños in Ver (S1)", () => {
 });
 
 describe("Design rail and editor picker (S1/S2)", () => {
-  test("the rail groups sections with a quick create action and clear active rows", () => {
-    expect(html).toContain("data-design-rail-new");
-    expect(html).toContain("+ Nuevo");
+  test("the rail always shows Mis diseños without the quick create action and keeps clear active rows", () => {
+    expect(html).toContain("data-design-mine-group");
+    expect(html).toContain("Mis diseños");
+    expect(html).not.toContain("data-design-rail-new");
+    expect(html).not.toContain("+ Nuevo");
+    expect(CLIENT_JS).not.toContain("data-design-rail-new");
+    expect(STUDIO_CSS).not.toContain(".rail__action");
     expect(CLIENT_JS).toContain("row__lead");
     expect(sourceOf("renderDesignsRail")).toContain("'sin sistema'");
     expect(sourceOf("renderDesignsRail")).toContain("row__lead-dot");
-    expect(STUDIO_CSS).toContain(".rail__section-head");
-    expect(cssBlock(".rail__action")).toContain("border-radius: var(--shape-full)");
     expect(cssBlock(".row--design[aria-current='true']")).toContain("background:");
     expect(STUDIO_CSS).toContain(".row--design[aria-current='true']::before");
   });
@@ -216,6 +256,31 @@ describe("editor toolbar and layout (S2)", () => {
     expect(sourceOf("syncShell")).toContain("document.body.dataset.editor");
     expect(cssBlock("body[data-editor='true'] .statusbar")).toContain("display: none");
     expect(cssBlock("body[data-editor='true'] .shell")).toContain("padding-bottom: 0");
+  });
+
+  test("uses the mobile hamburger drawer for the editor navigation on narrow viewports", () => {
+    const left = sourceOf("renderEditorLeft");
+    expect(left).toContain("isMobileViewport()");
+    expect(left).toContain("setDrawer(false, { restoreFocus: true })");
+    expect(left).toContain("Cerrar navegación");
+    expect(sourceOf("renderDesignEditor")).toContain("!isMobileViewport()");
+    expect(sourceOf("switchEditorScreen")).toContain("closeMobileDrawer()");
+    expect(sourceOf("addEditorScreen")).toContain("closeMobileDrawer()");
+    expect(sourceOf("boot")).toContain("data-drawer-toggle");
+    expect(STUDIO_CSS).toContain("body[data-drawer='open'] .design-editor__left");
+    expect(STUDIO_CSS).toContain("body[data-editor='true'][data-drawer='open'] .drawer-scrim");
+    const drawerIndex = STUDIO_CSS.indexOf("body[data-drawer='open'] .design-editor__left");
+    expect(STUDIO_CSS.slice(drawerIndex, drawerIndex + 120)).toContain("transform: translateX(0)");
+    expect(STUDIO_CSS).toContain("width: min(86vw, 340px)");
+    expect(STUDIO_CSS).not.toContain("grid-template-rows: auto minmax(320px, 1fr)");
+    expect(sourceOf("renderEditorToolbar")).toContain("design-editor__save-label");
+    expect(sourceOf("updateEditorSaveState")).toContain("data-editor-save-label");
+    const mobileStart = STUDIO_CSS.indexOf("body[data-editor='true'][data-drawer='open'] .drawer-scrim");
+    const mobileBlock = STUDIO_CSS.slice(mobileStart, mobileStart + 4000);
+    expect(mobileBlock).toContain(".design-editor__name-field");
+    expect(mobileBlock).toContain("text-overflow: ellipsis");
+    expect(mobileBlock).toContain(".design-editor__save-label");
+    expect(mobileBlock).toContain("width: 26px");
   });
 
   test("renders the screens list as the only left panel content", () => {

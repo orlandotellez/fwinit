@@ -19,6 +19,7 @@ import {
   type StepResult,
 } from "./flow.js";
 import { promptMainMenu } from "./main-menu.js";
+import { createQuitError, promptKeyAction } from "./quit.js";
 import {
   FLUTTER_ORG_DEFAULT,
   checkOrg,
@@ -111,15 +112,25 @@ async function promptWithBack<T>(
   const promptModule = inquirer.createPromptModule({
     signal: controller.signal,
   }) as unknown as RawPromptModule;
-  const onKeypress = (_input: string, key: { name?: string }): void => {
-    if (key?.name === "escape") controller.abort();
+  let quitRequested = false;
+  const acceptsLiteralLetters = config.type === "input" || config.type === "password" || config.type === "number";
+  const onKeypress = (input: string, key?: { name?: string; ctrl?: boolean }): void => {
+    const action = promptKeyAction(acceptsLiteralLetters, input, key);
+    if (action === "escape") controller.abort();
+    if (action === "quit") {
+      quitRequested = true;
+      controller.abort();
+    }
   };
   process.stdin.on("keypress", onKeypress);
   try {
     const answers = await promptModule([config]);
     return { kind: "value", value: answers[config.name] as T };
   } catch (error) {
-    if (isAbortPromptError(error)) return { kind: "back" };
+    if (isAbortPromptError(error)) {
+      if (quitRequested) throw createQuitError();
+      return { kind: "back" };
+    }
     throw error;
   } finally {
     process.stdin.removeListener("keypress", onKeypress);

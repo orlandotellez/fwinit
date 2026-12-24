@@ -196,6 +196,15 @@ describe("project registry view and flows (S3/S4)", () => {
     expect(sourceOf("boot")).toContain("bootInitialRoute(");
   });
 
+  test("boot adopts the studio current project and skips the projects home when scoped", () => {
+    const initial = sourceOf("bootInitialRoute");
+    expect(initial).toContain("state.currentProject");
+    expect(initial).toContain("rememberProjectId(current.id)");
+    expect(initial).toContain("meta.projectScoped");
+    const scopedHtml = renderStudioHtml({ version: "1.2.3", projectRoot: "/tmp/demo", projectScoped: true });
+    expect(scopedHtml).toContain('"projectScoped":true');
+  });
+
   test("errors are announced with role alert and drawers reuse the design drawer pattern", () => {
     expect(sourceOf("renderProjectsView")).toContain("role: 'alert'");
     expect(sourceOf("renderProjectAddForm")).toContain("role: 'alert'");

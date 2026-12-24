@@ -25,6 +25,26 @@ function resolveDesktopToken(input?: string): string {
   return randomBytes(24).toString("hex");
 }
 
+export const FAREWELL_MESSAGES: readonly string[] = [
+  "¡Hasta la próxima! Que el código te acompañe.",
+  "fwinit Studio cerrado. Nos vemos en el próximo diseño.",
+  "¡Listo! Buen trabajo. Seguimos cuando quieras.",
+  "Cerrando fwinit Studio… hasta pronto.",
+  "¡Chau! Que tengas un lindo día de desarrollo.",
+  "Studio cerrado. Un placer, como siempre.",
+  "Nos vemos. Ojalá el próximo diseño salga todavía mejor.",
+  "¡Hasta luego! fwinit se despide hasta la próxima.",
+  "Cerrado con éxito. Que descanses (o sigas codeando).",
+];
+
+export function pickFarewellMessage(randomValue: number = Math.random()): string {
+  const index = Math.min(
+    FAREWELL_MESSAGES.length - 1,
+    Math.max(0, Math.floor(randomValue * FAREWELL_MESSAGES.length))
+  );
+  return FAREWELL_MESSAGES[index];
+}
+
 function readSidecarVersion(): string {
   for (const candidate of ["../../package.json", "../package.json"]) {
     try {
@@ -51,6 +71,7 @@ export async function runDesktopStudio(options: DesktopStudioOptions = {}): Prom
     token,
     projectsConfigPath: projectsConfig,
     resourcesRoot: options.resourcesRoot,
+    projectScoped: options.projectRoot !== undefined,
   });
   const ready = {
     url: studio.address.url,
@@ -58,12 +79,19 @@ export async function runDesktopStudio(options: DesktopStudioOptions = {}): Prom
     port: studio.address.port,
     projectsConfig,
   };
-  process.stdout.write(`FWINIT_STUDIO_READY ${JSON.stringify(ready)}\n`);
+  if (process.stdout.isTTY === true) {
+    process.stdout.write(
+      `\n  fwinit Studio listo\n  ${ready.url}/?token=${encodeURIComponent(ready.token)}\n\n`
+    );
+  } else {
+    process.stdout.write(`FWINIT_STUDIO_READY ${JSON.stringify(ready)}\n`);
+  }
 
   let closing = false;
   const shutdown = (): void => {
     if (closing) return;
     closing = true;
+    process.stdout.write(`\n${pickFarewellMessage()}\n`);
     void studio.close().finally(() => process.exit(0));
   };
   process.once("SIGTERM", shutdown);

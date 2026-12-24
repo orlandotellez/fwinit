@@ -7,6 +7,7 @@ export interface StudioDocumentOptions {
   version: string;
   projectRoot: string;
   home?: string;
+  projectScoped?: boolean;
 }
 
 const THEME_BOOTSTRAP = `(function(){try{var t=localStorage.getItem('fwinit:theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}}catch(e){}})();`;
@@ -45,7 +46,8 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
   const meta = JSON.stringify({
     version: options.version,
     projectRoot: options.projectRoot,
-    home: options.home ?? ''
+    home: options.home ?? '',
+    projectScoped: options.projectScoped === true
   }).replace(/</g, '\\u003c');
 
   return `<!doctype html>
@@ -170,10 +172,7 @@ export function renderStudioHtml(options: StudioDocumentOptions): string {
       <div class="rail__body">
         <div class="rail__group" data-design-project-group hidden></div>
         <div class="rail__section" data-design-mine-group>
-          <div class="rail__section-head">
-            <p class="rail__section-title">Mis diseños</p>
-            <button type="button" class="rail__action" data-design-rail-new aria-label="Crear nuevo diseño">+ Nuevo</button>
-          </div>
+          <p class="rail__section-title">Mis diseños</p>
           <div data-list="designs">
             <p class="loading">Leyendo mis diseños…</p>
           </div>

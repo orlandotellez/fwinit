@@ -16,6 +16,7 @@ export const CLIENT_JS = `
     activeProject: null,
     projects: null,
     projectsSupported: null,
+    currentProject: null,
     projectsLoading: false,
     projectsError: null,
     projectsActionError: null,
@@ -66,6 +67,10 @@ export const CLIENT_JS = `
     designNewError: null,
     designNewBusy: false,
     designNewEscBound: false,
+    designMenuSlug: null,
+    designDeleteSlug: null,
+    designDeleteBusy: false,
+    designDeleteError: null,
     editor: null,
     doc: null,
     expanded: {},
@@ -290,6 +295,10 @@ export const CLIENT_JS = `
     if (state.drawerOpen) {
       var input = q('[data-search="' + state.view + '"]');
       if (input) input.focus();
+      else {
+        var panelButton = q('.design-editor__left button, .design-editor__left a[href]');
+        if (panelButton && panelButton.focus) panelButton.focus();
+      }
     } else if (options && options.restoreFocus && toggle) {
       toggle.focus();
     }
@@ -298,6 +307,18 @@ export const CLIENT_JS = `
   function closeDrawer(options) {
     if (!state.drawerOpen) return;
     setDrawer(false, options);
+  }
+
+  function isMobileViewport() {
+    try {
+      return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 820px)').matches;
+    } catch (error) {
+      return false;
+    }
+  }
+
+  function closeMobileDrawer() {
+    if (isMobileViewport() && state.drawerOpen) setDrawer(false);
   }
 
   function fetchJson(url) {
@@ -366,16 +387,24 @@ export const CLIENT_JS = `
     });
   }
 
+  function projectFromList(id) {
+    if (!id || !state.projects) return null;
+    for (var i = 0; i < state.projects.length; i += 1) {
+      var project = state.projects[i];
+      if (project && project.id === id) return project;
+    }
+    return null;
+  }
+
   function loadProjects(force) {
     if (state.projects && !force) return Promise.resolve(state.projects);
     return fetchJson('/api/projects').then(function (data) {
       var list = Array.isArray(data && data.projects) ? data.projects : [];
       state.projects = list;
       state.projectsSupported = true;
+      state.currentProject = data && data.current ? data.current : null;
       state.projectsError = null;
-      state.activeProject = state.projectId
-        ? (list.filter(function (project) { return project && project.id === state.projectId; })[0] || null)
-        : null;
+      state.activeProject = projectFromList(state.projectId);
       syncStatusbar();
       return list;
     }, function (error) {
@@ -418,6 +447,10 @@ export const CLIENT_JS = `
     state.designsLoading = false;
     state.designsPromise = null;
     state.designsActionError = null;
+    state.designMenuSlug = null;
+    state.designDeleteSlug = null;
+    state.designDeleteBusy = false;
+    state.designDeleteError = null;
     state.editor = null;
     state.scope = 'project';
     state.skillKey = null;
@@ -545,6 +578,10 @@ export const CLIENT_JS = `
     var prevKey = state.skillKey;
     var first = parts[0] || '';
     state.reading = false;
+    state.designMenuSlug = null;
+    state.designDeleteSlug = null;
+    state.designDeleteBusy = false;
+    state.designDeleteError = null;
     if (first === 'projects') {
       state.view = 'projects';
     } else if (first === 'leer' || first === 'skills') {
@@ -2712,6 +2749,58 @@ export const CLIENT_JS = `
     ]);
   }
 
+  function designMineMenu(design, open) {
+    var kebab = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.2" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="12.8" cy="8" r="1.4"/></svg>';
+    var wrap = el('div', { class: 'design-card__menu-wrap' });
+    wrap.appendChild(el('button', {
+      type: 'button',
+      class: 'btn btn--ghost design-card__more',
+      'aria-haspopup': 'menu',
+      'aria-expanded': open ? 'true' : 'false',
+      'aria-label': 'Más acciones de ' + (design.name || design.slug),
+      title: 'Más acciones',
+      dataset: { designMenu: design.slug },
+      html: kebab,
+      onclick: function (event) {
+        if (event && event.stopPropagation) event.stopPropagation();
+        state.designMenuSlug = state.designMenuSlug === design.slug ? null : design.slug;
+        renderDesignDetail();
+      }
+    }));
+    if (!open) return wrap;
+    wrap.appendChild(el('div', {
+      class: 'design-card__menu',
+      role: 'menu',
+      'aria-label': 'Acciones de ' + (design.name || design.slug)
+    }, [
+      el('button', {
+        type: 'button',
+        class: 'design-card__menu-item',
+        role: 'menuitem',
+        text: 'Duplicar',
+        dataset: { designDuplicate: design.slug },
+        onclick: function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          state.designMenuSlug = null;
+          renderDesignDetail();
+          duplicateDesignEntry(design);
+        }
+      }),
+      el('button', {
+        type: 'button',
+        class: 'design-card__menu-item design-card__menu-item--danger',
+        role: 'menuitem',
+        text: 'Borrar',
+        dataset: { designDelete: design.slug },
+        onclick: function (event) {
+          if (event && event.stopPropagation) event.stopPropagation();
+          openDesignDelete(design);
+        }
+      })
+    ]));
+    return wrap;
+  }
+
   function designMineCard(design) {
     var card = el('article', { class: 'design-card design-card--mine', dataset: { designSlug: design.slug } });
     var media = el('div', { class: 'design-card__media design-card__media--mine', 'aria-hidden': 'true' });
@@ -2751,18 +2840,7 @@ export const CLIENT_JS = `
           text: 'Abrir en editor',
           onclick: function () { navigate('#/design/editor/' + encodeURIComponent(design.slug)); }
         }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn--ghost btn--sm',
-          text: 'Duplicar',
-          onclick: function () { duplicateDesignEntry(design); }
-        }),
-        el('button', {
-          type: 'button',
-          class: 'btn btn--ghost btn--danger btn--sm design-card__delete',
-          text: 'Borrar',
-          onclick: function () { deleteDesignEntry(design); }
-        })
+        designMineMenu(design, state.designMenuSlug === design.slug)
       ])
     ]));
     return card;
@@ -2927,6 +3005,13 @@ export const CLIENT_JS = `
     var grid = el('div', { class: 'design-mine__grid design-picker__grid' });
     state.designs.forEach(function (design) { grid.appendChild(designMineCard(design)); });
     section.appendChild(grid);
+    var pendingDelete = null;
+    if (state.designDeleteSlug) {
+      state.designs.forEach(function (design) {
+        if (design.slug === state.designDeleteSlug) pendingDelete = design;
+      });
+    }
+    if (pendingDelete) section.appendChild(renderDesignDeleteDialog(pendingDelete));
     return section;
   }
 
@@ -3976,13 +4061,93 @@ export const CLIENT_JS = `
     });
   }
 
+  function openDesignDelete(design) {
+    if (!design || !design.slug) return;
+    state.designMenuSlug = null;
+    state.designDeleteSlug = design.slug;
+    state.designDeleteBusy = false;
+    state.designDeleteError = null;
+    renderDesignDetail();
+  }
+
+  function closeDesignDelete() {
+    if (state.designDeleteBusy) return;
+    state.designDeleteSlug = null;
+    state.designDeleteError = null;
+    renderDesignDetail();
+  }
+
+  function renderDesignDeleteDialog(design) {
+    var wrap = el('div', { class: 'design-confirm-wrap', dataset: { designDeleteDialog: '' } });
+    wrap.appendChild(el('div', {
+      class: 'design-confirm__scrim',
+      'aria-hidden': 'true',
+      onclick: closeDesignDelete
+    }));
+    var dialog = el('div', {
+      class: 'design-confirm',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-label': 'Borrar diseño',
+      'aria-describedby': 'design-confirm-text'
+    }, [
+      el('p', { class: 'design-confirm__eyebrow', text: 'design/' + design.slug + '/' }),
+      el('h2', { class: 'design-confirm__title', text: '¿Borrar «' + (design.name || design.slug) + '»?' }),
+      el('p', {
+        class: 'design-confirm__text',
+        id: 'design-confirm-text',
+        text: 'Se elimina el diseño y sus archivos. Esta acción no se puede deshacer.'
+      }),
+      state.designDeleteError
+        ? el('p', { class: 'design-confirm__error', role: 'alert', text: state.designDeleteError })
+        : null,
+      el('div', { class: 'design-confirm__actions' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn btn--ghost btn--sm',
+          text: 'Cancelar',
+          dataset: { designDeleteCancel: '' },
+          disabled: state.designDeleteBusy ? 'disabled' : null,
+          onclick: closeDesignDelete
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn btn--sm design-confirm__danger',
+          text: state.designDeleteBusy ? 'Borrando…' : 'Borrar diseño',
+          dataset: { designDeleteConfirm: '' },
+          disabled: state.designDeleteBusy ? 'disabled' : null,
+          onclick: function () { deleteDesignEntry(design); }
+        })
+      ])
+    ]);
+    wrap.appendChild(dialog);
+    setTimeout(function () {
+      var cancel = dialog.querySelector('[data-design-delete-cancel]');
+      if (cancel && typeof cancel.focus === 'function') cancel.focus();
+    }, 0);
+    return wrap;
+  }
+
   function deleteDesignEntry(design) {
-    if (window.confirm && !window.confirm('¿Borrar el diseño "' + (design.name || design.slug) + '"? Esta acción no se puede deshacer.')) return;
+    if (!design || !design.slug || state.designDeleteBusy) return;
+    state.designDeleteBusy = true;
+    state.designDeleteError = null;
     state.designsActionError = null;
+    if (state.designDeleteSlug === design.slug) renderDesignDetail();
     requestJson('/api/designs?slug=' + encodeURIComponent(design.slug), { method: 'DELETE', body: { slug: design.slug } }).then(function () {
+      state.designDeleteBusy = false;
+      state.designDeleteSlug = null;
+      state.designDeleteError = null;
       return loadDesigns(true).then(refreshDesignViews, refreshDesignViews);
     }, function (error) {
-      state.designsActionError = error && error.message ? error.message : 'No se pudo borrar el diseño.';
+      state.designDeleteBusy = false;
+      var message = error && error.message ? error.message : 'No se pudo borrar el diseño.';
+      if (state.designDeleteSlug === design.slug) {
+        state.designDeleteError = message;
+        renderDesignDetail();
+        return;
+      }
+      state.designsActionError = message;
       refreshDesignViews();
     });
   }
@@ -4085,6 +4250,7 @@ export const CLIENT_JS = `
     if (!ed) return;
     setEditorActiveScreen(ed, screenId);
     markEditorDirty(ed);
+    closeMobileDrawer();
     renderDesignEditor();
   }
 
@@ -4101,6 +4267,7 @@ export const CLIENT_JS = `
     ed.activeScreenId = screen.id;
     ed.blocks = screen.blocks;
     markEditorDirty(ed);
+    closeMobileDrawer();
     renderDesignEditor();
   }
 
@@ -4255,9 +4422,10 @@ export const CLIENT_JS = `
     if (state.editor !== ed) return;
     var statusEl = q('[data-editor-save]');
     if (statusEl) {
-      statusEl.textContent = saveStateText(ed);
+      var labelEl = q('[data-editor-save-label]', statusEl);
+      if (labelEl) labelEl.textContent = saveStateText(ed);
       statusEl.dataset.state = ed.saveState || 'saved';
-      statusEl.title = ed.saveError || '';
+      statusEl.title = ed.saveError || saveStateText(ed);
     }
     var errorEl = q('[data-editor-save-error]');
     if (errorEl) {
@@ -4332,8 +4500,14 @@ export const CLIENT_JS = `
     var saveEl = el('span', {
       class: 'design-editor__save',
       dataset: { editorSave: '' },
-      text: saveStateText(ed)
-    });
+      title: ed.saveError || saveStateText(ed)
+    }, [
+      el('span', {
+        class: 'design-editor__save-label',
+        dataset: { editorSaveLabel: '' },
+        text: saveStateText(ed)
+      })
+    ]);
     saveEl.dataset.state = ed.saveState || 'saved';
     right.appendChild(saveEl);
     right.appendChild(el('span', {
@@ -4372,7 +4546,7 @@ export const CLIENT_JS = `
       return;
     }
     host.hidden = false;
-    host.dataset.leftCollapsed = state.editor && state.editor.leftCollapsed ? 'true' : 'false';
+    host.dataset.leftCollapsed = state.editor && state.editor.leftCollapsed && !isMobileViewport() ? 'true' : 'false';
     var toolbar = q('[data-editor-toolbar]', host);
     var left = q('[data-editor-left]', host);
     var canvasArea = q('[data-editor-canvas-area]', host);
@@ -4476,6 +4650,7 @@ export const CLIENT_JS = `
             onclick: function () {
               rows.forEach(function (other) { other.setAttribute('aria-current', other === row ? 'true' : 'false'); });
               clickHtmlNavEntry(entry);
+              closeMobileDrawer();
             }
           }, [
             el('span', { class: 'design-screen-row__name', text: entry.label })
@@ -4538,7 +4713,8 @@ export const CLIENT_JS = `
   }
 
   function renderEditorLeft(container, ed) {
-    if (ed.leftCollapsed) {
+    var mobile = isMobileViewport();
+    if (ed.leftCollapsed && !mobile) {
       container.appendChild(el('button', {
         type: 'button',
         class: 'btn btn--ghost design-editor__panel-toggle design-editor__left-expand',
@@ -4558,11 +4734,15 @@ export const CLIENT_JS = `
     header.appendChild(el('button', {
       type: 'button',
       class: 'btn btn--ghost design-editor__panel-toggle',
-      'aria-label': 'Colapsar panel de navegación',
-      title: 'Colapsar panel',
+      'aria-label': mobile ? 'Cerrar navegación' : 'Colapsar panel de navegación',
+      title: mobile ? 'Cerrar navegación' : 'Colapsar panel',
       'data-editor-left-toggle': '',
-      text: '‹',
+      text: mobile ? '✕' : '‹',
       onclick: function () {
+        if (isMobileViewport()) {
+          setDrawer(false, { restoreFocus: true });
+          return;
+        }
         ed.leftCollapsed = true;
         renderDesignEditor();
       }
@@ -4854,14 +5034,24 @@ export const CLIENT_JS = `
   }
 
   function bootInitialRoute(done) {
-    if (state.projectId) {
-      loadProjects().then(function () {}, function () {});
-      done();
-      return;
-    }
     var start = function () {
+      var previousProjectId = state.projectId;
+      var current = state.currentProject;
+      if (current && current.id) {
+        state.projectId = current.id;
+        rememberProjectId(current.id);
+      }
+      state.activeProject = projectFromList(state.projectId) ||
+        (current && current.id === state.projectId ? current : null);
+      if (previousProjectId && previousProjectId !== state.projectId) {
+        var staleHash = location.hash || '';
+        if (staleHash.indexOf('#/specs/') === 0) {
+          try { history.replaceState(null, '', '#/specs'); } catch (error) { location.hash = '#/specs'; }
+        }
+      }
       var hash = location.hash || '';
-      if (state.projectsSupported === true && (!hash || hash === '#' || hash === '#/' || hash === '#/specs')) {
+      var defaultHash = !hash || hash === '#' || hash === '#/' || hash === '#/specs';
+      if (!state.projectId && meta.projectScoped !== true && state.projectsSupported === true && defaultHash) {
         try { history.replaceState(null, '', '#/projects'); } catch (error) { location.hash = '#/projects'; }
       }
       done();
@@ -4873,6 +5063,7 @@ export const CLIENT_JS = `
       if (!data || !Array.isArray(data.projects)) throw new Error('invalid');
       state.projects = data.projects;
       state.projectsSupported = true;
+      state.currentProject = data.current || null;
       start();
     }, function () {
       if (isTauri()) state.projectsSupported = true;
@@ -4915,16 +5106,6 @@ export const CLIENT_JS = `
     qa('[data-design-mode-button]').forEach(function (button) {
       button.addEventListener('click', function () { setDesignMode(button.dataset.designModeButton); });
     });
-    var railNew = q('[data-design-rail-new]');
-    if (railNew) {
-      railNew.addEventListener('click', function () {
-        state.designNewOpen = true;
-        state.designNewError = null;
-        if (state.view === 'design' && state.designMode === 'ver') renderDesignDetail();
-        else if (state.view === 'design' && state.designMode === 'editor' && designStage() === 'picker') renderDesignDetail();
-        else render();
-      });
-    }
     var viewSelect = q('[data-view-select]');
     if (viewSelect) {
       viewSelect.addEventListener('change', function () {
@@ -4947,9 +5128,28 @@ export const CLIENT_JS = `
       });
     });
 
+    document.addEventListener('click', function (event) {
+      if (!state.designMenuSlug) return;
+      var target = event.target;
+      if (target && target.closest && target.closest('.design-card__menu-wrap')) return;
+      state.designMenuSlug = null;
+      renderDesignDetail();
+    });
+
     document.addEventListener('keydown', function (event) {
       var target = event.target;
       var typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+      if (event.key === 'Escape' && state.designDeleteSlug) {
+        event.preventDefault();
+        closeDesignDelete();
+        return;
+      }
+      if (event.key === 'Escape' && state.designMenuSlug) {
+        event.preventDefault();
+        state.designMenuSlug = null;
+        renderDesignDetail();
+        return;
+      }
       if (event.key === '/' && !typing) {
         event.preventDefault();
         var input = q('[data-search="' + state.view + '"]');

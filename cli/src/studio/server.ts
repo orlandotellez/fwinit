@@ -4,6 +4,7 @@
  */
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { realpath } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { join, resolve } from "node:path";
 import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
@@ -546,6 +547,7 @@ export async function startStudio(
           version,
           projectRoot,
           home: home ?? process.env.HOME ?? "",
+          projectScoped: options.projectScoped === true,
         }),
         setAuthCookie
           ? { "Set-Cookie": `fwinit_studio=${configuredToken}; HttpOnly; SameSite=Strict; Path=/` }
@@ -599,10 +601,14 @@ export async function startStudio(
         }
         return;
       }
-      sendJson(response, 200, {
-        projects: await listProjects(projectsConfigPath),
-        current: null,
-      });
+      const projects = await listProjects(projectsConfigPath);
+      let canonicalDefaultRoot = resolve(defaultProjectRoot);
+      try {
+        canonicalDefaultRoot = await realpath(canonicalDefaultRoot);
+      } catch {}
+      const current =
+        projects.find((entry) => entry.path === canonicalDefaultRoot) ?? null;
+      sendJson(response, 200, { projects, current });
       return;
     }
 

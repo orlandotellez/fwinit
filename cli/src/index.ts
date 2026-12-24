@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { emitKeypressEvents } from "node:readline";
+import { createQuitError, isQuitError } from "./quit.js";
 import {
   DASHBOARD_APPS,
   TEMPLATES,
@@ -111,6 +112,7 @@ import {
   type PackageManager,
 } from "./utils.js";
 import { progressDots, renderFlowChrome } from "./chrome.js";
+import { promptChoice } from "./choice-menu.js";
 import { createScreen, type ScreenController } from "./screen.js";
 import {
   createFrameCapture,
@@ -1171,7 +1173,8 @@ async function runLobbyLoop(
         }
         continue;
       }
-      if (name === "escape" || char === "q") break;
+      if (name === "escape") break;
+      if (char === "q" || char === "Q") throw createQuitError();
       if (name === "return" || name === "enter") {
         const selected = visible()[selectedIndex];
         if (selected !== undefined) await openProject(selected);
@@ -1229,6 +1232,9 @@ program
       }
       await runLobbyLoop();
     } catch (error) {
+      if (isQuitError(error)) {
+        process.exit(0);
+      }
       if (isExitPromptError(error)) {
         process.exit(130);
       }
@@ -1438,27 +1444,57 @@ async function runSkillsFlow(
     const captured = useFullscreen ? ensureCapture() : undefined;
     const io = captured !== undefined ? createCapturedIO(captured) : createLinearIO();
 
+    const finishWithResult = async (): Promise<SkillsFlowResult> => {
+      if (captured === undefined) return "done";
+      const resultLines = captured.lines();
+      if (!returnToMenu || !useFullscreen || session === undefined) {
+        renderSkillsFrame(resultLines);
+        session?.end();
+        printCaptured(captured);
+        return "done";
+      }
+      keepSession = true;
+      await promptChoice<"menu">({
+        title: "Skills",
+        items: [
+          {
+            value: "menu",
+            label: "Volver al menú",
+            detail: ["Presioná Enter para volver al menú principal."],
+          },
+        ],
+        color: chalk.level > 0,
+        renderFrame: (panelLines) => {
+          const base = [...headerLines];
+          if (base.length > 0) base.push("");
+          base.push(...resultLines, "", ...panelLines);
+          session.frame(
+            fitFrameLines(base, session.screen.size(), { reserveLastRow: true })
+          );
+        },
+        size: () => {
+          const current = session.screen.size();
+          const headerRows = headerLines.length > 0 ? headerLines.length + 1 : 0;
+          return {
+            columns: current.columns,
+            rows: Math.max(1, current.rows - headerRows - resultLines.length - 2),
+          };
+        },
+      });
+      return "back";
+    };
+
     if (action === "remove") {
       const results = await uninstallGlobalSkills(targets, bundle);
       for (const r of results) {
         io.log(chalk.dim(`  ✔ ${r.target.label} — ${r.removed.length} eliminados`));
       }
       io.log();
-      if (useFullscreen && captured !== undefined) {
-        renderSkillsFrame(captured.lines());
-        session?.end();
-        printCaptured(captured);
-      }
-      return "done";
+      return await finishWithResult();
     }
 
     await installGlobalSkillsWithSpinner(targets, bundle, io);
-    if (useFullscreen && captured !== undefined) {
-      renderSkillsFrame(captured.lines());
-      session?.end();
-      printCaptured(captured);
-    }
-    return "done";
+    return await finishWithResult();
   } finally {
     if (!keepSession) session?.end();
   }
@@ -1485,6 +1521,9 @@ program
     try {
       await runSkillsFlow(opts);
     } catch (error) {
+      if (isQuitError(error)) {
+        process.exit(0);
+      }
       if (isExitPromptError(error)) {
         process.exit(130);
       }
@@ -1593,6 +1632,7 @@ const studioCommand = program
         token: opts.token,
         projectsConfigPath: opts.projectsConfig,
         resourcesRoot: opts.resources,
+        projectScoped: true,
       });
 
       printStudioSummary({
@@ -1709,6 +1749,7 @@ async function runStudioFromMenu(
       projectRoot,
       version: getCliVersion(),
       open: true,
+      projectScoped: true,
     });
   } catch (error) {
     session.end();
@@ -1965,6 +2006,12 @@ program
           projectSkillTargets,
         });
       } catch (error) {
+        if (isQuitError(error)) {
+          process.exit(0);
+        }
+        if (isExitPromptError(error)) {
+          process.exit(130);
+        }
         if (error instanceof CliDisplayError) {
           console.error(chalk.red(error.message));
           process.exit(1);
@@ -2874,6 +2921,9 @@ async function runCreateCommand(
       } catch (error) {
         sessionRef?.end();
         screenRef?.leave();
+        if (isQuitError(error)) {
+          process.exit(0);
+        }
         if (isExitPromptError(error)) {
           process.exit(130);
         }

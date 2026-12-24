@@ -1310,6 +1310,16 @@ describe("studio desktop core", () => {
       ).json()) as { projectRoot: string };
       expect(metaMissingProject.projectRoot).toBe(projectRoot);
 
+      const scopedStudio = await start({ projectRoot: projectA, projectScoped: true });
+      const scopedListing = (await (
+        await fetch(`${scopedStudio.address.url}/api/projects`)
+      ).json()) as { projects: Array<{ id: string }>; current: { id: string } | null };
+      expect(scopedListing.current?.id).toBe(registeredA.id);
+      const scopedHtml = await (
+        await fetch(`${scopedStudio.address.url}/`)
+      ).text();
+      expect(scopedHtml).toContain('"projectScoped":true');
+
       const deleted = await fetch(
         `${instance.address.url}/api/projects/${registeredA.id}`,
         { method: "DELETE" }

@@ -100,6 +100,17 @@ describe("studio layout for real specs trees (S6)", () => {
     expect(CLIENT_JS).toContain("counts.title = bits.join");
   });
 
+  test("mobile hides the bottom status bar and gives its space to the content", () => {
+    const start = STUDIO_CSS.indexOf("@media (max-width: 820px) {\n  .shell {");
+    expect(start).toBeGreaterThan(-1);
+    const mobile = STUDIO_CSS.slice(start, start + 1300);
+    expect(mobile).toContain("padding-bottom: 0");
+    expect(mobile).toContain(".statusbar {\n    display: none;\n  }");
+    expect(mobile).toContain("bottom: 0;");
+    expect(mobile).toContain("inset: var(--header-height) 0 0 0;");
+    expect(mobile).not.toContain("statusbar-height");
+  });
+
   test("skill rows show the readable name on its own line with a compact meta below", () => {
     const row = cssBlock(".row--skill");
     expect(row).toContain("grid-template-columns: minmax(0, 1fr)");

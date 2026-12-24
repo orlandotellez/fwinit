@@ -4,6 +4,7 @@
  */
 import chalk from "chalk";
 import { emitKeypressEvents } from "node:readline";
+import { createQuitError } from "./quit.js";
 import type { StepResult } from "./flow.js";
 import { MENU_ACCENT, visibleLength, wrapText } from "./menu.js";
 
@@ -254,9 +255,9 @@ function detailBox(
 function helpLine(multi: boolean, canGoBack: boolean | undefined): string {
   const esc = canGoBack === true ? "esc para volver" : "esc para cancelar";
   if (multi) {
-    return `↑↓/j/k mover · espacio marcar · a todas · enter confirmar · ${esc}`;
+    return `↑↓/j/k mover · espacio marcar · a todas · enter confirmar · ${esc} · q salir`;
   }
-  return `↑↓/j/k mover · ⏎ seleccionar · ${esc}`;
+  return `↑↓/j/k mover · ⏎ seleccionar · ${esc} · q salir`;
 }
 
 export function renderChoicePanel<T>(
@@ -412,6 +413,11 @@ async function runChoicePrompt<T>(
     if ((ctrl && (name === "c" || input === "c")) || input === "\u0003") {
       settled = true;
       rejectPrompt(exitPromptError());
+      return;
+    }
+    if (!ctrl && (input === "q" || input === "Q")) {
+      settled = true;
+      rejectPrompt(createQuitError());
       return;
     }
     if (items.length === 0) return;

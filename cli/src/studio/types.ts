@@ -286,6 +286,8 @@ export interface StudioOpenOptions {
   home?: string;
   /** Whether to launch the default browser once listening. */
   open?: boolean;
+  /** True when the studio opens for a project root instead of the projects home. */
+  projectScoped?: boolean;
 }
 
 export interface StudioAddress {

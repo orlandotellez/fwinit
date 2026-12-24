@@ -418,6 +418,46 @@ describe("prompt escape back sentinel", () => {
     expect(result).toEqual({ kind: "back" });
   });
 
+  test("q rejects single-choice and multi-choice prompts with CliQuitError", async () => {
+    const QUIT = { input: "q", key: { name: "q" } };
+    const single = await drivePrompt(
+      () =>
+        promptChoice({
+          title: "¿Qué querés hacer?",
+          items: ITEMS,
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [QUIT]
+    ).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error })
+    );
+    expect(single.ok).toBe(false);
+    if (!single.ok) expect((single.error as Error).name).toBe("CliQuitError");
+
+    const multi = await drivePrompt(
+      () =>
+        promptMultiChoiceStep({
+          title: "¿Qué querés crear?",
+          items: ITEMS,
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [QUIT]
+    ).then(
+      (value) => ({ ok: true as const, value }),
+      (error: unknown) => ({ ok: false as const, error })
+    );
+    expect(multi.ok).toBe(false);
+    if (!multi.ok) expect((multi.error as Error).name).toBe("CliQuitError");
+  });
+
+  test("the key help announces q salir", () => {
+    expect(render(0, { canGoBack: true }).map(strip).join("\n")).toContain("q salir");
+    expect(render(0, { multi: true, canGoBack: false }).map(strip).join("\n")).toContain("q salir");
+  });
+
   test("single-choice prompt still resolves the selected value on Enter", async () => {
     const result = await drivePrompt(
       () =>
