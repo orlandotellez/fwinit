@@ -7,7 +7,7 @@ export function mapProductToResponse(product: IProductEntity): IProductResponse 
     barcode: product.barcode ?? null,
     name: product.name,
     price: Number(product.price),
-    cost: product.cost ? Number(product.cost) : null,
+    cost: product.cost === null ? null : Number(product.cost),
     stock: product.stock,
     low_stock_threshold: product.low_stock_threshold,
     active: product.active,

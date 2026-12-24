@@ -1,7 +1,8 @@
 import type { Request, Response } from "express"
 import { BadRequestError } from "../../../core/errors/AppError.ts"
+import { IdParamsSchema } from "../../../core/validation/schemas.ts"
 import { createUserService } from "../application/users.service.ts"
-import { UserRepository } from "../infrastructure/users.prisma.repository.ts"
+import { UserRepository } from "../infrastructure/users.drizzle.repository.ts"
 import { CreateUserDtoSchema, ToggleActiveDtoSchema, UpdateUserDtoSchema, UserQuerySchema } from "./users.dto.ts"
 
 const userService = createUserService(UserRepository)
@@ -14,7 +15,7 @@ export const usersController = {
   },
 
   async getById(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const result = await userService.getById(id)
     return response.status(200).json(result)
   },
@@ -26,14 +27,14 @@ export const usersController = {
   },
 
   async update(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const body = UpdateUserDtoSchema.parse(request.body)
     const result = await userService.update(id, body)
     return response.status(200).json(result)
   },
 
   async delete(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     if (id === request.userId) {
       throw new BadRequestError("You cannot delete your own account")
     }
@@ -42,7 +43,7 @@ export const usersController = {
   },
 
   async toggleActive(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const { is_active } = ToggleActiveDtoSchema.parse(request.body)
     const result = await userService.update(id, { is_active })
     return response.status(200).json(result)

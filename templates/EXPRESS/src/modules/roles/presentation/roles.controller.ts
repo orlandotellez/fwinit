@@ -1,6 +1,7 @@
 import type { Request, Response } from "express"
+import { IdParamsSchema } from "../../../core/validation/schemas.ts"
 import { createRoleService } from "../application/roles.service.ts"
-import { RoleRepository } from "../infrastructure/roles.prisma.repository.ts"
+import { RoleRepository } from "../infrastructure/roles.drizzle.repository.ts"
 import { CreateRoleDtoSchema, RoleQuerySchema, UpdateRoleDtoSchema } from "./roles.dto.ts"
 
 const roleService = createRoleService(RoleRepository)
@@ -13,7 +14,7 @@ export const rolesController = {
   },
 
   async getById(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const result = await roleService.getById(id)
     return response.status(200).json(result)
   },
@@ -25,14 +26,14 @@ export const rolesController = {
   },
 
   async update(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     const body = UpdateRoleDtoSchema.parse(request.body)
     const result = await roleService.update(id, body)
     return response.status(200).json(result)
   },
 
   async delete(request: Request, response: Response) {
-    const { id } = request.params as { id: string }
+    const { id } = IdParamsSchema.parse(request.params)
     await roleService.delete(id)
     return response.status(200).json({ message: "Role deleted successfully" })
   },

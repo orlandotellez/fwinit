@@ -1,13 +1,12 @@
 import { UnauthorizedError } from "../../../core/errors/AppError.ts"
+import { normalizeEmail } from "../../../core/validation/normalize.ts"
 import type { IAuthRepository } from "../domain/auth.interface.ts"
-import { comparePassword } from "./common/crypto.utils.ts"
-import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from "./common/token.utils.ts"
-
-const REFRESH_TOKEN_DURATION_MS = 7 * 24 * 60 * 60 * 1000
+import { comparePassword, hashToken } from "./common/crypto.utils.ts"
+import { generateAccessToken, generateRefreshToken, getTokenExpiresAt, verifyRefreshToken } from "./common/token.utils.ts"
 
 export const createAuthService = (repository: IAuthRepository) => ({
   async login(email: string, password: string) {
-    const user = await repository.findUserByEmail(email)
+    const user = await repository.findUserByEmail(normalizeEmail(email))
     if (!user || user.deleted_at || !user.is_active) {
       throw new UnauthorizedError("Invalid credentials")
     }
@@ -19,8 +18,7 @@ export const createAuthService = (repository: IAuthRepository) => ({
 
     const accessToken = generateAccessToken({ userId: user.id, email: user.email, role: user.role.name })
     const refreshToken = generateRefreshToken({ userId: user.id })
-    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_DURATION_MS)
-    await repository.createSession(user.id, refreshToken, expiresAt)
+    await repository.createSession(user.id, hashToken(refreshToken), getTokenExpiresAt(refreshToken))
 
     return {
       accessToken,
@@ -46,7 +44,8 @@ export const createAuthService = (repository: IAuthRepository) => ({
       throw new UnauthorizedError("Invalid or expired refresh token")
     }
 
-    const session = await repository.findSessionByToken(refreshToken)
+    const tokenHash = hashToken(refreshToken)
+    const session = await repository.findSessionByToken(tokenHash)
     if (!session || session.expires_at < new Date()) {
       throw new UnauthorizedError("Invalid or expired refresh token")
     }
@@ -56,19 +55,27 @@ export const createAuthService = (repository: IAuthRepository) => ({
       throw new UnauthorizedError("User not found")
     }
 
+    // Atomic single-use rotation: only the request that deletes the old session may issue a new one.
+    const revoked = await repository.deleteSession(tokenHash)
+    if (!revoked) {
+      throw new UnauthorizedError("Invalid or expired refresh token")
+    }
+
+    const newRefreshToken = generateRefreshToken({ userId: user.id })
+    await repository.createSession(user.id, hashToken(newRefreshToken), getTokenExpiresAt(newRefreshToken))
     const accessToken = generateAccessToken({ userId: user.id, email: user.email, role: user.role.name })
-    return { accessToken }
+    return { accessToken, refreshToken: newRefreshToken }
   },
 
   async logout(refreshToken?: string) {
     if (refreshToken) {
-      await repository.deleteSession(refreshToken)
+      await repository.deleteSession(hashToken(refreshToken))
     }
   },
 
   async me(userId: string) {
     const user = await repository.findUserById(userId)
-    if (!user || user.deleted_at) {
+    if (!user || user.deleted_at || !user.is_active) {
       throw new UnauthorizedError("User not found")
     }
     return {

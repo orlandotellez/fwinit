@@ -1,5 +1,7 @@
 import type { NextFunction, Request, Response } from "express"
 import { ForbiddenError, UnauthorizedError } from "../../../../core/errors/AppError.ts"
+import type { IAuthRepository } from "../../domain/auth.interface.ts"
+import { AuthRepository } from "../../infrastructure/auth.drizzle.repository.ts"
 import { verifyAccessToken } from "./token.utils.ts"
 
 export function getAuthResultFromRequest(request: Request) {
@@ -17,17 +19,30 @@ export function getAuthResultFromRequest(request: Request) {
   }
 }
 
-export function authGuard(request: Request, _response: Response, next: NextFunction) {
-  const payload = getAuthResultFromRequest(request)
-  if (!payload) {
-    next(new UnauthorizedError("Authentication required"))
-    return
+export function createAuthGuard(repository: Pick<IAuthRepository, "findUserById">) {
+  return async function authGuard(request: Request, _response: Response, next: NextFunction) {
+    const payload = getAuthResultFromRequest(request)
+    if (!payload) {
+      next(new UnauthorizedError("Authentication required"))
+      return
+    }
+    try {
+      const user = await repository.findUserById(payload.userId)
+      if (!user || user.deleted_at || !user.is_active) {
+        next(new UnauthorizedError("Authentication required"))
+        return
+      }
+      request.userId = user.id
+      request.userEmail = user.email
+      request.userRole = user.role.name
+      next()
+    } catch (error) {
+      next(error)
+    }
   }
-  request.userId = payload.userId
-  request.userEmail = payload.email
-  request.userRole = payload.role
-  next()
 }
+
+export const authGuard = createAuthGuard(AuthRepository)
 
 export function adminGuard(request: Request, _response: Response, next: NextFunction) {
   if (request.userRole !== "admin") {

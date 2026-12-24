@@ -1,6 +1,6 @@
 import type { Request, Response } from "express"
 import { createInventoryService } from "../application/inventory.service.ts"
-import { InventoryRepository } from "../infrastructure/inventory.prisma.repository.ts"
+import { InventoryRepository } from "../infrastructure/inventory.drizzle.repository.ts"
 import { CreateMovementDtoSchema, MovementQuerySchema } from "./inventory.dto.ts"
 
 const inventoryService = createInventoryService(InventoryRepository)
@@ -18,7 +18,7 @@ export const inventoryController = {
     return response.status(201).json(result)
   },
 
-  async lowStock(request: Request, response: Response) {
+  async lowStock(_request: Request, response: Response) {
     const result = await inventoryService.lowStock()
     return response.status(200).json(result)
   },

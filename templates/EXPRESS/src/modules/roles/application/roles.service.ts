@@ -1,4 +1,5 @@
 import { ConflictError, NotFoundError } from "../../../core/errors/AppError.ts"
+import { normalizeRoleName } from "../../../core/validation/normalize.ts"
 import type { CreateRoleData, UpdateRoleData } from "../domain/roles.entities.ts"
 import type { IRoleListResponse, IRoleResponse } from "../domain/roles.types.ts"
 import type { IRoleRepository } from "../domain/roles.interface.ts"
@@ -24,11 +25,12 @@ export const createRoleService = (repository: IRoleRepository) => ({
   },
 
   async create(data: CreateRoleData): Promise<IRoleResponse> {
-    const existing = await repository.findByName(data.name)
+    const name = normalizeRoleName(data.name)
+    const existing = await repository.findByName(name)
     if (existing) {
       throw new ConflictError("Role name already exists")
     }
-    const role = await repository.create(data)
+    const role = await repository.create({ ...data, name })
     return mapRoleToResponse(role)
   },
 
@@ -37,7 +39,18 @@ export const createRoleService = (repository: IRoleRepository) => ({
     if (!existing) {
       throw new NotFoundError("Role not found")
     }
-    const role = await repository.update(id, data)
+    const nextData: UpdateRoleData =
+      data.name !== undefined ? { ...data, name: normalizeRoleName(data.name) } : data
+    if (existing.name === "admin" && nextData.name !== undefined && nextData.name !== "admin") {
+      throw new ConflictError("Cannot rename the admin role")
+    }
+    if (nextData.name !== undefined) {
+      const nameOwner = await repository.findByName(nextData.name)
+      if (nameOwner && nameOwner.id !== id) {
+        throw new ConflictError("Role name already exists")
+      }
+    }
+    const role = await repository.update(id, nextData)
     return mapRoleToResponse(role)
   },
 
@@ -45,6 +58,13 @@ export const createRoleService = (repository: IRoleRepository) => ({
     const existing = await repository.findById(id)
     if (!existing) {
       throw new NotFoundError("Role not found")
+    }
+    if (existing.name === "admin") {
+      throw new ConflictError("Cannot delete the admin role")
+    }
+    const assignedUsers = await repository.countUsersByRole(id)
+    if (assignedUsers > 0) {
+      throw new ConflictError("Cannot delete a role assigned to users")
     }
     await repository.softDelete(id)
   },

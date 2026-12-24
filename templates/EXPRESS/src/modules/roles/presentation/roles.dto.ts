@@ -1,12 +1,12 @@
 import { z } from "zod"
 
 export const CreateRoleDtoSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters").max(50),
+  name: z.string().trim().toLowerCase().min(2, "Name must be at least 2 characters").max(50),
   description: z.string().max(255).optional(),
 })
 
 export const UpdateRoleDtoSchema = z.object({
-  name: z.string().min(2).max(50).optional(),
+  name: z.string().trim().toLowerCase().min(2).max(50).optional(),
   description: z.string().max(255).nullable().optional(),
 })
 

@@ -2,13 +2,14 @@ import type { Response } from "express"
 import { env } from "../../../../config/env.ts"
 
 const isProduction = env.NODE_ENV === "production"
+const sameSite = env.COOKIE_SAMESITE
 const ACCESS_COOKIE_MAX_AGE = 15 * 60 * 1000
 const REFRESH_COOKIE_MAX_AGE = 7 * 24 * 60 * 60 * 1000
 
 const baseCookieOptions = {
   httpOnly: true,
-  secure: isProduction,
-  sameSite: isProduction ? "strict" : "lax",
+  secure: isProduction || sameSite === "none",
+  sameSite,
   path: "/",
 } as const
 

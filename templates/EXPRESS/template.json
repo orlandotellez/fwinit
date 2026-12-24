@@ -1,13 +1,13 @@
 {
   "name": "express",
-  "description": "API REST con Express, Prisma, TypeScript y Bun",
+  "description": "API REST con Express, Drizzle ORM, PostgreSQL, TypeScript y Node (compatible con npm, pnpm y bun)",
   "version": "1.0.0",
-  "runtime": "bun",
+  "runtime": "node",
   "layer": "backend",
   "postInit": {
-    "install": "bun install",
-    "dev": "bun run dev",
-    "build": "bun run build"
+    "install": "npm install",
+    "dev": "npm run dev",
+    "build": "npm run build"
   },
-  "tags": ["express", "prisma", "typescript", "bun", "api"]
+  "tags": ["express", "drizzle", "postgresql", "typescript", "node", "api"]
 }

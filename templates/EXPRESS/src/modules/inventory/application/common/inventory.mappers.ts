@@ -10,7 +10,7 @@ export function mapMovementToResponse(movement: IInventoryMovementEntity): IInve
     user: movement.user,
     type: movement.type,
     quantity: movement.quantity,
-    unit_cost: movement.unit_cost ? Number(movement.unit_cost) : null,
+    unit_cost: movement.unit_cost === null ? null : Number(movement.unit_cost),
     note: movement.note ?? null,
     created_at: movement.created_at,
   }

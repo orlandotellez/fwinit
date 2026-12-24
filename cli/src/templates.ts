@@ -44,9 +44,9 @@ export const TEMPLATES: Template[] = [
   {
     name: "Express",
     alias: ["express"],
-    description: "API REST con Express, Prisma, TypeScript y Bun",
+    description: "API REST con Express, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun)",
     folder: "EXPRESS",
-    runtime: "bun",
+    runtime: "node",
     layer: "backend",
   },
   {

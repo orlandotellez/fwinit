@@ -1,5 +1,5 @@
 ### 1. Login as admin
-# Response sets access_token and refresh_token cookies
+# Response sets httpOnly access_token and refresh_token cookies
 POST http://localhost:3000/auth/login
 Content-Type: application/json
 
@@ -18,12 +18,13 @@ Content-Type: application/json
 }
 
 ### 3. Refresh access token
+# Uses the httpOnly refresh_token cookie. It rotates both tokens.
+# Non-browser clients may send the refresh token in the body as a fallback.
 POST http://localhost:3000/auth/refresh
 Content-Type: application/json
+Cookie: refresh_token=REPLACE_WITH_REFRESH_TOKEN
 
-{
-  "refresh_token": "REPLACE_WITH_REFRESH_TOKEN"
-}
+{}
 
 ### 4. Get my profile
 GET http://localhost:3000/auth/me

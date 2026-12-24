@@ -380,7 +380,7 @@ Igual para frontend: `fwinit astro mi-landing`, `fwinit tauri mi-dashboard`, `fw
 | Template | Capa | Descripción | Runtime |
 |----------|------|-------------|---------|
 | `aspnet` | backend | API REST con ASP.NET Core, Clean Architecture y C# | dotnet |
-| `express` | backend | API REST con Express, Prisma, TypeScript y Bun | bun |
+| `express` | backend | API REST con Express, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun) | node |
 | `fastify` | backend | API REST con Fastify, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun) | node |
 | `nodejs` | backend | API con Node.js puro, Prisma, TypeScript y tsx | node |
 | `astro` | frontend | Landing estática con Astro 7 y TypeScript | node |
@@ -437,7 +437,7 @@ fwinit/
 │   ├── create-design-system/   # Galería del sistema de diseño real del proyecto
 ├── templates/           # Templates clasificados por capa (metadata "layer")
 │   ├── ASPNET/          # API ASP.NET Core + Clean Architecture (backend)
-│   ├── EXPRESS/         # API Express + Prisma + TypeScript (backend)
+│   ├── EXPRESS/         # API Express + Drizzle + PostgreSQL + TypeScript (backend)
 │   ├── FASTIFY/         # API Fastify + Drizzle + PostgreSQL + TypeScript (backend)
 │   ├── NODEJS-VANILLA/  # API Node.js puro + Prisma + TypeScript (backend)
 │   ├── ASTRO/           # Landing estática Astro 7 (frontend)

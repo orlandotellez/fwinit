@@ -20,4 +20,5 @@ export interface IRoleRepository {
   create(data: CreateRoleData): Promise<IRoleEntity>
   update(id: string, data: UpdateRoleData): Promise<IRoleEntity>
   softDelete(id: string): Promise<void>
+  countUsersByRole(id: string): Promise<number>
 }
