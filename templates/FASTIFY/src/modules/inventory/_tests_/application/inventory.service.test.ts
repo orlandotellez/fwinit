@@ -1,4 +1,4 @@
-import { test } from "bun:test"
+import { test } from "vitest"
 import assert from "node:assert/strict"
 import { createInventoryService } from "../../application/inventory.service"
 import type { IInventoryMovementEntity } from "../../domain/inventory.entities"

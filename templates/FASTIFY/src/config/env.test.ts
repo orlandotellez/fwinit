@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { createEnvSchema } from "./env"
 
 const baseEnv = {
@@ -47,4 +47,12 @@ test("COOKIE_SAMESITE defaults to lax and rejects unknown values", () => {
 
   expect(schema.parse(baseEnv).COOKIE_SAMESITE).toBe("lax")
   expect(schema.safeParse({ ...baseEnv, COOKIE_SAMESITE: "bogus" }).success).toBe(false)
+})
+
+test("TRUST_PROXY defaults to false and only accepts true/false", () => {
+  const schema = createEnvSchema()
+
+  expect(schema.parse(baseEnv).TRUST_PROXY).toBe("false")
+  expect(schema.parse({ ...baseEnv, TRUST_PROXY: "true" }).TRUST_PROXY).toBe("true")
+  expect(schema.safeParse({ ...baseEnv, TRUST_PROXY: "1" }).success).toBe(false)
 })

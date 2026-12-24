@@ -29,6 +29,7 @@ export function createEnvSchema(options: { allowTestDefaults?: boolean } = {}) {
       JWT_REFRESH_EXPIRES_IN: z.string().default("7d"),
       CORS_ORIGIN: z.string().default(""),
       COOKIE_SAMESITE: z.enum(["lax", "strict", "none"]).default("lax"),
+      TRUST_PROXY: z.enum(["true", "false"]).default("false"),
     })
     .superRefine((value, ctx) => {
       const origins = value.CORS_ORIGIN.split(",")

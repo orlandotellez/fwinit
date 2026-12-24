@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
-// Used when the template is adapted to Node (npm/pnpm); Bun ignores this file.
+// Test runner config shared by npm, pnpm and bun.
 export default defineConfig({
   resolve: {
     alias: {
@@ -10,5 +10,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Integration tests reset the test database schema; run files serially.
+    fileParallelism: false,
   },
 })

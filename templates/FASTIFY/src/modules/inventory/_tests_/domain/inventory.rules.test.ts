@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { BadRequestError, ConflictError } from "@/core/errors/AppError"
 import { computeNewStock } from "../../domain/inventory.rules"
 

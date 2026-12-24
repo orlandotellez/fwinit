@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { and, asc, count, eq, ilike, isNull } from "drizzle-orm"
 import { db } from "@/db"
-import { role } from "@/db/schema"
+import { role, user } from "@/db/schema"
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"
-import { isForeignKeyViolation, isUniqueViolation } from "@/core/errors/db-errors"
+import { isUniqueViolation } from "@/core/errors/db-errors"
 import type { IRoleRepository } from "../domain/roles.interface"
 import type { CreateRoleData, IRoleEntity, UpdateRoleData } from "../domain/roles.entities"
 
@@ -85,7 +85,7 @@ export const RoleRepository: IRoleRepository = {
           ...(data.name !== undefined && { name: data.name }),
           ...(data.description !== undefined && { description: data.description }),
         })
-        .where(eq(role.id, id))
+        .where(and(eq(role.id, id), isNull(role.deletedAt)))
         .returning()
       if (!row) throw new NotFoundError("Role not found")
       return mapToEntity(row)
@@ -98,13 +98,17 @@ export const RoleRepository: IRoleRepository = {
   },
 
   async softDelete(id) {
-    try {
-      await db.update(role).set({ deletedAt: new Date() }).where(eq(role.id, id))
-    } catch (error) {
-      if (isForeignKeyViolation(error)) {
-        throw new ConflictError("Cannot delete a role assigned to users")
-      }
-      throw error
-    }
+    await db
+      .update(role)
+      .set({ deletedAt: new Date() })
+      .where(and(eq(role.id, id), isNull(role.deletedAt)))
+  },
+
+  async countUsersByRole(id) {
+    const [row] = await db
+      .select({ total: count() })
+      .from(user)
+      .where(and(eq(user.roleId, id), isNull(user.deletedAt)))
+    return row?.total ?? 0
   },
 }

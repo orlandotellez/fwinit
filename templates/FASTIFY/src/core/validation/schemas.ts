@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify"
 import { z } from "zod"
 
 export const IdParamsSchema = z.object({
@@ -5,3 +6,7 @@ export const IdParamsSchema = z.object({
 })
 
 export type IdParams = z.infer<typeof IdParamsSchema>
+
+export async function validateIdParams(request: FastifyRequest) {
+  IdParamsSchema.parse(request.params)
+}

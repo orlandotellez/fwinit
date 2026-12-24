@@ -3,15 +3,18 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "bun --hot src/server.ts",
+    "dev": "tsx watch src/server.ts",
     "build": "tsup",
-    "start": "bun src/server.ts",
-    "db:generate": "bunx drizzle-kit generate",
-    "db:migrate": "bunx drizzle-kit migrate",
-    "db:push": "bunx drizzle-kit push",
-    "db:studio": "bunx drizzle-kit studio",
-    "seed": "bun src/scripts/seed.ts",
-    "test": "bun test"
+    "start": "tsx src/server.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "seed": "tsx src/scripts/seed.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:db": "vitest run src/tests/integration",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@fastify/compress": "^8.0.0",
@@ -19,7 +22,7 @@
     "@fastify/cors": "^10.0.0",
     "@fastify/helmet": "^12.0.0",
     "@fastify/rate-limit": "^10.0.0",
-    "bcrypt": "^5.1.0",
+    "bcryptjs": "^3.0.3",
     "dotenv": "^16.4.0",
     "drizzle-orm": "1.0.0-rc.4",
     "fastify": "^5.0.0",
@@ -29,14 +32,14 @@
     "zod": "^3.23.0"
   },
   "devDependencies": {
-    "@types/bcrypt": "^5.0.0",
     "@types/jsonwebtoken": "^9.0.0",
     "@types/node": "^22.0.0",
     "@types/pg": "^8.21.0",
-    "bun-types": "^1.4.2",
     "drizzle-kit": "1.0.0-rc.4",
     "pino-pretty": "^11.0.0",
     "tsup": "^8.0.0",
-    "typescript": "^5.5.0"
+    "tsx": "^4.0.0",
+    "typescript": "^5.5.0",
+    "vitest": "^3.0.0"
   }
 }

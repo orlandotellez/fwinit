@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { and, asc, count, eq, ilike, isNull, or } from "drizzle-orm"
+import { and, asc, count, eq, ilike, isNull, ne, or } from "drizzle-orm"
 import { db } from "@/db"
 import { role, user } from "@/db/schema"
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"
@@ -30,7 +30,7 @@ function mapToEntity(row: IUserEntity): IUserEntity {
 
 export const UserRepository: IUserRepository = {
   async findAll(params) {
-    const conditions = [isNull(user.deletedAt)]
+    const conditions = [isNull(user.deletedAt), isNull(role.deletedAt)]
     if (params?.search) {
       conditions.push(or(ilike(user.name, `%${params.search}%`), ilike(user.email, `%${params.search}%`))!)
     }
@@ -47,7 +47,11 @@ export const UserRepository: IUserRepository = {
         .orderBy(asc(user.name))
         .limit(limit)
         .offset((page - 1) * limit),
-      db.select({ total: count() }).from(user).where(and(...conditions)),
+      db
+        .select({ total: count() })
+        .from(user)
+        .innerJoin(role, eq(user.roleId, role.id))
+        .where(and(...conditions)),
     ])
 
     return { users: rows.map(mapToEntity), total: totalRows[0]?.total ?? 0, page, limit }
@@ -58,7 +62,7 @@ export const UserRepository: IUserRepository = {
       .select(userSelect)
       .from(user)
       .innerJoin(role, eq(user.roleId, role.id))
-      .where(and(eq(user.id, id), isNull(user.deletedAt)))
+      .where(and(eq(user.id, id), isNull(user.deletedAt), isNull(role.deletedAt)))
       .limit(1)
     return row ? mapToEntity(row) : null
   },
@@ -68,9 +72,31 @@ export const UserRepository: IUserRepository = {
       .select(userSelect)
       .from(user)
       .innerJoin(role, eq(user.roleId, role.id))
-      .where(and(eq(user.email, email), isNull(user.deletedAt)))
+      .where(and(eq(user.email, email), isNull(user.deletedAt), isNull(role.deletedAt)))
       .limit(1)
     return row ? mapToEntity(row) : null
+  },
+
+  async findRoleNameById(id) {
+    const [row] = await db
+      .select({ name: role.name })
+      .from(role)
+      .where(and(eq(role.id, id), isNull(role.deletedAt)))
+      .limit(1)
+    return row?.name ?? null
+  },
+
+  async countActiveAdmins(excludeUserId) {
+    const conditions = [isNull(user.deletedAt), eq(user.isActive, true), eq(role.name, "admin"), isNull(role.deletedAt)]
+    if (excludeUserId !== undefined) {
+      conditions.push(ne(user.id, excludeUserId))
+    }
+    const [row] = await db
+      .select({ total: count() })
+      .from(user)
+      .innerJoin(role, eq(user.roleId, role.id))
+      .where(and(...conditions))
+    return row?.total ?? 0
   },
 
   async create(data: CreateUserData) {
@@ -122,7 +148,7 @@ export const UserRepository: IUserRepository = {
         .select(userSelect)
         .from(user)
         .innerJoin(role, eq(user.roleId, role.id))
-        .where(eq(user.id, updated.id))
+        .where(and(eq(user.id, updated.id), isNull(role.deletedAt)))
         .limit(1)
       if (!row) throw new NotFoundError("User not found")
       return mapToEntity(row)

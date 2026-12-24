@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { isForeignKeyViolation, isUniqueViolation } from "@/core/errors/db-errors"
 import { makeForeignKeyViolation, makeUniqueViolation } from "@/tests/fakes"
 

@@ -52,9 +52,9 @@ export const TEMPLATES: Template[] = [
   {
     name: "Fastify",
     alias: ["fastify"],
-    description: "API REST con Fastify, Prisma, TypeScript y Bun",
+    description: "API REST con Fastify, Drizzle ORM, PostgreSQL, TypeScript y Node (npm, pnpm o bun)",
     folder: "FASTIFY",
-    runtime: "bun",
+    runtime: "node",
     layer: "backend",
   },
   {

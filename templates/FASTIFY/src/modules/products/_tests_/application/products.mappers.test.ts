@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { mapProductToResponse } from "../../application/common/products.mappers"
 import type { IProductEntity } from "../../domain/products.entities"
 

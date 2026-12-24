@@ -1,4 +1,4 @@
-import bcrypt from "bcrypt"
+import bcrypt from "bcryptjs"
 import { createHash } from "node:crypto"
 
 const SALT_ROUNDS = 10

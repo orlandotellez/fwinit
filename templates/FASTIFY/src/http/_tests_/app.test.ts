@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test"
+import { afterAll, expect, test } from "vitest"
 import Fastify from "fastify"
 import { buildApp } from "@/app"
 import { errorHandler } from "@/config/error-handler"
@@ -71,4 +71,29 @@ test("CORS does not reflect arbitrary origins when no origins are configured", a
   })
 
   expect(res.headers["access-control-allow-origin"]).toBeUndefined()
+})
+
+test("login is limited to 5 attempts per minute", async () => {
+  const freshApp = buildApp()
+  try {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const res = await freshApp.inject({
+        method: "POST",
+        url: "/auth/login",
+        payload: {},
+      })
+      expect(res.statusCode).toBe(400)
+    }
+
+    const blocked = await freshApp.inject({
+      method: "POST",
+      url: "/auth/login",
+      payload: {},
+    })
+
+    expect(blocked.statusCode).toBe(429)
+    expect(blocked.json()).toMatchObject({ code: "TOO_MANY_REQUESTS" })
+  } finally {
+    await freshApp.close()
+  }
 })

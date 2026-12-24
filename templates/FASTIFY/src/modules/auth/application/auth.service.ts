@@ -1,11 +1,12 @@
 import { UnauthorizedError } from "@/core/errors/AppError"
+import { normalizeEmail } from "@/core/validation/normalize"
 import type { IAuthRepository } from "../domain/auth.interface"
 import { comparePassword, hashToken } from "./common/crypto.utils"
 import { generateAccessToken, generateRefreshToken, getTokenExpiresAt, verifyRefreshToken } from "./common/token.utils"
 
 export const createAuthService = (repository: IAuthRepository) => ({
   async login(email: string, password: string) {
-    const user = await repository.findUserByEmail(email)
+    const user = await repository.findUserByEmail(normalizeEmail(email))
     if (!user || user.deleted_at || !user.is_active) {
       throw new UnauthorizedError("Invalid credentials")
     }

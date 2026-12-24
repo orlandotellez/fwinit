@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { eq } from "drizzle-orm"
+import { and, eq, isNull } from "drizzle-orm"
 import { db } from "@/db"
 import { role, session, user } from "@/db/schema"
 import type { IAuthRepository } from "../domain/auth.interface"
@@ -35,7 +35,7 @@ export const AuthRepository: IAuthRepository = {
       .select(userSelect)
       .from(user)
       .innerJoin(role, eq(user.roleId, role.id))
-      .where(eq(user.email, email))
+      .where(and(eq(user.email, email), isNull(role.deletedAt)))
       .limit(1)
     return row ?? null
   },
@@ -45,7 +45,7 @@ export const AuthRepository: IAuthRepository = {
       .select(userSelect)
       .from(user)
       .innerJoin(role, eq(user.roleId, role.id))
-      .where(eq(user.id, id))
+      .where(and(eq(user.id, id), isNull(role.deletedAt)))
       .limit(1)
     return row ?? null
   },

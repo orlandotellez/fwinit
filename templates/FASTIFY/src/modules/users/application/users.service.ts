@@ -1,4 +1,5 @@
 import { ConflictError, NotFoundError } from "@/core/errors/AppError"
+import { normalizeEmail } from "@/core/validation/normalize"
 import { hashPassword } from "@/modules/auth/application/common/crypto.utils"
 import type { UpdateUserData } from "../domain/users.entities"
 import type { IUserListResponse, IUserResponse } from "../domain/users.types"
@@ -25,14 +26,19 @@ export const createUserService = (repository: IUserRepository) => ({
   },
 
   async create(data: { name: string; email: string; password: string; role_id: string }): Promise<IUserResponse> {
-    const existing = await repository.findByEmail(data.email)
+    const email = normalizeEmail(data.email)
+    const roleName = await repository.findRoleNameById(data.role_id)
+    if (roleName === null) {
+      throw new ConflictError("Role does not exist")
+    }
+    const existing = await repository.findByEmail(email)
     if (existing) {
       throw new ConflictError("Email already registered")
     }
     const password_hash = await hashPassword(data.password)
     const user = await repository.create({
       name: data.name,
-      email: data.email,
+      email,
       password_hash,
       role_id: data.role_id,
     })
@@ -44,7 +50,38 @@ export const createUserService = (repository: IUserRepository) => ({
     if (!existing) {
       throw new NotFoundError("User not found")
     }
-    const user = await repository.update(id, data)
+
+    const nextData: UpdateUserData = { ...data }
+    if (data.email !== undefined) {
+      const email = normalizeEmail(data.email)
+      const emailOwner = await repository.findByEmail(email)
+      if (emailOwner && emailOwner.id !== id) {
+        throw new ConflictError("Email already registered")
+      }
+      nextData.email = email
+    }
+
+    let nextRoleName = existing.role.name
+    if (data.role_id !== undefined) {
+      const roleName = await repository.findRoleNameById(data.role_id)
+      if (roleName === null) {
+        throw new ConflictError("Role does not exist")
+      }
+      nextRoleName = roleName
+    }
+
+    const removesLastAdmin =
+      existing.role.name === "admin" &&
+      existing.is_active &&
+      (data.is_active === false || nextRoleName !== "admin")
+    if (removesLastAdmin) {
+      const otherAdmins = await repository.countActiveAdmins(id)
+      if (otherAdmins === 0) {
+        throw new ConflictError("Cannot remove the last admin")
+      }
+    }
+
+    const user = await repository.update(id, nextData)
     return mapUserToResponse(user)
   },
 
@@ -52,6 +89,12 @@ export const createUserService = (repository: IUserRepository) => ({
     const existing = await repository.findById(id)
     if (!existing) {
       throw new NotFoundError("User not found")
+    }
+    if (existing.role.name === "admin" && existing.is_active) {
+      const otherAdmins = await repository.countActiveAdmins(id)
+      if (otherAdmins === 0) {
+        throw new ConflictError("Cannot remove the last admin")
+      }
     }
     await repository.softDelete(id)
   },

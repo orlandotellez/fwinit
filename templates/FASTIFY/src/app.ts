@@ -11,7 +11,7 @@ import { errorHandler } from "./config/error-handler"
 import { registerRoutes } from "./http/routes"
 
 export function buildApp() {
-  const app = Fastify({ logger: loggerOptions })
+  const app = Fastify({ logger: loggerOptions, trustProxy: env.TRUST_PROXY === "true" })
   const allowedOrigins = parseCorsOrigins(env.CORS_ORIGIN)
 
   app.register(helmet)

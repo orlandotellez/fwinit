@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { parseCorsOrigins } from "./cors"
 
 test("parseCorsOrigins trims entries and drops empty ones", () => {

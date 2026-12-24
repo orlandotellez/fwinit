@@ -1,25 +1,29 @@
 import { randomUUID } from "node:crypto"
-import bcrypt from "bcrypt"
 import { sql } from "drizzle-orm"
 import { db } from "@/db"
 import { product, role, user } from "@/db/schema"
-
-const SALT_ROUNDS = 10
+import { hashPassword } from "@/modules/auth/application/common/crypto.utils"
 
 async function main() {
   const [adminRole] = await db
     .insert(role)
     .values({ id: randomUUID(), name: "admin", description: "Full access to the system" })
-    .onConflictDoUpdate({ target: role.name, set: { name: sql`excluded.name` } })
+    .onConflictDoUpdate({
+      target: role.name,
+      set: { description: sql`excluded.description`, deletedAt: null },
+    })
     .returning()
 
   const [staffRole] = await db
     .insert(role)
     .values({ id: randomUUID(), name: "staff", description: "Can manage products, services and inventory" })
-    .onConflictDoUpdate({ target: role.name, set: { name: sql`excluded.name` } })
+    .onConflictDoUpdate({
+      target: role.name,
+      set: { description: sql`excluded.description`, deletedAt: null },
+    })
     .returning()
 
-  const adminPasswordHash = await bcrypt.hash("admin123", SALT_ROUNDS)
+  const adminPasswordHash = await hashPassword("admin123")
   await db
     .insert(user)
     .values({
@@ -29,10 +33,19 @@ async function main() {
       passwordHash: adminPasswordHash,
       roleId: adminRole.id,
     })
-    .onConflictDoUpdate({ target: user.email, set: { email: sql`excluded.email` } })
+    .onConflictDoUpdate({
+      target: user.email,
+      set: {
+        name: "Admin",
+        passwordHash: adminPasswordHash,
+        roleId: adminRole.id,
+        isActive: true,
+        deletedAt: null,
+      },
+    })
     .returning()
 
-  const staffPasswordHash = await bcrypt.hash("staff123", SALT_ROUNDS)
+  const staffPasswordHash = await hashPassword("staff123")
   await db
     .insert(user)
     .values({
@@ -42,7 +55,16 @@ async function main() {
       passwordHash: staffPasswordHash,
       roleId: staffRole.id,
     })
-    .onConflictDoUpdate({ target: user.email, set: { email: sql`excluded.email` } })
+    .onConflictDoUpdate({
+      target: user.email,
+      set: {
+        name: "Staff",
+        passwordHash: staffPasswordHash,
+        roleId: staffRole.id,
+        isActive: true,
+        deletedAt: null,
+      },
+    })
     .returning()
 
   const products = [

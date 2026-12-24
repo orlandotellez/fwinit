@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { CreateMovementDtoSchema } from "../../presentation/inventory.dto"
 
 const productId = "00000000-0000-4000-8000-000000000001"

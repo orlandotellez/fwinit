@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { mapMovementToResponse } from "../../application/common/inventory.mappers"
 import type { IInventoryMovementEntity } from "../../domain/inventory.entities"
 
