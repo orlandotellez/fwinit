@@ -41,6 +41,10 @@ bun add -g fwinit
 # Menú interactivo: crear proyecto, instalar sistema de diseño, instalar skills o abrir studio
 fwinit
 
+# Actualizar fwinit a su versión más reciente (detecta npm, pnpm o bun)
+fwinit update
+fwinit update --pm pnpm
+
 # Crear un solo template (backend o frontend)
 fwinit fastify mi-api
 fwinit aspnet mi-app

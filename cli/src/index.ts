@@ -111,6 +111,7 @@ import {
   gitInit,
   type PackageManager,
 } from "./utils.js";
+import { runUpdate } from "./update.js";
 import { progressDots, renderFlowChrome } from "./chrome.js";
 import { promptChoice } from "./choice-menu.js";
 import { createScreen, type ScreenController } from "./screen.js";
@@ -843,6 +844,34 @@ program
         );
       });
       console.log();
+    }
+  });
+
+program
+  .command("update")
+  .description("Actualizar fwinit a su versión más reciente")
+  .option("-p, --pm <package-manager>", "Package manager a usar: npm, pnpm o bun")
+  .action(async (options: { pm?: string }) => {
+    const pmValue = options.pm ?? program.opts<{ pm?: string }>().pm;
+    if (
+      pmValue !== undefined &&
+      !PACKAGE_MANAGERS.includes(pmValue as PackageManager)
+    ) {
+      console.error(
+        chalk.red(
+          `\n\u2716 Package manager "${pmValue}" inválido. Usá: ${PACKAGE_MANAGERS.join(", ")}\n`
+        )
+      );
+      process.exit(1);
+      return;
+    }
+
+    const result = await runUpdate({
+      requestedPm: pmValue as PackageManager | undefined,
+      currentVersion: getCliVersion(),
+    });
+    if (result.exitCode !== 0) {
+      process.exit(result.exitCode);
     }
   });
 
