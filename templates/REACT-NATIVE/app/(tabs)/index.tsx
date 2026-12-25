@@ -1,18 +1,9 @@
 // Home tab: brand hero, install command selector and fwinit feature/command overview.
 import { useState } from 'react';
-import {
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { openBrowserAsync } from 'expo-web-browser';
 import { ScreenWrapper } from '@/src/shared/components/layout/ScreenWrapper';
+import { AppButton } from '@/src/shared/components/ui/AppButton';
 import { AppCard } from '@/src/shared/components/ui/AppCard';
 import { CodeBlock } from '@/src/shared/components/ui/CodeBlock';
 import { FwinitLogo } from '@/src/shared/components/ui/FwinitLogo';
@@ -35,7 +26,6 @@ import type { InstallCommand } from '@/src/shared/types';
 type PackageManager = InstallCommand['pm'];
 
 const HERO_WIDE_BREAKPOINT = 600;
-const FOCUS_RING = 2;
 
 const PM_OPTIONS: readonly SegmentedControlOption<PackageManager>[] =
   fwinitInfo.installCommands.map((item) => ({
@@ -169,17 +159,19 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.links}>
-          <LinkButton
+          <AppButton
             label="Ver en GitHub"
             variant="primary"
+            accessibilityRole="link"
             style={styles.linkButton}
             onPress={() => {
               void openBrowserAsync(fwinitInfo.repoUrl);
             }}
           />
-          <LinkButton
+          <AppButton
             label="Paquete en npm"
             variant="secondary"
+            accessibilityRole="link"
             style={styles.linkButton}
             onPress={() => {
               void openBrowserAsync(fwinitInfo.npmUrl);
@@ -192,59 +184,6 @@ export default function HomeScreen() {
         </Text>
       </ScrollView>
     </ScreenWrapper>
-  );
-}
-
-type LinkButtonVariant = 'primary' | 'secondary';
-
-interface LinkButtonProps {
-  label: string;
-  onPress: () => void;
-  variant: LinkButtonVariant;
-  style?: StyleProp<ViewStyle>;
-}
-
-function LinkButton({ label, onPress, variant, style }: LinkButtonProps) {
-  const palette = usePalette();
-  const [focused, setFocused] = useState(false);
-  const primary = variant === 'primary';
-
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label}
-      onPress={onPress}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      style={({ pressed }) => [
-        styles.linkButtonBase,
-        primary
-          ? {
-              backgroundColor: pressed ? palette.accentStrong : palette.accent,
-            }
-          : {
-              backgroundColor: pressed ? palette.accentSoft : 'transparent',
-              borderColor: palette.borderStrong,
-              borderWidth: hairline,
-            },
-        focused &&
-          Platform.OS === 'web' && {
-            outlineColor: palette.accent,
-            outlineStyle: 'solid',
-            outlineWidth: FOCUS_RING,
-          },
-        style,
-      ]}
-    >
-      <Text
-        style={[
-          styles.linkButtonLabel,
-          { color: primary ? palette.onAccent : palette.textPrimary },
-        ]}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 
@@ -352,18 +291,6 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     flexBasis: 150,
     minWidth: 0,
-  },
-  linkButtonBase: {
-    minHeight: 48,
-    minWidth: 64,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-  },
-  linkButtonLabel: {
-    ...typography.labelLarge,
-    textAlign: 'center',
   },
   footer: {
     ...typography.labelSmall,

@@ -9,6 +9,7 @@ import {
   StyleSheet,
   Text,
   View,
+  type AccessibilityRole,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
@@ -36,6 +37,8 @@ interface AppButtonProps {
   isLoading?: boolean;
   expanded?: boolean;
   disabled?: boolean;
+  accessibilityRole?: AccessibilityRole;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -56,6 +59,8 @@ export function AppButton({
   isLoading = false,
   expanded = false,
   disabled = false,
+  accessibilityRole = 'button',
+  accessibilityLabel,
   style,
 }: AppButtonProps) {
   const palette = usePalette();
@@ -105,8 +110,8 @@ export function AppButton({
 
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled, busy: isLoading }}
       disabled={isDisabled}
       onPress={onPress}

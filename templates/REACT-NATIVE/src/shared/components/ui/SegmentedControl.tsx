@@ -44,7 +44,7 @@ export function SegmentedControl<T extends string>({
     <View
       style={[
         styles.container,
-        { backgroundColor: palette.bgInset, borderColor: palette.border },
+        { backgroundColor: palette.bgInset, borderColor: palette.borderStrong },
         style,
       ]}
     >
@@ -65,6 +65,9 @@ export function SegmentedControl<T extends string>({
             }
             style={[
               styles.segment,
+              {
+                borderColor: selected ? palette.accent : palette.borderStrong,
+              },
               selected && { backgroundColor: palette.accentSoft },
               focused && {
                 outlineColor: palette.accent,
@@ -97,6 +100,7 @@ const styles = StyleSheet.create({
   },
   segment: {
     minHeight: MIN_TOUCH_HEIGHT,
+    borderWidth: hairline,
     paddingHorizontal: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
