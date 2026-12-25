@@ -1,22 +1,37 @@
+// App shell that shows a left sidebar on wide screens and a bottom navigation bar on narrow ones.
 import 'package:flutter/material.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
+import 'package:fwiflu/features/shell/presentation/widgets/app_sidebar.dart';
 import 'package:fwiflu/l10n/l10n.dart';
 import 'package:go_router/go_router.dart';
 
-/// The app shell that hosts the bottom [NavigationBar].
-///
-/// Driven by go_router's [StatefulNavigationShell]: each tab is a branch with
-/// its own navigation stack, so switching tabs preserves each tab's state and
-/// the back button behaves per-tab. The bar sits on the elevated surface and is
-/// separated from the content by a hairline, not a shadow.
 class ScaffoldWithNavBar extends StatelessWidget {
   const ScaffoldWithNavBar({required this.navigationShell, super.key});
+
+  static const double wideBreakpoint = 900;
 
   final StatefulNavigationShell navigationShell;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isWide =
+        MediaQuery.sizeOf(context).width >= ScaffoldWithNavBar.wideBreakpoint;
+
+    if (isWide) {
+      return Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AppSidebar(
+              selectedIndex: navigationShell.currentIndex,
+              onDestinationSelected: _onDestinationSelected,
+            ),
+            Expanded(child: navigationShell),
+          ],
+        ),
+      );
+    }
 
     return Scaffold(
       body: navigationShell,
@@ -51,7 +66,6 @@ class ScaffoldWithNavBar extends StatelessWidget {
   }
 
   void _onDestinationSelected(int index) {
-    // `initialLocation: true` re-selecting the current tab pops it to its root.
     navigationShell.goBranch(
       index,
       initialLocation: index == navigationShell.currentIndex,
