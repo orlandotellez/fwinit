@@ -4,7 +4,15 @@ import Feather from '@expo/vector-icons/Feather';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { hairline, radius, spacing, typography, usePalette } from '@/src/shared/lib';
+import {
+  hairline,
+  radius,
+  spacing,
+  typography,
+  useIsDesktop,
+  usePalette,
+} from '@/src/shared/lib';
+import { ThemeToggle } from './ThemeToggle';
 
 const APP_BAR_HEIGHT = 56;
 const TOUCH_TARGET = 44;
@@ -21,10 +29,12 @@ interface AppBarProps {
 export function AppBar({ title, showBack = false, onBack, right }: AppBarProps) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const isDesktop = useIsDesktop();
   const router = useRouter();
   const [focused, setFocused] = useState(false);
 
   const handleBack = onBack ?? (() => router.back());
+  const trailing = right !== undefined ? right : isDesktop ? null : <ThemeToggle compact />;
 
   return (
     <View
@@ -64,7 +74,7 @@ export function AppBar({ title, showBack = false, onBack, right }: AppBarProps) 
         >
           {title}
         </Text>
-        {right}
+        {trailing}
       </View>
     </View>
   );

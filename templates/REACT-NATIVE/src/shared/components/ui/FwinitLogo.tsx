@@ -1,7 +1,7 @@
 // fwinit ASCII wordmark rendered with design tokens, shrinking to fit its parent width.
 import React, { useState } from 'react';
 import { StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
-import { fontWeight, monoFont, spacing, usePalette } from '@/src/shared/lib';
+import { fontWeight, monoFont, usePalette } from '@/src/shared/lib';
 
 const LOGO_LINES = [
   '███████╗ ██╗    ██╗ ██╗ ███╗   ██╗ ██╗ ████████╗',
@@ -12,7 +12,11 @@ const LOGO_LINES = [
   '╚═╝       ╚══╝╚══╝  ╚═╝ ╚═╝  ╚═══╝ ╚═╝    ╚═╝   ',
 ];
 
+const DISPLAY_LINES = LOGO_LINES.map((line) => line.replace(/ /g, '\u00A0'));
+
 const MONO_ADVANCE_RATIO = 0.61;
+const MIN_FONT_SIZE = 4;
+const LINE_HEIGHT_RATIO = 1.12;
 const LONGEST_LINE = LOGO_LINES.reduce((max, line) => Math.max(max, line.length), 0);
 
 interface FwinitLogoProps {
@@ -23,9 +27,11 @@ interface FwinitLogoProps {
 export function FwinitLogo({ fontSize = 12, color }: FwinitLogoProps) {
   const palette = usePalette();
   const [availableWidth, setAvailableWidth] = useState(0);
-  const naturalWidth = LONGEST_LINE * fontSize * MONO_ADVANCE_RATIO;
-  const naturalHeight = fontSize * 1.08 * LOGO_LINES.length;
-  const scale = availableWidth > 0 ? Math.min(1, availableWidth / naturalWidth) : 1;
+  const fittedFontSize =
+    availableWidth > 0
+      ? Math.min(fontSize, availableWidth / (LONGEST_LINE * MONO_ADVANCE_RATIO))
+      : fontSize;
+  const effectiveFontSize = Math.max(MIN_FONT_SIZE, Math.floor(fittedFontSize * 100) / 100);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     setAvailableWidth(event.nativeEvent.layout.width);
@@ -33,39 +39,42 @@ export function FwinitLogo({ fontSize = 12, color }: FwinitLogoProps) {
 
   return (
     <View
-      style={styles.container}
+      style={styles.measure}
       onLayout={handleLayout}
       accessibilityLabel="fwinit"
       accessibilityRole="image"
     >
-      <View style={{ width: naturalWidth * scale, height: naturalHeight * scale }}>
-        <Text
-          selectable={false}
-          numberOfLines={LOGO_LINES.length}
-          style={[
-            styles.logo,
-            {
-              color: color ?? palette.accent,
-              fontSize,
-              width: naturalWidth,
-              lineHeight: fontSize * 1.08,
-              transform: [{ scale }],
-              transformOrigin: [0, 0, 0],
-            },
-          ]}
-        >
-          {LOGO_LINES.join('\n')}
-        </Text>
+      <View style={styles.stack}>
+        {DISPLAY_LINES.map((line, index) => (
+          <Text
+            key={index}
+            selectable={false}
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={[
+              styles.logo,
+              {
+                color: color ?? palette.accent,
+                fontSize: effectiveFontSize,
+                lineHeight: effectiveFontSize * LINE_HEIGHT_RATIO,
+              },
+            ]}
+          >
+            {line}
+          </Text>
+        ))}
       </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  measure: {
+    alignSelf: 'stretch',
     maxWidth: '100%',
-    flexShrink: 1,
-    marginBottom: spacing.xs,
+  },
+  stack: {
+    alignSelf: 'flex-start',
   },
   logo: {
     fontFamily: monoFont,

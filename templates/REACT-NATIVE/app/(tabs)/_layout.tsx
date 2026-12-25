@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FwinitLogo } from '@/src/shared/components/ui/FwinitLogo';
+import { ThemeToggle } from '@/src/shared/components/ui/ThemeToggle';
 import {
   hairline,
   radius,
@@ -14,8 +15,8 @@ import {
   usePalette,
 } from '@/src/shared/lib';
 
-type TabHref = '/' | '/posts' | '/profile';
-type TabIcon = 'home' | 'file-text' | 'user';
+type TabHref = '/' | '/posts' | '/proyecto' | '/sistemas' | '/profile';
+type TabIcon = 'home' | 'file-text' | 'folder' | 'grid' | 'user';
 
 interface TabDestination {
   href: TabHref;
@@ -26,6 +27,8 @@ interface TabDestination {
 const TAB_DESTINATIONS: TabDestination[] = [
   { href: '/', label: 'Inicio', icon: 'home' },
   { href: '/posts', label: 'Publicaciones', icon: 'file-text' },
+  { href: '/proyecto', label: 'Proyecto', icon: 'folder' },
+  { href: '/sistemas', label: 'Sistemas', icon: 'grid' },
   { href: '/profile', label: 'Perfil', icon: 'user' },
 ];
 
@@ -38,6 +41,8 @@ const INDICATOR_HEIGHT = 32;
 
 function activeHref(pathname: string): TabHref {
   if (pathname === '/posts' || pathname.startsWith('/posts/')) return '/posts';
+  if (pathname === '/proyecto' || pathname.startsWith('/proyecto/')) return '/proyecto';
+  if (pathname === '/sistemas' || pathname.startsWith('/sistemas/')) return '/sistemas';
   if (pathname === '/profile' || pathname.startsWith('/profile/')) return '/profile';
   return '/';
 }
@@ -68,7 +73,12 @@ function SidebarItem({
       ]}
     >
       <Feather name={destination.icon} size={NAV_ICON_SIZE} color={tint} />
-      <Text style={[styles.navLabel, { color: tint }]}>{destination.label}</Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.navLabel, { color: tint }]}
+      >
+        {destination.label}
+      </Text>
     </Pressable>
   );
 }
@@ -100,7 +110,12 @@ function BottomNavItem({
       >
         <Feather name={destination.icon} size={NAV_ICON_SIZE} color={tint} />
       </View>
-      <Text style={[styles.bottomNavLabel, { color: tint }]}>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={[styles.bottomNavLabel, { color: tint }]}
+      >
         {destination.label}
       </Text>
     </Pressable>
@@ -134,7 +149,7 @@ export default function TabLayout() {
           ]}
         >
           <View style={styles.sidebarBrand}>
-            <FwinitLogo fontSize={8} />
+            <FwinitLogo fontSize={7} />
           </View>
           <View style={styles.sidebarNav}>
             {TAB_DESTINATIONS.map((item) => (
@@ -145,6 +160,14 @@ export default function TabLayout() {
                 onPress={() => navigate(item.href)}
               />
             ))}
+          </View>
+          <View
+            style={[
+              styles.sidebarFooter,
+              { borderTopColor: palette.border },
+            ]}
+          >
+            <ThemeToggle compact />
           </View>
         </View>
 
@@ -199,14 +222,21 @@ const styles = StyleSheet.create({
   sidebar: {
     width: SIDEBAR_WIDTH,
     flexShrink: 0,
+    flexDirection: 'column',
     borderRightWidth: hairline,
     paddingHorizontal: spacing.md,
   },
   sidebarBrand: {
-    marginBottom: spacing.xl,
+    marginBottom: spacing.lg,
   },
   sidebarNav: {
+    flex: 1,
     gap: spacing.xs,
+  },
+  sidebarFooter: {
+    borderTopWidth: hairline,
+    paddingTop: spacing.md,
+    marginTop: spacing.md,
   },
   navItem: {
     minHeight: NAV_ITEM_HEIGHT,
@@ -218,6 +248,7 @@ const styles = StyleSheet.create({
   },
   navLabel: {
     ...typography.labelLarge,
+    flexShrink: 1,
   },
   content: {
     flex: 1,
@@ -234,6 +265,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
   },
   bottomNavIndicator: {
     width: INDICATOR_WIDTH,
@@ -243,6 +275,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   bottomNavLabel: {
-    ...typography.labelMedium,
+    ...typography.labelSmall,
+    textAlign: 'center',
   },
 });
