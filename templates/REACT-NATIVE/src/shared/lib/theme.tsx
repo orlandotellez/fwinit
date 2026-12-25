@@ -1,5 +1,5 @@
-// Theme context: preference persistence, web document attribute, Material 3
-// scheme and semantic palette for light and dark modes.
+// Theme context: persisted system/light/dark preference, document theme attribute
+// and semantic palette for light and dark modes.
 import {
   createContext,
   useContext,
@@ -9,6 +9,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { Platform, useColorScheme } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   darkColors,
   darkPalette,
@@ -29,32 +30,39 @@ interface ThemeContextValue {
   toggleTheme: () => void;
 }
 
-const STORAGE_KEY = 'fwinit:theme';
+const WEB_STORAGE_KEY = 'fwinit:theme';
+const NATIVE_STORAGE_KEY = 'fwiflu.theme_mode';
 
-function readStoredPreference(): ThemePreference {
-  if (Platform.OS !== 'web') return 'system';
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
-      return stored;
-    }
-  } catch {
-    return 'system';
+function resolvePreference(raw: string | null | undefined): ThemePreference {
+  if (raw === 'light' || raw === 'dark' || raw === 'system') {
+    return raw;
   }
   return 'system';
 }
 
-function persistPreference(preference: ThemePreference) {
-  if (Platform.OS !== 'web') return;
+function readWebPreference(): ThemePreference {
+  if (Platform.OS !== 'web') return 'system';
   try {
-    if (preference === 'system') {
-      window.localStorage.removeItem(STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(STORAGE_KEY, preference);
-    }
+    return resolvePreference(window.localStorage.getItem(WEB_STORAGE_KEY));
   } catch {
+    return 'system';
+  }
+}
+
+function persistPreference(preference: ThemePreference) {
+  if (Platform.OS === 'web') {
+    try {
+      if (preference === 'system') {
+        window.localStorage.removeItem(WEB_STORAGE_KEY);
+      } else {
+        window.localStorage.setItem(WEB_STORAGE_KEY, preference);
+      }
+    } catch {
+      return;
+    }
     return;
   }
+  AsyncStorage.setItem(NATIVE_STORAGE_KEY, preference).catch(() => {});
 }
 
 function applyWebDocumentTheme(preference: ThemePreference, isDark: boolean) {
@@ -67,8 +75,14 @@ function applyWebDocumentTheme(preference: ThemePreference, isDark: boolean) {
   }
 }
 
-let currentPreference: ThemePreference = readStoredPreference();
+let currentPreference: ThemePreference = 'system';
+let hydrated = false;
+let preferenceTouched = false;
 const listeners = new Set<() => void>();
+
+function emit() {
+  listeners.forEach((listener) => listener());
+}
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
@@ -78,9 +92,10 @@ function subscribe(listener: () => void) {
 }
 
 function setStoredPreference(next: ThemePreference) {
+  preferenceTouched = true;
   currentPreference = next;
   persistPreference(next);
-  listeners.forEach((listener) => listener());
+  emit();
 }
 
 function getPreferenceSnapshot(): ThemePreference {
@@ -92,15 +107,39 @@ function getServerPreferenceSnapshot(): ThemePreference {
 }
 
 function getHydratedSnapshot(): boolean {
-  return true;
+  return hydrated;
 }
 
 function getServerHydratedSnapshot(): boolean {
   return false;
 }
 
-function subscribeNoop() {
-  return () => {};
+function finishHydration(stored: ThemePreference) {
+  if (!preferenceTouched) {
+    currentPreference = stored;
+  }
+  hydrated = true;
+  emit();
+}
+
+function hydratePreference(): () => void {
+  let cancelled = false;
+  const finish = (stored: ThemePreference) => {
+    if (cancelled) return;
+    finishHydration(stored);
+  };
+  if (Platform.OS === 'web') {
+    finish(readWebPreference());
+    return () => {
+      cancelled = true;
+    };
+  }
+  AsyncStorage.getItem(NATIVE_STORAGE_KEY)
+    .then((raw) => finish(resolvePreference(raw)))
+    .catch(() => finish('system'));
+  return () => {
+    cancelled = true;
+  };
 }
 
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
@@ -113,10 +152,12 @@ export function ThemeProvider({ children }: PropsWithChildren) {
     getServerPreferenceSnapshot
   );
   const hydrated = useSyncExternalStore(
-    subscribeNoop,
+    subscribe,
     getHydratedSnapshot,
     getServerHydratedSnapshot
   );
+
+  useEffect(() => hydratePreference(), []);
 
   const isDark = hydrated
     ? preference === 'system'
