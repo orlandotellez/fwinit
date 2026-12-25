@@ -1,50 +1,120 @@
-# Welcome to your Expo app 👋
+# fwinit · App React Native (Expo 58)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App móvil inicial de **fwinit** hecha con **React Native**, **Expo SDK 58**, **Expo Router** y **TypeScript** (funciona con npm, pnpm o bun).
 
-## Get started
+Sirve como template base y como guía dentro de la app: muestra un resumen de qué es fwinit, el árbol real de este proyecto y los sistemas de diseño disponibles para instalar.
 
-1. Install dependencies
+## Qué incluye
 
-   ```bash
-   npm install
-   ```
+- **Inicio**: identidad de fwinit con su logo ASCII, resumen, datos rápidos, comandos de instalación con selector de package manager, ejemplos de comandos y links a GitHub/npm.
+- **Proyecto**: árbol real del template React Native, pasos para arrancar y ayuda del script `reset-project`.
+- **Sistemas**: listado de los 8 sistemas de diseño disponibles (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`) con su comando `fwinit design`.
+- Tema claro y oscuro con toggle manual (y opción de seguir al sistema) usando los tokens de color de la landing de fwinit (`src/shared/lib/colors.ts`). En web la preferencia se guarda en `localStorage`.
+- Navegación responsive: barra lateral fija a la izquierda en escritorio (`>= 900px`) y tabs inferiores en mobile, con header compacto arriba.
+- Layout responsive sin mediciones JS: contenido centrado con ancho máximo y tarjetas en grilla con `flex-wrap` (2/4 columnas en datos, 1/2/3 en sistemas, dos columnas en proyecto).
+- Componentes reutilizables (`ScreenWrapper`, `CodeBlock`, `FwinitLogo`, `ThemeToggle`).
 
-2. Start the app
+## Requisitos
 
-   ```bash
-   npx expo start
-   ```
+- Node.js 20 o superior (recomendado 22+).
+- npm, pnpm o bun.
+- Expo Go en tu teléfono, un emulador/simulador Android/iOS o un navegador para web.
+- Para builds nativas (development build / EAS) se necesita Android Studio o Xcode según la plataforma.
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Instalación
 
 ```bash
-npm run reset-project
+npm install
+# o
+pnpm install
+# o
+bun install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Ejecutar la app
 
-## Learn more
+```bash
+npm start
+# o
+npm run dev
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+Desde la terminal de Expo podés escanear el QR con Expo Go o presionar:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- `a` para Android.
+- `i` para iOS.
+- `w` para web.
 
-## Join the community
+También hay scripts directos:
 
-Join our community of developers creating universal apps.
+```bash
+npm run android
+npm run ios
+npm run web
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Scripts
+
+| Script | Qué hace |
+| --- | --- |
+| `npm start` / `npm run dev` | Levanta Expo en modo desarrollo. |
+| `npm run android` | Levanta y abre en Android. |
+| `npm run ios` | Levanta y abre en iOS. |
+| `npm run web` | Levanta y abre en web. |
+| `npm run lint` | Corre ESLint con `eslint-config-expo`. |
+| `npm run typecheck` | Valida TypeScript con `tsc --noEmit`. |
+| `npm run reset-project` | Mueve (o borra) `app/` y crea una app vacía con un `index.tsx` mínimo. |
+
+## Estructura
+
+```text
+app/
+├── _layout.tsx          # Layout raíz: ThemeProvider, SafeArea, StatusBar y Stack
+├── +html.tsx            # Documento HTML web (tema inicial y fondo sin flash)
+├── +not-found.tsx       # Pantalla 404
+└── (tabs)/
+    ├── _layout.tsx      # Navegación: sidebar en escritorio y tabs abajo en mobile
+    ├── index.tsx        # Resumen de fwinit e instalación
+    ├── project.tsx      # Árbol del proyecto y pasos para arrancar
+    └── systems.tsx      # Sistemas de diseño disponibles
+src/shared/
+├── components/
+│   ├── layout/ScreenWrapper.tsx
+│   └── ui/
+│       ├── CodeBlock.tsx
+│       ├── FwinitLogo.tsx
+│       └── ThemeToggle.tsx
+├── data/
+│   ├── design-systems.ts
+│   ├── fwinit.ts
+│   └── project-tree.ts
+├── lib/
+│   ├── colors.ts        # Paletas clara y oscura de fwinit
+│   ├── theme.tsx        # ThemeProvider: sistema, claro y oscuro
+│   ├── layout.ts        # Ancho máximo, breakpoint y hook useIsDesktop
+│   ├── spacing.ts
+│   ├── radius.ts
+│   ├── typography.ts
+│   └── index.ts
+└── types/
+    └── index.ts
+assets/images/           # Iconos, splash y assets de Expo
+scripts/reset-project.js # Script de reset
+```
+
+## Personalizar
+
+- **Branding y colores**: `src/shared/lib/colors.ts` y `src/shared/lib/theme.tsx`.
+- **Logo ASCII**: `src/shared/components/ui/FwinitLogo.tsx`.
+- **Contenido de la guía**: `src/shared/data/fwinit.ts`, `src/shared/data/design-systems.ts` y `src/shared/data/project-tree.ts`.
+- **Nombre, slug y scheme**: en `app.json` (el CLI de fwinit los actualiza al crear el proyecto).
+
+## Versiones principales
+
+- Expo SDK `~58.1.5`
+- React `19.3.0`
+- React Native `0.88.2`
+- Expo Router `~58.1.2`
+- TypeScript `~6.0.3`
+
+Las versiones de los módulos nativos se mantienen alineadas con el SDK de Expo mediante `expo install --check`.

@@ -6,7 +6,7 @@
   "layer": "frontend",
   "postInit": {
     "install": "npm install",
-    "dev": "npx expo start"
+    "dev": "npm run dev"
   },
   "tags": ["react-native", "expo", "typescript", "mobile"]
 }

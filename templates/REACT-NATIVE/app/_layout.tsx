@@ -1,12 +1,12 @@
-import { Stack } from 'expo-router';
-import * as NavigationBar from 'expo-navigation-bar';
-import { useEffect } from 'react';
-import { Platform, StatusBar, View } from 'react-native';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { NavigationBar } from 'expo-navigation-bar';
+import { StatusBar } from 'expo-status-bar';
+import { StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { colors } from '@/src/shared/lib';
+import { ThemeProvider as FwinitThemeProvider, useIsDarkTheme, useThemeColors } from '@/src/shared/lib';
 
-type RootRoutes = "(tabs)"
+type RootRoutes = '(tabs)';
 
 interface StackConfig {
   name: RootRoutes;
@@ -17,33 +17,39 @@ interface StackConfig {
 
 const ROOT_STACK: StackConfig[] = [
   {
-    name: "(tabs)",
-    headerShown: false
+    name: '(tabs)',
+    headerShown: false,
   },
 ];
 
-// Barra de navegacion nativa con iconos oscuros
-useEffect(() => {
-  if (Platform.OS !== 'android') return
-  NavigationBar.setButtonStyleAsync('dark')
-})
+function RootLayoutContent() {
+  const colors = useThemeColors();
+  const isDark = useIsDarkTheme();
+  const baseTheme = isDark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...baseTheme,
+    colors: {
+      ...baseTheme.colors,
+      primary: colors.primary,
+      background: colors.surface,
+      card: colors.surface,
+      text: colors.onSurface,
+      border: colors.outlineVariant,
+      notification: colors.primary,
+    },
+  };
 
-export default function RootLayout() {
   return (
-    <>
+    <ThemeProvider value={navigationTheme}>
       <SafeAreaProvider>
-        <View style={{ flex: 1, backgroundColor: colors.secondary }}>
-          <StatusBar
-            barStyle="dark-content"
-            backgroundColor={colors.background}
-            translucent={false}
-          />
-
+        <View style={[styles.container, { backgroundColor: colors.surface }]}>
+          <NavigationBar style="auto" />
+          <StatusBar style={isDark ? 'light' : 'dark'} />
           <Stack
             screenOptions={{
               headerShown: false,
-              contentStyle: { backgroundColor: colors.secondary },
-              animation: 'none'
+              contentStyle: { backgroundColor: colors.surface },
+              animation: 'none',
             }}
           >
             {ROOT_STACK.map((route) => (
@@ -60,6 +66,21 @@ export default function RootLayout() {
           </Stack>
         </View>
       </SafeAreaProvider>
-    </>
+    </ThemeProvider>
   );
 }
+
+export default function RootLayout() {
+  return (
+    <FwinitThemeProvider>
+      <RootLayoutContent />
+    </FwinitThemeProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    width: '100%',
+  },
+});

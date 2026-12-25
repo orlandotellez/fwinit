@@ -1,34 +1,30 @@
 import React from 'react';
 import { StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Edge } from 'react-native-safe-area-context';
-import { colors, spacing } from '../../lib';
+import { spacing, useThemeColors } from '../../lib';
 
 interface ScreenWrapperProps {
   children: React.ReactNode;
   style?: StyleProp<ViewStyle>;
   noPadding?: boolean;
-  noTopSafe?: boolean;
 }
 
 export function ScreenWrapper({
   children,
   style,
   noPadding = false,
-  noTopSafe = false,
 }: ScreenWrapperProps) {
-  const edges: Edge[] = noTopSafe
-    ? ['bottom', 'left', 'right']
-    : ['top', 'bottom', 'left', 'right'];
+  const colors = useThemeColors();
 
   return (
     <SafeAreaView
       style={[
         styles.container,
+        { backgroundColor: colors.surface },
         !noPadding && styles.horizontalPadding,
         style,
       ]}
-      edges={edges}
+      edges={['left', 'right']}
     >
       {children}
     </SafeAreaView>
@@ -38,10 +34,9 @@ export function ScreenWrapper({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
+    width: '100%',
   },
   horizontalPadding: {
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
   },
 });
