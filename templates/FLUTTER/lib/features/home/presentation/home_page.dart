@@ -29,18 +29,7 @@ class HomePage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    const AppIconBox(icon: Icons.layers_outlined),
-                    const Gap.h(AppSpacing.sm),
-                    Text(
-                      l10n.appTitle,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
+                const FwinitLogo(fontSize: 11),
                 const Gap(AppSpacing.xl),
                 Text(l10n.homeWelcome, style: theme.textTheme.displaySmall),
                 const Gap(AppSpacing.sm),

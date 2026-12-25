@@ -157,9 +157,11 @@ Create `lib/features/<name>/` with `data/`, `domain/`, `presentation/`:
 
 ## 8. Design system
 
-The app ships **one** visual language, called *Minimal editorial dual*, defined
-in `lib/core/theme/`. Light and dark are hand-picked and **not** derived from a
-seed colour, and every foreground/background pair passes WCAG AA — asserted in
+The app ships **one** visual language, the **fwinit design system**, defined
+in `lib/core/theme/`. It uses the fwinit landing background (`#FFF7F6` light /
+`#191110` dark), a hand-picked rose palette that is **not** derived from a
+seed colour, the fwinit ASCII wordmark (`FwinitLogo`), and light/dark themes
+whose foreground/background pairs all pass WCAG AA — asserted in
 `test/core/theme/app_palette_test.dart`.
 
 | File | Owns |

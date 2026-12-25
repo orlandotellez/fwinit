@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The explicit type scale of the fwiflu design language.
+/// The explicit type scale of the fwinit design system.
 ///
 /// The platform system font is used on purpose: no font assets, no
 /// `google_fonts`, no network fetch at runtime. Hierarchy comes from size,
@@ -9,6 +9,16 @@ import 'package:flutter/material.dart';
 /// Flutter's `letterSpacing` is an absolute logical-pixel value, so the design
 /// tokens are expressed as `em x fontSize`.
 abstract final class AppTypography {
+  /// Monospace family used by the fwinit ASCII wordmark and code-like text.
+  static const String monoFontFamily = 'monospace';
+
+  /// Platform fallbacks when the generic `monospace` family is unavailable.
+  static const List<String> monoFontFallback = [
+    'Menlo',
+    'Consolas',
+    'Courier New',
+  ];
+
   /// Builds the complete [TextTheme] for [scheme].
   static TextTheme textTheme(ColorScheme scheme) => TextTheme(
     displayLarge: TextStyle(

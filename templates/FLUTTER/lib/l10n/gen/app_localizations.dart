@@ -404,6 +404,12 @@ abstract class AppLocalizations {
   /// **'Components'**
   String get componentsTitle;
 
+  /// No description provided for @componentsBrand.
+  ///
+  /// In en, this message translates to:
+  /// **'Brand'**
+  String get componentsBrand;
+
   /// No description provided for @componentsFoundation.
   ///
   /// In en, this message translates to:

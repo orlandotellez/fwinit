@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
 
-/// Motion tokens for the fwiflu design language.
+/// Motion tokens for the fwinit design system.
 ///
-/// "Minimal editorial dual" moves less than other styles: a 12px reveal, a
-/// border darkening on hover, and nothing else. No glows, no pulses, no
-/// continuous animation.
+/// The house style moves less than other styles: a 12px reveal, a border
+/// darkening on hover, and nothing else. No glows, no pulses, no continuous
+/// animation.
 ///
 /// Every duration must go through [duration] so the whole app honours the
 /// platform "reduce motion" accessibility setting.

@@ -7,9 +7,9 @@ import 'package:fwiflu/core/theme/app_typography.dart';
 import 'package:fwiflu/core/widgets/widgets.dart';
 import 'package:fwiflu/l10n/l10n.dart';
 
-/// A living catalog of the fwiflu design system.
+/// A living catalog of the fwinit design system.
 ///
-/// The gallery is documentation first: it shows the tokens (colour, type,
+/// The gallery is documentation first: it shows the tokens (brand, colour, type,
 /// spacing, radii, motion) and then every widget of the shared kit with its
 /// states. When you add a token or a component to `core/`, add it here too —
 /// this page is the contract that keeps the design system honest.
@@ -41,6 +41,11 @@ class _ComponentsGalleryPageState extends State<ComponentsGalleryPage> {
               color: palette.textMuted,
             ),
           ),
+          const Gap(AppSpacing.lg),
+
+          SectionHeader(title: l10n.componentsBrand),
+          const Gap(AppSpacing.sm),
+          const FwinitLogo(fontSize: 10),
           const Gap(AppSpacing.lg),
 
           SectionHeader(title: l10n.componentsFoundation),

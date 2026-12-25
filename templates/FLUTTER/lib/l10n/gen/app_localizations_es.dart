@@ -183,6 +183,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get componentsTitle => 'Componentes';
 
   @override
+  String get componentsBrand => 'Marca';
+
+  @override
   String get componentsFoundation => 'Fundamentos';
 
   @override

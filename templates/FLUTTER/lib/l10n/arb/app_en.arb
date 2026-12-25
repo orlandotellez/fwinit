@@ -78,6 +78,7 @@
   "profileAbout": "About",
   "profileAboutBody": "Clean Architecture, Riverpod and one design system for light and dark.",
   "componentsTitle": "Components",
+  "componentsBrand": "Brand",
   "componentsFoundation": "Foundation",
   "componentsColors": "Colour",
   "componentsTypographySection": "Typography",

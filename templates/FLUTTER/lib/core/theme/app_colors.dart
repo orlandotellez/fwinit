@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// The semantic colour tokens of the fwiflu design language.
+/// The semantic colour tokens of the fwinit design system.
 ///
-/// "Minimal editorial dual": near-neutral surfaces, hairline borders instead of
-/// shadows, and a single accent used surgically. The palette is hand-picked and
-/// deliberately **not** derived from a seed colour, so both brightnesses stay
-/// exactly on brand.
+/// Warm rose-tinted surfaces, a single deep accent (which flips to a soft pink
+/// in dark mode) and the fwinit landing background (`#FFF7F6` light /
+/// `#191110` dark). The palette is hand-picked and deliberately **not** derived
+/// from a seed colour, so both brightnesses stay exactly on brand.
 ///
 /// Every foreground/background pair in [light] and [dark] passes WCAG AA
 /// (>= 4.5:1) against its own surface.
@@ -88,45 +88,45 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// Light palette.
   static const AppPalette light = AppPalette(
-    bgBase: Color(0xFFFAFAF8),
-    bgElevated: Color(0xFFFFFFFF),
-    bgInset: Color(0xFFF2F2F0),
-    bgMuted: Color(0xFFECECE9),
-    border: Color(0x1416161A),
-    borderStrong: Color(0x2916161A),
-    accent: Color(0xFF4C5FD5),
-    accentStrong: Color(0xFF3B4CC0),
-    accentSoft: Color(0x144C5FD5),
+    bgBase: Color(0xFFFFF7F6),
+    bgElevated: Color(0xFFFDF0EE),
+    bgInset: Color(0xFFF8EAE9),
+    bgMuted: Color(0xFFF2E5E3),
+    border: Color(0xFFD9C0BD),
+    borderStrong: Color(0xFF87716E),
+    accent: Color(0xFFA62B27),
+    accentStrong: Color(0xFF8A1F1C),
+    accentSoft: Color(0xFFFFD8D3),
     onAccent: Color(0xFFFFFFFF),
-    textPrimary: Color(0xFF16161A),
-    textMuted: Color(0xFF555555),
-    textFaint: Color(0xFF6B6B6B),
+    textPrimary: Color(0xFF221918),
+    textMuted: Color(0xFF55413E),
+    textFaint: Color(0xFF7A6461),
     success: Color(0xFF1A7F4E),
-    danger: Color(0xFFB42318),
-    warning: Color(0xFFB45309),
+    danger: Color(0xFFB3261E),
+    warning: Color(0xFF765A00),
     info: Color(0xFF1D4ED8),
     overlayShadow: Color(0x14000000),
   );
 
-  /// Dark palette. The accent flips to a light indigo, so text on top of it
-  /// must be near-black instead of white.
+  /// Dark palette. The accent flips to a light rose, so text on top of it
+  /// must be deep red instead of white.
   static const AppPalette dark = AppPalette(
-    bgBase: Color(0xFF121316),
-    bgElevated: Color(0xFF17181C),
-    bgInset: Color(0xFF0D0E11),
-    bgMuted: Color(0xFF1E2025),
-    border: Color(0x1FE9E9EC),
-    borderStrong: Color(0x3DE9E9EC),
-    accent: Color(0xFF8E9BFF),
-    accentStrong: Color(0xFFA9B3FF),
-    accentSoft: Color(0x248E9BFF),
-    onAccent: Color(0xFF12131A),
-    textPrimary: Color(0xFFE9E9EC),
-    textMuted: Color(0xFFA8AAB3),
-    textFaint: Color(0xFF8A8C96),
+    bgBase: Color(0xFF191110),
+    bgElevated: Color(0xFF221918),
+    bgInset: Color(0xFF140C0B),
+    bgMuted: Color(0xFF312726),
+    border: Color(0xFF55413E),
+    borderStrong: Color(0xFFA28A87),
+    accent: Color(0xFFFFAFA5),
+    accentStrong: Color(0xFFFFD8D3),
+    accentSoft: Color(0xFF89020C),
+    onAccent: Color(0xFF620004),
+    textPrimary: Color(0xFFECDFDD),
+    textMuted: Color(0xFFD9C0BD),
+    textFaint: Color(0xFFA28A87),
     success: Color(0xFF4ADE80),
-    danger: Color(0xFFFF8A80),
-    warning: Color(0xFFFBBF24),
+    danger: Color(0xFFF2B8B5),
+    warning: Color(0xFFE3C379),
     info: Color(0xFF93C5FD),
     overlayShadow: Color(0x80000000),
   );
@@ -245,7 +245,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   }
 }
 
-/// Reads the fwiflu palette from the ambient theme.
+/// Reads the fwinit palette from the ambient theme.
 ///
 /// The widgets in `core/widgets` require the app theme: build them under
 /// `AppTheme.light()` or `AppTheme.dark()`. A missing extension is a wiring

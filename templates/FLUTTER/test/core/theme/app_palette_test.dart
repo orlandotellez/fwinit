@@ -95,16 +95,17 @@ void main() {
   });
 
   group('AppPalette invariants', () {
-    test('borders are translucent hairlines, not solid fills', () {
+    test('borders are deliberate hairlines with a distinct emphasis', () {
       for (final palette in palettes.values) {
-        expect(palette.border.a, lessThan(1));
-        expect(palette.borderStrong.a, lessThan(1));
-        expect(
-          palette.borderStrong.a,
-          greaterThan(palette.border.a),
-          reason: 'the emphasised border must be stronger than the default one',
-        );
+        expect(palette.border, isNot(palette.borderStrong));
+        expect(palette.border, isNot(palette.bgElevated));
+        expect(palette.borderStrong, isNot(palette.bgElevated));
       }
+    });
+
+    test('uses the fwinit landing background colours', () {
+      expect(AppPalette.light.bgBase, const Color(0xFFFFF7F6));
+      expect(AppPalette.dark.bgBase, const Color(0xFF191110));
     });
 
     test('light and dark are genuinely different palettes', () {

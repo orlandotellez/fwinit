@@ -16,6 +16,7 @@ export 'async_value_view.dart';
 export 'confirm_dialog.dart';
 export 'empty_view.dart';
 export 'error_view.dart';
+export 'fwinit_logo.dart';
 export 'gap.dart';
 export 'hairline.dart';
 export 'loading_overlay.dart';

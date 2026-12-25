@@ -65,18 +65,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Row(
-                        children: [
-                          const AppIconBox(icon: Icons.layers_outlined),
-                          const Gap.h(AppSpacing.sm),
-                          Text(
-                            l10n.appTitle,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      ),
+                      const FwinitLogo(fontSize: 10),
                       const Gap(AppSpacing.xl),
                       Text(
                         l10n.loginTitle,

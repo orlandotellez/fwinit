@@ -25,9 +25,11 @@ start shipping features on day one instead of wiring plumbing.
 - **freezed + json_serializable** for immutable models and DTOs.
 - **go_router** with a type-safe route enum.
 - **Localization** (i18n) via the official `gen-l10n` (English + Spanish included).
-- **A real design system** (*Minimal editorial dual*): hand-picked light and dark
-  palettes that pass WCAG AA, an explicit type scale, motion tokens, hairline
-  surfaces instead of shadows, and a persisted system/light/dark switch.
+- **A real design system** (*fwinit*): hand-picked light and dark
+  palettes built on the fwinit landing colours (`#FFF7F6` / `#191110`) that
+  pass WCAG AA, the fwinit ASCII wordmark (`FwinitLogo`), an explicit type
+  scale, motion tokens, hairline surfaces instead of shadows, and a persisted
+  system/light/dark switch.
 - **Config via `--dart-define`** (dev/staging/prod flavors) — zero secrets in source.
 - **Thorough tests**: unit, repository (mocktail), network (fake adapter), and widget tests.
 - **Strict linting** and a one-command `make verify` gate.
@@ -149,6 +151,7 @@ single barrel — `import 'package:fwiflu/core/widgets/widgets.dart';`:
 | `AppCard`             | Consistent tappable card container          |
 | `AppAvatar`           | Circle avatar with initials fallback        |
 | `AppIconBox`          | 24px glyph in a 40x40 muted square          |
+| `FwinitLogo`          | The fwinit ASCII wordmark (scales to fit)   |
 | `Hairline`            | 1px rule in the border colour               |
 | `AppReveal`           | 12px fade-and-lift entrance                 |
 | `Gap` / `AppSpacing`  | Spacing without magic numbers               |
@@ -164,9 +167,11 @@ Every one of these is demonstrated live in the **Components** gallery
 
 ## 🎨 Design system
 
-The app ships **one** visual language, called *Minimal editorial dual*, defined
-in `lib/core/theme/`. Light and dark are hand-picked and **not** derived from a
-seed colour, and every foreground/background pair passes WCAG AA — asserted in
+The app ships **one** visual language, the **fwinit design system**, defined
+in `lib/core/theme/`. It uses the fwinit landing background (`#FFF7F6` light /
+`#191110` dark), a hand-picked rose palette that is **not** derived from a
+seed colour, the fwinit ASCII wordmark (`FwinitLogo`), and light/dark themes
+whose foreground/background pairs all pass WCAG AA — asserted in
 `test/core/theme/app_palette_test.dart`, not just documented.
 
 | File | Owns |
