@@ -2,18 +2,21 @@
 
 App móvil de **fwinit** hecha con **React Native**, **Expo SDK 58**, **Expo Router** y **TypeScript** (funciona con npm, pnpm o bun).
 
-Es el mismo producto que el template **FLUTTER**: inicio de sesión con guard de ruta, shell con tabs (Inicio, Publicaciones, Perfil), contador, galería de componentes, publicaciones con detalle, perfil con tema persistido y 404, sobre los mismos tokens de diseño.
+Es el mismo producto que el template **FLUTTER**: inicio de sesión con guard de ruta, shell con navegación (Inicio, Publicaciones, Proyecto, Sistemas, Perfil), contador, galería de componentes, publicaciones con detalle, perfil con tema persistido y 404, sobre los mismos tokens de diseño, más las páginas guía de fwinit (árbol del proyecto y sistemas de diseño).
 
 ## Qué incluye
 
 - **Login** (`/login`): formulario validado (correo y contraseña, precargado `demo@example.com` / `password`), estado de carga de 600 ms y redirección al inicio. La sesión es en memoria (como en Flutter, sin backend real).
 - **Inicio**: bienvenida con el logo ASCII, resumen del sistema de diseño y tarjeta "Ejemplos" con accesos a Contador y Componentes.
+- **Proyecto**: árbol de carpetas real del template renderizado con conectores ASCII y pasos para arrancar (incluye el script `reset-project`).
+- **Sistemas**: los 8 sistemas de diseño incluidos (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`) con su comando `fwinit design <id> mi-proyecto`.
 - **Contador**: valor grande en `accent`, texto con pluralización en español y botones de icono Decrementar / Reiniciar / Incrementar.
 - **Componentes**: galería viva de Marca, Fundamentos, Color, Tipografía, Espaciado y radios, Movimiento, Estados, Botones, Entradas, Retroalimentación y Visualización de datos.
 - **Publicaciones**: lista desde `https://jsonplaceholder.typicode.com/posts` ordenada por id descendente, con estados de carga, error con reintento, vacío y pull-to-refresh; cada ítem abre **Detalle** (`/posts/:id`).
 - **Perfil**: tarjeta de cuenta, selector de tema Sistema / Claro / Oscuro persistido, notificaciones (demo), Acerca de y Cerrar sesión con diálogo de confirmación.
+- **Tema visible desde el shell**: toggle compacto en el pie del sidebar (escritorio) y en el AppBar de cada pantalla en mobile; el tema también se elige desde Perfil.
 - **Tema claro y oscuro** con la misma paleta semántica que Flutter (`#FFF7F6` / `#191110`), persistido con AsyncStorage en nativo y `localStorage` en web.
-- **Navegación responsive**: barra inferior de 64 px en mobile y sidebar de 248 px a la izquierda en pantallas `>= 900px`, con los mismos tokens, hairlines e indicador `accentSoft` que el template Flutter.
+- **Navegación responsive y persistente**: barra inferior de 64 px en mobile y sidebar de 248 px a la izquierda en pantallas `>= 900px`, con los mismos tokens, hairlines e indicador `accentSoft` que el template Flutter. Sidebar y bottom nav siguen visibles al entrar a Contador, Componentes, Proyecto, Sistemas y al detalle de una publicación (todas cuelgan del grupo `(tabs)`).
 - **Sistema de diseño compartido**: paleta semántica, 16 roles tipográficos (`displayLarge` a `sectionLabel`), espaciado 4/8/16/24/32/48, radios 8/12/16/pill, hairline de 1 px y tokens de movimiento (150/220/550 ms, `cubic-bezier(0.16, 1, 0.3, 1)`) con respeto a reduce-motion.
 - **Kit de componentes**: `AppBar`, `AppButton`, `AppCard`, `AppIconBox`, `AppIconButton`, `AppTextField`, `AppAvatar`, `ConfirmDialog`, `SnackBar`, `EmptyView`, `ErrorView`, `LoadingOverlay`, `Reveal`, `NavRow`, `SectionHeader`, `Hairline`, `SegmentedControl`, `Spinner`, `CodeBlock`, `FwinitLogo`, `ThemeToggle` y `ScreenWrapper`.
 - El texto de la interfaz está en español, con las mismas cadenas que `templates/FLUTTER/lib/l10n/arb/app_es.arb`.
@@ -78,15 +81,17 @@ app/
 ├── +html.tsx            # Documento HTML web (tema inicial y fondo sin flash)
 ├── +not-found.tsx       # Página no encontrada
 ├── login.tsx            # Inicio de sesión
-├── counter.tsx          # Contador
-├── components.tsx       # Galería de componentes
-├── posts/
-│   └── [id].tsx         # Detalle de publicación
 └── (tabs)/
-    ├── _layout.tsx      # Shell: bottom nav en mobile y sidebar en escritorio
+    ├── _layout.tsx      # Shell persistente: bottom nav en mobile y sidebar en escritorio
     ├── index.tsx        # Inicio
-    ├── posts.tsx        # Publicaciones
-    └── profile.tsx      # Perfil
+    ├── counter.tsx      # Contador
+    ├── components.tsx   # Galería de componentes
+    ├── proyecto.tsx     # Árbol del proyecto
+    ├── sistemas.tsx     # Sistemas de diseño y comando fwinit
+    ├── profile.tsx      # Perfil
+    └── posts/
+        ├── index.tsx    # Publicaciones
+        └── [id].tsx     # Detalle de publicación
 src/
 ├── features/
 │   ├── auth/AuthContext.tsx
@@ -95,6 +100,9 @@ src/
     ├── components/
     │   ├── layout/ScreenWrapper.tsx
     │   └── ui/          # Kit de componentes (AppBar, AppButton, AppCard, ...)
+    ├── data/
+    │   ├── design-systems.ts   # 8 sistemas y comando fwinit design <id>
+    │   └── project-tree.ts     # Árbol real del template
     └── lib/
         ├── colors.ts    # Paletas semántica (light/dark) y esquema Material 3
         ├── theme.tsx    # ThemeProvider: sistema, claro y oscuro (persistido)
