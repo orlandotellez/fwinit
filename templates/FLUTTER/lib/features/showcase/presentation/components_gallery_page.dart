@@ -31,7 +31,10 @@ class _ComponentsGalleryPageState extends State<ComponentsGalleryPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.componentsTitle)),
+      appBar: AppBar(
+        title: Text(l10n.componentsTitle),
+        actions: const [AppThemeAction()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.md),
         children: [

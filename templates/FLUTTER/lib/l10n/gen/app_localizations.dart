@@ -254,6 +254,528 @@ abstract class AppLocalizations {
   /// **'Profile'**
   String get tabProfile;
 
+  /// No description provided for @tabProyecto.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get tabProyecto;
+
+  /// No description provided for @tabSistemas.
+  ///
+  /// In en, this message translates to:
+  /// **'Systems'**
+  String get tabSistemas;
+
+  /// No description provided for @themeTooltipSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System theme'**
+  String get themeTooltipSystem;
+
+  /// No description provided for @themeTooltipLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light theme'**
+  String get themeTooltipLight;
+
+  /// No description provided for @themeTooltipDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark theme'**
+  String get themeTooltipDark;
+
+  /// No description provided for @proyectoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Project'**
+  String get proyectoTitle;
+
+  /// No description provided for @proyectoKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter template'**
+  String get proyectoKicker;
+
+  /// No description provided for @proyectoHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Your project, already set up'**
+  String get proyectoHeadline;
+
+  /// No description provided for @proyectoIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This template ships with Flutter, Riverpod, go_router and a Clean Architecture base ready to scale. This is its real tree:'**
+  String get proyectoIntro;
+
+  /// No description provided for @proyectoTreeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'fwiflu/'**
+  String get proyectoTreeLabel;
+
+  /// No description provided for @proyectoStartSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting started'**
+  String get proyectoStartSection;
+
+  /// No description provided for @proyectoStartHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'Three steps and it runs'**
+  String get proyectoStartHeadline;
+
+  /// Accessibility label for a step badge
+  ///
+  /// In en, this message translates to:
+  /// **'Step {number}'**
+  String proyectoStepNumber(int number);
+
+  /// No description provided for @proyectoStepDepsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Install dependencies'**
+  String get proyectoStepDepsTitle;
+
+  /// No description provided for @proyectoStepRunTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up the flavour and run'**
+  String get proyectoStepRunTitle;
+
+  /// No description provided for @proyectoStepVerifyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify'**
+  String get proyectoStepVerifyTitle;
+
+  /// No description provided for @proyectoNoteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Local config and flavours'**
+  String get proyectoNoteTitle;
+
+  /// No description provided for @proyectoNoteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Create config/dev.json from config/dev.example.json: dev, staging and prod flavours are injected with --dart-define-from-file (make run, make run-staging, make run-prod) or directly with flutter run --dart-define-from-file=config/dev.json. The Makefile bundles setup, l10n, test and verify.'**
+  String get proyectoNoteBody;
+
+  /// No description provided for @sistemasTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Systems'**
+  String get sistemasTitle;
+
+  /// No description provided for @sistemasKicker.
+  ///
+  /// In en, this message translates to:
+  /// **'Design'**
+  String get sistemasKicker;
+
+  /// Heading count for the systems screen
+  ///
+  /// In en, this message translates to:
+  /// **'{count} design systems'**
+  String sistemasHeadline(int count);
+
+  /// No description provided for @sistemasIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Every system ships with the 8 management apps (barbershop, inventory, POS, scheduling, restaurant, finance, HR and CRM) and its template.json. fwinit design copies them complete into your project root.'**
+  String get sistemasIntro;
+
+  /// No description provided for @sistemasCommandLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Command'**
+  String get sistemasCommandLabel;
+
+  /// No description provided for @sistemasFooterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A whole system in one line'**
+  String get sistemasFooterTitle;
+
+  /// Accessibility label for a design system accent swatch
+  ///
+  /// In en, this message translates to:
+  /// **'Accent {name}'**
+  String sistemasAccentLabel(String name);
+
+  /// No description provided for @sistemaMd3Description.
+  ///
+  /// In en, this message translates to:
+  /// **'The base system: tokens, seven colour themes, light and dark.'**
+  String get sistemaMd3Description;
+
+  /// No description provided for @sistemaHigDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Grouped lists, translucent sidebar and system accent.'**
+  String get sistemaHigDescription;
+
+  /// No description provided for @sistemaSkillsetDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Neutral system with seven accents and hairline cards.'**
+  String get sistemaSkillsetDescription;
+
+  /// No description provided for @sistemaSkeletonDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark monochrome with pills, loading skeletons and an icon rail.'**
+  String get sistemaSkeletonDescription;
+
+  /// No description provided for @sistemaPastelDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid-colour sidebar, white panel and large soft cards.'**
+  String get sistemaPastelDescription;
+
+  /// No description provided for @sistemaConsoleDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark, dense console: sidebar tree, tables, charts and states.'**
+  String get sistemaConsoleDescription;
+
+  /// No description provided for @sistemaFluentDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Fluent 2 alias tokens, Segoe UI Variable and layered shadows.'**
+  String get sistemaFluentDescription;
+
+  /// No description provided for @sistemaCajoraDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark commercial console with seven accent themes.'**
+  String get sistemaCajoraDescription;
+
+  /// No description provided for @proyectoTreeRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root of the Flutter app with Clean Architecture, Riverpod and the design system.'**
+  String get proyectoTreeRoot;
+
+  /// No description provided for @proyectoTreeLib.
+  ///
+  /// In en, this message translates to:
+  /// **'App Dart code: shell, core and features.'**
+  String get proyectoTreeLib;
+
+  /// No description provided for @proyectoTreeMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry point → bootstrap(App.new).'**
+  String get proyectoTreeMain;
+
+  /// No description provided for @proyectoTreeBootstrap.
+  ///
+  /// In en, this message translates to:
+  /// **'Zone guard, global errors and DI overrides.'**
+  String get proyectoTreeBootstrap;
+
+  /// No description provided for @proyectoTreeApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App shell: root widget and routing.'**
+  String get proyectoTreeApp;
+
+  /// No description provided for @proyectoTreeAppFile.
+  ///
+  /// In en, this message translates to:
+  /// **'MaterialApp.router with theme, locale and go_router.'**
+  String get proyectoTreeAppFile;
+
+  /// No description provided for @proyectoTreeRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'go_router config and typed AppRoute enum.'**
+  String get proyectoTreeRouter;
+
+  /// No description provided for @proyectoTreeAppRoutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Typed routes with their paths.'**
+  String get proyectoTreeAppRoutes;
+
+  /// No description provided for @proyectoTreeAppRouter.
+  ///
+  /// In en, this message translates to:
+  /// **'Router with auth guard and 5 persistent branches.'**
+  String get proyectoTreeAppRouter;
+
+  /// No description provided for @proyectoTreeCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Feature-agnostic cross-cutting building blocks.'**
+  String get proyectoTreeCore;
+
+  /// No description provided for @proyectoTreeConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'AppConfig read from --dart-define.'**
+  String get proyectoTreeConfig;
+
+  /// No description provided for @proyectoTreeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Domain Failure and data Exceptions.'**
+  String get proyectoTreeError;
+
+  /// No description provided for @proyectoTreeNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'Dio client and interceptors.'**
+  String get proyectoTreeNetwork;
+
+  /// No description provided for @proyectoTreeProviders.
+  ///
+  /// In en, this message translates to:
+  /// **'Infrastructure providers (Dio, storage).'**
+  String get proyectoTreeProviders;
+
+  /// No description provided for @proyectoTreeStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'KeyValueStore and SecureStore abstractions.'**
+  String get proyectoTreeStorage;
+
+  /// No description provided for @proyectoTreeTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Design tokens, AppTheme and ThemeModeController.'**
+  String get proyectoTreeTheme;
+
+  /// No description provided for @proyectoTreeUtils.
+  ///
+  /// In en, this message translates to:
+  /// **'Result<T> and AppLogger.'**
+  String get proyectoTreeUtils;
+
+  /// No description provided for @proyectoTreeWidgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared widget kit (barrel: widgets.dart).'**
+  String get proyectoTreeWidgets;
+
+  /// No description provided for @proyectoTreeFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'One folder per feature, with its layers.'**
+  String get proyectoTreeFeatures;
+
+  /// No description provided for @proyectoTreeAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Login and AuthController (no real backend).'**
+  String get proyectoTreeAuth;
+
+  /// No description provided for @proyectoTreeCounter.
+  ///
+  /// In en, this message translates to:
+  /// **'Example of synchronous state with a Notifier.'**
+  String get proyectoTreeCounter;
+
+  /// No description provided for @proyectoTreeHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home tab: dashboard and shortcuts.'**
+  String get proyectoTreeHome;
+
+  /// No description provided for @proyectoTreeProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile tab: account, theme and logout.'**
+  String get proyectoTreeProfile;
+
+  /// No description provided for @proyectoTreePosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Full network → domain → UI example.'**
+  String get proyectoTreePosts;
+
+  /// No description provided for @proyectoTreeShell.
+  ///
+  /// In en, this message translates to:
+  /// **'ScaffoldWithNavBar and responsive sidebar.'**
+  String get proyectoTreeShell;
+
+  /// No description provided for @proyectoTreeShowcase.
+  ///
+  /// In en, this message translates to:
+  /// **'Living gallery of the widget kit.'**
+  String get proyectoTreeShowcase;
+
+  /// No description provided for @proyectoTreeGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'Project and Systems screens with static data.'**
+  String get proyectoTreeGuides;
+
+  /// No description provided for @proyectoTreeL10n.
+  ///
+  /// In en, this message translates to:
+  /// **'ARB strings (es/en), generated output and l10n helper.'**
+  String get proyectoTreeL10n;
+
+  /// No description provided for @proyectoTreeArb.
+  ///
+  /// In en, this message translates to:
+  /// **'Spanish and English translation sources.'**
+  String get proyectoTreeArb;
+
+  /// No description provided for @proyectoTreeGen.
+  ///
+  /// In en, this message translates to:
+  /// **'AppLocalizations classes generated by gen-l10n.'**
+  String get proyectoTreeGen;
+
+  /// No description provided for @proyectoTreeL10nFile.
+  ///
+  /// In en, this message translates to:
+  /// **'context.l10n extension to read strings.'**
+  String get proyectoTreeL10nFile;
+
+  /// No description provided for @proyectoTreeConfigDir.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-flavour config injected at build time.'**
+  String get proyectoTreeConfigDir;
+
+  /// No description provided for @proyectoTreeConfigDev.
+  ///
+  /// In en, this message translates to:
+  /// **'Example config for the dev flavour.'**
+  String get proyectoTreeConfigDev;
+
+  /// No description provided for @proyectoTreeConfigStaging.
+  ///
+  /// In en, this message translates to:
+  /// **'Example config for the staging flavour.'**
+  String get proyectoTreeConfigStaging;
+
+  /// No description provided for @proyectoTreeConfigProd.
+  ///
+  /// In en, this message translates to:
+  /// **'Example config for the prod flavour.'**
+  String get proyectoTreeConfigProd;
+
+  /// No description provided for @proyectoTreeTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit, network and widget tests.'**
+  String get proyectoTreeTest;
+
+  /// No description provided for @proyectoTreeTestSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared helpers such as pumpApp.'**
+  String get proyectoTreeTestSupport;
+
+  /// No description provided for @proyectoTreeTestCore.
+  ///
+  /// In en, this message translates to:
+  /// **'Core, theme, storage and widget tests.'**
+  String get proyectoTreeTestCore;
+
+  /// No description provided for @proyectoTreeTestFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Per-feature tests mirroring lib/.'**
+  String get proyectoTreeTestFeatures;
+
+  /// No description provided for @proyectoTreeAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter-generated Android project.'**
+  String get proyectoTreeAndroid;
+
+  /// No description provided for @proyectoTreeIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter-generated iOS project.'**
+  String get proyectoTreeIos;
+
+  /// No description provided for @proyectoTreeWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Flutter-generated web project.'**
+  String get proyectoTreeWeb;
+
+  /// No description provided for @proyectoTreeLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Linux desktop runner.'**
+  String get proyectoTreeLinux;
+
+  /// No description provided for @proyectoTreeMacos.
+  ///
+  /// In en, this message translates to:
+  /// **'macOS desktop runner.'**
+  String get proyectoTreeMacos;
+
+  /// No description provided for @proyectoTreeWindows.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows desktop runner.'**
+  String get proyectoTreeWindows;
+
+  /// No description provided for @proyectoTreeMakefile.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcuts: setup, l10n, test, verify, run.'**
+  String get proyectoTreeMakefile;
+
+  /// No description provided for @proyectoTreePubspec.
+  ///
+  /// In en, this message translates to:
+  /// **'Dependencies and Flutter configuration.'**
+  String get proyectoTreePubspec;
+
+  /// No description provided for @proyectoTreeAnalysisOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Strict analyzer rules and lints.'**
+  String get proyectoTreeAnalysisOptions;
+
+  /// No description provided for @proyectoTreeL10nYaml.
+  ///
+  /// In en, this message translates to:
+  /// **'gen-l10n configuration.'**
+  String get proyectoTreeL10nYaml;
+
+  /// No description provided for @proyectoTreeReadme.
+  ///
+  /// In en, this message translates to:
+  /// **'Installation, architecture and commands guide.'**
+  String get proyectoTreeReadme;
+
+  /// No description provided for @proyectoTreeAgents.
+  ///
+  /// In en, this message translates to:
+  /// **'Operational contract for AI agents.'**
+  String get proyectoTreeAgents;
+
+  /// No description provided for @proyectoTreeClaude.
+  ///
+  /// In en, this message translates to:
+  /// **'Claude Code entry point to AGENTS.md.'**
+  String get proyectoTreeClaude;
+
+  /// No description provided for @proyectoTreeContributing.
+  ///
+  /// In en, this message translates to:
+  /// **'Template contribution guide.'**
+  String get proyectoTreeContributing;
+
+  /// No description provided for @proyectoTreeTemplateJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Template metadata for the fwinit CLI.'**
+  String get proyectoTreeTemplateJson;
+
   /// No description provided for @loginTitle.
   ///
   /// In en, this message translates to:

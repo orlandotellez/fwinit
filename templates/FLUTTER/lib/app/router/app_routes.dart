@@ -9,6 +9,8 @@ enum AppRoute {
   components('/home/components'),
   posts('/posts'),
   postDetail('/posts/:id'),
+  project('/proyecto'),
+  systems('/sistemas'),
   profile('/profile');
 
   const AppRoute(this.path);

@@ -1,8 +1,12 @@
-// Widget tests for the app shell sidebar and bottom navigation breakpoint.
+// Widget tests for the app shell sidebar, bottom navigation and theme toggle.
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fwiflu/core/providers/core_providers.dart';
+import 'package:fwiflu/core/storage/key_value_store.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
 import 'package:fwiflu/core/theme/app_theme.dart';
+import 'package:fwiflu/core/widgets/app_theme_toggle.dart';
 import 'package:fwiflu/core/widgets/fwinit_logo.dart';
 import 'package:fwiflu/features/shell/presentation/scaffold_with_nav_bar.dart';
 import 'package:fwiflu/features/shell/presentation/widgets/app_sidebar.dart';
@@ -20,10 +24,35 @@ class _BranchPage extends StatelessWidget {
   }
 }
 
-Future<GoRouter> _pumpShell(
-  WidgetTester tester, {
-  required Size size,
-}) async {
+class _MemoryStore implements KeyValueStore {
+  final Map<String, String> _values = {};
+
+  @override
+  Future<String?> getString(String key) async => _values[key];
+
+  @override
+  Future<bool> setString(String key, String value) async {
+    _values[key] = value;
+    return true;
+  }
+
+  @override
+  Future<bool?> getBool(String key) async => null;
+
+  @override
+  Future<bool> setBool(String key, {required bool value}) async => true;
+
+  @override
+  Future<bool> remove(String key) async => _values.remove(key) != null;
+
+  @override
+  Future<bool> clear() async {
+    _values.clear();
+    return true;
+  }
+}
+
+Future<GoRouter> _pumpShell(WidgetTester tester, {required Size size}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(() {
@@ -50,8 +79,7 @@ Future<GoRouter> _pumpShell(
             routes: [
               GoRoute(
                 path: '/posts',
-                builder: (context, state) =>
-                    const _BranchPage('Posts content'),
+                builder: (context, state) => const _BranchPage('Posts content'),
                 routes: [
                   GoRoute(
                     path: ':id',
@@ -60,6 +88,24 @@ Future<GoRouter> _pumpShell(
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/proyecto',
+                builder: (context, state) =>
+                    const _BranchPage('Project content'),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/sistemas',
+                builder: (context, state) =>
+                    const _BranchPage('Systems content'),
               ),
             ],
           ),
@@ -79,12 +125,15 @@ Future<GoRouter> _pumpShell(
   addTearDown(router.dispose);
 
   await tester.pumpWidget(
-    MaterialApp.router(
-      locale: const Locale('es'),
-      theme: AppTheme.light(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      routerConfig: router,
+    ProviderScope(
+      overrides: [keyValueStoreProvider.overrideWithValue(_MemoryStore())],
+      child: MaterialApp.router(
+        locale: const Locale('es'),
+        theme: AppTheme.light(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        routerConfig: router,
+      ),
     ),
   );
   await tester.pumpAndSettle();
@@ -104,10 +153,15 @@ void main() {
       expect(find.byType(FwinitLogo), findsOneWidget);
       expect(find.text('Inicio'), findsOneWidget);
       expect(find.text('Publicaciones'), findsOneWidget);
+      expect(find.text('Proyecto'), findsOneWidget);
+      expect(find.text('Sistemas'), findsOneWidget);
       expect(find.text('Perfil'), findsOneWidget);
       expect(find.byIcon(Icons.home), findsOneWidget);
       expect(find.byIcon(Icons.article_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.folder_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.grid_view_outlined), findsOneWidget);
       expect(find.byIcon(Icons.person_outline), findsOneWidget);
+      expect(find.byType(AppThemeToggle), findsOneWidget);
       expect(
         tester.widget<Icon>(find.byIcon(Icons.home)).color,
         AppPalette.light.accent,
@@ -123,6 +177,7 @@ void main() {
 
       expect(find.byType(AppSidebar), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(AppThemeToggle), findsOneWidget);
     });
 
     testWidgets('keeps the bottom bar without a sidebar on narrow screens', (
@@ -134,7 +189,10 @@ void main() {
       expect(find.byType(AppSidebar), findsNothing);
       expect(find.text('Inicio'), findsOneWidget);
       expect(find.text('Publicaciones'), findsOneWidget);
+      expect(find.text('Proyecto'), findsOneWidget);
+      expect(find.text('Sistemas'), findsOneWidget);
       expect(find.text('Perfil'), findsOneWidget);
+      expect(find.byType(AppThemeToggle), findsNothing);
     });
 
     testWidgets('tapping a sidebar destination switches branch', (
@@ -152,27 +210,42 @@ void main() {
       expect(find.byIcon(Icons.article), findsOneWidget);
       expect(find.byIcon(Icons.home_outlined), findsOneWidget);
 
+      await tester.tap(find.text('Proyecto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Project content'), findsOneWidget);
+      expect(find.text('Posts content'), findsNothing);
+      expect(find.byIcon(Icons.folder), findsOneWidget);
+
+      await tester.tap(find.text('Sistemas'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Systems content'), findsOneWidget);
+      expect(find.text('Project content'), findsNothing);
+      expect(find.byIcon(Icons.grid_view), findsOneWidget);
+
       await tester.tap(find.text('Perfil'));
       await tester.pumpAndSettle();
 
       expect(find.text('Profile content'), findsOneWidget);
-      expect(find.text('Posts content'), findsNothing);
+      expect(find.text('Systems content'), findsNothing);
     });
 
-    testWidgets('re-tapping the active sidebar destination pops to branch root', (
-      tester,
-    ) async {
-      final router = await _pumpShell(tester, size: const Size(1200, 800));
+    testWidgets(
+      're-tapping the active sidebar destination pops to branch root',
+      (tester) async {
+        final router = await _pumpShell(tester, size: const Size(1200, 800));
 
-      router.push('/posts/1');
-      await tester.pumpAndSettle();
-      expect(find.text('Post 1 content'), findsOneWidget);
+        router.push('/posts/1');
+        await tester.pumpAndSettle();
+        expect(find.text('Post 1 content'), findsOneWidget);
 
-      await tester.tap(find.text('Publicaciones'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Publicaciones'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Posts content'), findsOneWidget);
-      expect(find.text('Post 1 content'), findsNothing);
-    });
+        expect(find.text('Posts content'), findsOneWidget);
+        expect(find.text('Post 1 content'), findsNothing);
+      },
+    );
   });
 }

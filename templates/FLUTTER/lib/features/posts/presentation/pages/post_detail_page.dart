@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
 import 'package:fwiflu/core/theme/app_spacing.dart';
 import 'package:fwiflu/core/theme/app_typography.dart';
+import 'package:fwiflu/core/widgets/app_theme_toggle.dart';
 import 'package:fwiflu/core/widgets/async_value_view.dart';
 import 'package:fwiflu/core/widgets/gap.dart';
 import 'package:fwiflu/core/widgets/hairline.dart';
@@ -27,7 +28,10 @@ class PostDetailPage extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.postDetailTitle)),
+      appBar: AppBar(
+        title: Text(l10n.postDetailTitle),
+        actions: const [AppThemeAction()],
+      ),
       body: AsyncValueView(
         value: ref.watch(postDetailProvider(postId)),
         onRetry: () => ref.invalidate(postDetailProvider(postId)),
