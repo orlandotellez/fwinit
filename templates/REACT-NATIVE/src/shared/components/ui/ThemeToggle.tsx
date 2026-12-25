@@ -1,57 +1,30 @@
-import Feather from '@expo/vector-icons/Feather';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { radius, spacing, typography, useTheme } from '@/src/shared/lib';
+// Theme preference switcher rendered as the Flutter segmented control.
+import { useTheme, type ThemePreference } from '@/src/shared/lib';
+import { SegmentedControl, type SegmentedControlOption } from './SegmentedControl';
 
 interface ThemeToggleProps {
   compact?: boolean;
 }
 
+const THEME_OPTIONS: readonly SegmentedControlOption<ThemePreference>[] = [
+  {
+    value: 'system',
+    icon: 'smartphone',
+    accessibilityLabel: 'Seguir el tema del sistema',
+  },
+  { value: 'light', icon: 'sun', accessibilityLabel: 'Cambiar a modo claro' },
+  { value: 'dark', icon: 'moon', accessibilityLabel: 'Cambiar a modo oscuro' },
+];
+
 export function ThemeToggle({ compact = false }: ThemeToggleProps) {
-  const { isDark, colors, toggleTheme } = useTheme();
+  const { preference, setPreference } = useTheme();
 
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
-      onPress={toggleTheme}
-      style={[
-        styles.button,
-        {
-          backgroundColor: colors.surfaceContainer,
-          borderColor: colors.outlineVariant,
-        },
-        compact && styles.compact,
-      ]}
-    >
-      <Feather name={isDark ? 'sun' : 'moon'} size={16} color={colors.onSurface} />
-      {!compact && (
-        <Text style={[styles.label, { color: colors.onSurface }]}>
-          {isDark ? 'Modo oscuro' : 'Modo claro'}
-        </Text>
-      )}
-    </Pressable>
+    <SegmentedControl
+      options={THEME_OPTIONS}
+      value={preference}
+      onChange={setPreference}
+      style={compact ? { alignSelf: 'flex-end' } : undefined}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs + 2,
-    borderWidth: 1,
-    borderRadius: radius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  compact: {
-    width: 36,
-    height: 36,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-  },
-  label: {
-    fontSize: typography.fontSize.caption2,
-    fontWeight: typography.fontWeight.semibold,
-  },
-});

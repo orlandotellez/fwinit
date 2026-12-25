@@ -1,9 +1,12 @@
+// Root layout: theme providers, navigation theme, system bar chrome and root stack.
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { NavigationBar } from 'expo-navigation-bar';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
+import * as SystemUI from 'expo-system-ui';
+import { useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import 'react-native-reanimated';
-import { ThemeProvider as FwinitThemeProvider, useIsDarkTheme, useThemeColors } from '@/src/shared/lib';
+import { ThemeProvider as FwinitThemeProvider, useIsDarkTheme, usePalette } from '@/src/shared/lib';
 
 type RootRoutes = '(tabs)';
 
@@ -22,31 +25,36 @@ const ROOT_STACK: StackConfig[] = [
 ];
 
 function RootLayoutContent() {
-  const colors = useThemeColors();
+  const palette = usePalette();
   const isDark = useIsDarkTheme();
   const baseTheme = isDark ? DarkTheme : DefaultTheme;
   const navigationTheme = {
     ...baseTheme,
     colors: {
       ...baseTheme.colors,
-      primary: colors.primary,
-      background: colors.surface,
-      card: colors.surface,
-      text: colors.onSurface,
-      border: colors.outlineVariant,
-      notification: colors.primary,
+      primary: palette.accent,
+      background: palette.bgBase,
+      card: palette.bgBase,
+      text: palette.textPrimary,
+      border: palette.border,
+      notification: palette.danger,
     },
   };
 
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    SystemUI.setBackgroundColorAsync(palette.bgElevated).catch(() => {});
+  }, [palette.bgElevated]);
+
   return (
     <ThemeProvider value={navigationTheme}>
-      <View style={[styles.container, { backgroundColor: colors.surface }]}>
-        <NavigationBar style="auto" />
+      <View style={[styles.container, { backgroundColor: palette.bgBase }]}>
+        <NavigationBar style={isDark ? 'light' : 'dark'} />
         <StatusBar style={isDark ? 'light' : 'dark'} />
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: colors.surface },
+            contentStyle: { backgroundColor: palette.bgBase },
             animation: 'none',
           }}
         >

@@ -1,3 +1,5 @@
+// Theme context: preference persistence, web document attribute, Material 3
+// scheme and semantic palette for light and dark modes.
 import {
   createContext,
   useContext,
@@ -7,7 +9,14 @@ import {
   type PropsWithChildren,
 } from 'react';
 import { Platform, useColorScheme } from 'react-native';
-import { darkColors, lightColors, type ThemeColors } from './colors';
+import {
+  darkColors,
+  darkPalette,
+  lightColors,
+  lightPalette,
+  type Palette,
+  type ThemeColors,
+} from './colors';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
@@ -15,6 +24,7 @@ interface ThemeContextValue {
   preference: ThemePreference;
   isDark: boolean;
   colors: ThemeColors;
+  palette: Palette;
   setPreference: (preference: ThemePreference) => void;
   toggleTheme: () => void;
 }
@@ -29,7 +39,7 @@ function readStoredPreference(): ThemePreference {
       return stored;
     }
   } catch {
-    // localStorage puede no estar disponible; usar preferencia del sistema.
+    return 'system';
   }
   return 'system';
 }
@@ -43,7 +53,7 @@ function persistPreference(preference: ThemePreference) {
       window.localStorage.setItem(STORAGE_KEY, preference);
     }
   } catch {
-    // Sin persistencia: el cambio igual aplica en esta sesión.
+    return;
   }
 }
 
@@ -73,10 +83,6 @@ function setStoredPreference(next: ThemePreference) {
   listeners.forEach((listener) => listener());
 }
 
-// Snapshots: en servidor e hidratación siempre 'system' y no hidratado, para
-// que el primer render coincida con el HTML estático. Después de hidratar,
-// React usa el snapshot real (preferencia guardada + esquema del sistema) y
-// vuelve a renderizar. Evita el desajuste de hidratación en web.
 function getPreferenceSnapshot(): ThemePreference {
   return currentPreference;
 }
@@ -118,6 +124,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       : preference === 'dark'
     : false;
   const colors = isDark ? darkColors : lightColors;
+  const palette = isDark ? darkPalette : lightPalette;
 
   useEffect(() => {
     if (!hydrated) return;
@@ -129,6 +136,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
       preference,
       isDark,
       colors,
+      palette,
       setPreference: (next) => {
         setStoredPreference(next);
       },
@@ -137,7 +145,7 @@ export function ThemeProvider({ children }: PropsWithChildren) {
         setStoredPreference(next);
       },
     }),
-    [preference, isDark, colors]
+    [preference, isDark, colors, palette]
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
@@ -153,6 +161,10 @@ export function useTheme(): ThemeContextValue {
 
 export function useThemeColors(): ThemeColors {
   return useTheme().colors;
+}
+
+export function usePalette(): Palette {
+  return useTheme().palette;
 }
 
 export function useIsDarkTheme(): boolean {
