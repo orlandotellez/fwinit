@@ -105,6 +105,304 @@ class AppLocalizationsEs extends AppLocalizations {
   String get tabProfile => 'Perfil';
 
   @override
+  String get tabProyecto => 'Proyecto';
+
+  @override
+  String get tabSistemas => 'Sistemas';
+
+  @override
+  String get themeTooltipSystem => 'Tema del sistema';
+
+  @override
+  String get themeTooltipLight => 'Tema claro';
+
+  @override
+  String get themeTooltipDark => 'Tema oscuro';
+
+  @override
+  String get proyectoTitle => 'Proyecto';
+
+  @override
+  String get proyectoKicker => 'Template Flutter';
+
+  @override
+  String get proyectoHeadline => 'Tu proyecto, ya armado';
+
+  @override
+  String get proyectoIntro =>
+      'Este template viene con Flutter, Riverpod, go_router y una base Clean Architecture lista para escalar. Este es su árbol real:';
+
+  @override
+  String get proyectoTreeLabel => 'fwiflu/';
+
+  @override
+  String get proyectoStartSection => 'Cómo arrancar';
+
+  @override
+  String get proyectoStartHeadline => 'Tres pasos y corre';
+
+  @override
+  String proyectoStepNumber(int number) {
+    return 'Paso $number';
+  }
+
+  @override
+  String get proyectoStepDepsTitle => 'Instalar dependencias';
+
+  @override
+  String get proyectoStepRunTitle => 'Configurar el flavor y correr';
+
+  @override
+  String get proyectoStepVerifyTitle => 'Verificar';
+
+  @override
+  String get proyectoNoteTitle => 'Config local y flavors';
+
+  @override
+  String get proyectoNoteBody =>
+      'Crea config/dev.json a partir de config/dev.example.json: los flavors dev, staging y prod se inyectan con --dart-define-from-file (make run, make run-staging, make run-prod) o directo con flutter run --dart-define-from-file=config/dev.json. El Makefile concentra setup, l10n, test y verify.';
+
+  @override
+  String get sistemasTitle => 'Sistemas';
+
+  @override
+  String get sistemasKicker => 'Diseño';
+
+  @override
+  String sistemasHeadline(int count) {
+    return '$count sistemas de diseño';
+  }
+
+  @override
+  String get sistemasIntro =>
+      'Cada sistema llega con las 8 apps de gestión (barbería, inventario, POS, agenda, restaurante, finanzas, RRHH y CRM) y su template.json. fwinit design los copia completos en la raíz de tu proyecto.';
+
+  @override
+  String get sistemasCommandLabel => 'Comando';
+
+  @override
+  String get sistemasFooterTitle => 'Sistema completo en una línea';
+
+  @override
+  String sistemasAccentLabel(String name) {
+    return 'Acento $name';
+  }
+
+  @override
+  String get sistemaMd3Description =>
+      'El sistema base: tokens, siete temas de color, claro y oscuro.';
+
+  @override
+  String get sistemaHigDescription =>
+      'Listas agrupadas, sidebar translúcida y acento del sistema.';
+
+  @override
+  String get sistemaSkillsetDescription =>
+      'Sistema neutro con siete acentos y tarjetas hairline.';
+
+  @override
+  String get sistemaSkeletonDescription =>
+      'Monocromo oscuro con píldoras, esqueletos de carga y barra de iconos.';
+
+  @override
+  String get sistemaPastelDescription =>
+      'Barra lateral de color sólido, panel blanco y tarjetas grandes suaves.';
+
+  @override
+  String get sistemaConsoleDescription =>
+      'Consola oscura y densa: árbol lateral, tablas, gráficos y estados.';
+
+  @override
+  String get sistemaFluentDescription =>
+      'Tokens alias de Fluent 2, Segoe UI Variable y sombras en capas.';
+
+  @override
+  String get sistemaCajoraDescription =>
+      'Consola comercial oscura con siete temas de acento.';
+
+  @override
+  String get proyectoTreeRoot =>
+      'Raíz de la app Flutter con Clean Architecture, Riverpod y el sistema de diseño.';
+
+  @override
+  String get proyectoTreeLib =>
+      'Código Dart de la app: shell, núcleo y features.';
+
+  @override
+  String get proyectoTreeMain => 'Punto de entrada → bootstrap(App.new).';
+
+  @override
+  String get proyectoTreeBootstrap =>
+      'Guarda de zona, errores globales y overrides de DI.';
+
+  @override
+  String get proyectoTreeApp => 'Shell de la app: widget raíz y ruteo.';
+
+  @override
+  String get proyectoTreeAppFile =>
+      'MaterialApp.router con tema, idioma y go_router.';
+
+  @override
+  String get proyectoTreeRouter =>
+      'Configuración de go_router y enum AppRoute tipado.';
+
+  @override
+  String get proyectoTreeAppRoutes => 'Rutas tipadas con sus paths.';
+
+  @override
+  String get proyectoTreeAppRouter =>
+      'Router con guard de auth y 5 ramas persistentes.';
+
+  @override
+  String get proyectoTreeCore => 'Bloques transversales agnósticos de feature.';
+
+  @override
+  String get proyectoTreeConfig => 'AppConfig leído desde --dart-define.';
+
+  @override
+  String get proyectoTreeError => 'Failure del dominio y Exceptions de datos.';
+
+  @override
+  String get proyectoTreeNetwork => 'Cliente Dio e interceptores.';
+
+  @override
+  String get proyectoTreeProviders =>
+      'Providers de infraestructura (Dio, storage).';
+
+  @override
+  String get proyectoTreeStorage =>
+      'Abstracciones KeyValueStore y SecureStore.';
+
+  @override
+  String get proyectoTreeTheme =>
+      'Tokens de diseño, AppTheme y ThemeModeController.';
+
+  @override
+  String get proyectoTreeUtils => 'Result<T> y AppLogger.';
+
+  @override
+  String get proyectoTreeWidgets =>
+      'Kit de widgets compartidos (barrel: widgets.dart).';
+
+  @override
+  String get proyectoTreeFeatures => 'Una carpeta por feature, con sus capas.';
+
+  @override
+  String get proyectoTreeAuth => 'Login y AuthController (sin backend real).';
+
+  @override
+  String get proyectoTreeCounter => 'Ejemplo de estado síncrono con Notifier.';
+
+  @override
+  String get proyectoTreeHome => 'Tab Inicio: dashboard y accesos.';
+
+  @override
+  String get proyectoTreeProfile => 'Tab Perfil: cuenta, tema y logout.';
+
+  @override
+  String get proyectoTreePosts => 'Ejemplo completo red → dominio → UI.';
+
+  @override
+  String get proyectoTreeShell => 'ScaffoldWithNavBar y sidebar responsive.';
+
+  @override
+  String get proyectoTreeShowcase => 'Galería viva del kit de componentes.';
+
+  @override
+  String get proyectoTreeGuides =>
+      'Pantallas Proyecto y Sistemas con datos estáticos.';
+
+  @override
+  String get proyectoTreeL10n =>
+      'Strings ARB (es/en), salida generada y helper l10n.';
+
+  @override
+  String get proyectoTreeArb => 'Fuentes de traducción en español e inglés.';
+
+  @override
+  String get proyectoTreeGen =>
+      'Clases AppLocalizations generadas por gen-l10n.';
+
+  @override
+  String get proyectoTreeL10nFile => 'Extensión context.l10n para leer textos.';
+
+  @override
+  String get proyectoTreeConfigDir =>
+      'Configuración por flavor inyectada en build.';
+
+  @override
+  String get proyectoTreeConfigDev => 'Ejemplo de config para el flavor dev.';
+
+  @override
+  String get proyectoTreeConfigStaging =>
+      'Ejemplo de config para el flavor staging.';
+
+  @override
+  String get proyectoTreeConfigProd => 'Ejemplo de config para el flavor prod.';
+
+  @override
+  String get proyectoTreeTest => 'Tests unitarios, de red y de widgets.';
+
+  @override
+  String get proyectoTreeTestSupport => 'Helpers compartidos, como pumpApp.';
+
+  @override
+  String get proyectoTreeTestCore =>
+      'Tests de núcleo, tema, storage y widgets.';
+
+  @override
+  String get proyectoTreeTestFeatures => 'Tests por feature, espejando lib/.';
+
+  @override
+  String get proyectoTreeAndroid => 'Proyecto Android generado por Flutter.';
+
+  @override
+  String get proyectoTreeIos => 'Proyecto iOS generado por Flutter.';
+
+  @override
+  String get proyectoTreeWeb => 'Proyecto web generado por Flutter.';
+
+  @override
+  String get proyectoTreeLinux => 'Runner de escritorio Linux.';
+
+  @override
+  String get proyectoTreeMacos => 'Runner de escritorio macOS.';
+
+  @override
+  String get proyectoTreeWindows => 'Runner de escritorio Windows.';
+
+  @override
+  String get proyectoTreeMakefile => 'Atajos: setup, l10n, test, verify, run.';
+
+  @override
+  String get proyectoTreePubspec => 'Dependencias y configuración de Flutter.';
+
+  @override
+  String get proyectoTreeAnalysisOptions =>
+      'Reglas estrictas del analizador y lints.';
+
+  @override
+  String get proyectoTreeL10nYaml => 'Configuración de gen-l10n.';
+
+  @override
+  String get proyectoTreeReadme =>
+      'Guía de instalación, arquitectura y comandos.';
+
+  @override
+  String get proyectoTreeAgents => 'Contrato operativo para agentes de IA.';
+
+  @override
+  String get proyectoTreeClaude =>
+      'Punto de entrada de Claude Code hacia AGENTS.md.';
+
+  @override
+  String get proyectoTreeContributing => 'Guía de contribución del template.';
+
+  @override
+  String get proyectoTreeTemplateJson =>
+      'Metadatos del template para el CLI de fwinit.';
+
+  @override
   String get loginTitle => 'Bienvenido de nuevo';
 
   @override

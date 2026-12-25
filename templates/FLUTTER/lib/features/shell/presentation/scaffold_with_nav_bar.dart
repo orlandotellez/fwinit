@@ -55,6 +55,16 @@ class ScaffoldWithNavBar extends StatelessWidget {
               label: l10n.tabPosts,
             ),
             NavigationDestination(
+              icon: const Icon(Icons.folder_outlined),
+              selectedIcon: const Icon(Icons.folder),
+              label: l10n.tabProyecto,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.grid_view_outlined),
+              selectedIcon: const Icon(Icons.grid_view),
+              label: l10n.tabSistemas,
+            ),
+            NavigationDestination(
               icon: const Icon(Icons.person_outline),
               selectedIcon: const Icon(Icons.person),
               label: l10n.tabProfile,

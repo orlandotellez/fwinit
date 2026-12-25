@@ -14,10 +14,15 @@ start shipping features on day one instead of wiring plumbing.
 
 - **Clean Architecture** with a strict dependency rule (`presentation → domain ← data`).
 - **Feature-first** folders — each feature owns its three layers.
-- **Bottom-tab navigation shell** (go_router `StatefulShellRoute`) + a **login
-  screen** with an auth-guarded `redirect`.
-- **Shared widget kit** — buttons, inputs, cards, dialogs, snackbars, empty
-  states… plus a live **components gallery**.
+- **Responsive navigation shell** (go_router `StatefulShellRoute`) with five
+  destinations — Inicio, Publicaciones, Proyecto, Sistemas, Perfil — rendered as
+  a bottom `NavigationBar` on narrow screens and a 248 px left sidebar on wide
+  screens (`>= 900` logical px), plus a **login screen** with an auth-guarded
+  `redirect`. The shell (and its compact light/dark/system toggle) stays
+  visible on every nested route: counter, components gallery, post detail,
+  Proyecto and Sistemas.
+- **Shared widget kit** — buttons, inputs, cards, code blocks, dialogs, snackbars,
+  empty states, theme toggle… plus a live **components gallery**.
 - **Riverpod** for state management & DI (no code-gen required → fewer moving parts).
 - **Typed error handling** via a `Result<T>` type and a `Failure` hierarchy — no
   more untyped `catch`.
@@ -83,6 +88,7 @@ lib/
 │   └── widgets/              # shared widget kit (barrel: widgets.dart)
 ├── features/
 │   ├── auth/                 # login screen + AuthController (no real backend)
+│   ├── guides/               # Proyecto (folder tree) and Sistemas (fwinit design) pages
 │   ├── shell/                # bottom-tab scaffold (ScaffoldWithNavBar)
 │   ├── home/                 # Home tab: dashboard
 │   ├── profile/              # Profile tab: account + logout

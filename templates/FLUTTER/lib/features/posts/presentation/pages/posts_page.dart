@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fwiflu/app/router/app_routes.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
 import 'package:fwiflu/core/theme/app_spacing.dart';
+import 'package:fwiflu/core/widgets/app_theme_toggle.dart';
 import 'package:fwiflu/core/widgets/async_value_view.dart';
 import 'package:fwiflu/core/widgets/empty_view.dart';
 import 'package:fwiflu/core/widgets/gap.dart';
@@ -25,7 +26,10 @@ class PostsPage extends ConsumerWidget {
     final palette = context.palette;
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.postsTitle)),
+      appBar: AppBar(
+        title: Text(l10n.postsTitle),
+        actions: const [AppThemeAction()],
+      ),
       body: AsyncValueView(
         value: ref.watch(postsControllerProvider),
         onRetry: () => ref.read(postsControllerProvider.notifier).refresh(),

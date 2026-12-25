@@ -2,8 +2,10 @@
 import 'package:flutter/material.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
 import 'package:fwiflu/core/theme/app_spacing.dart';
+import 'package:fwiflu/core/widgets/app_theme_toggle.dart';
 import 'package:fwiflu/core/widgets/fwinit_logo.dart';
 import 'package:fwiflu/core/widgets/gap.dart';
+import 'package:fwiflu/core/widgets/hairline.dart';
 import 'package:fwiflu/l10n/l10n.dart';
 
 class AppSidebar extends StatelessWidget {
@@ -36,6 +38,16 @@ class AppSidebar extends StatelessWidget {
         selectedIcon: Icons.article,
       ),
       _SidebarDestination(
+        label: l10n.tabProyecto,
+        icon: Icons.folder_outlined,
+        selectedIcon: Icons.folder,
+      ),
+      _SidebarDestination(
+        label: l10n.tabSistemas,
+        icon: Icons.grid_view_outlined,
+        selectedIcon: Icons.grid_view,
+      ),
+      _SidebarDestination(
         label: l10n.tabProfile,
         icon: Icons.person_outline,
         selectedIcon: Icons.person,
@@ -46,31 +58,49 @@ class AppSidebar extends StatelessWidget {
       width: width,
       decoration: BoxDecoration(
         color: palette.bgElevated,
-        border: BorderDirectional(
-          end: BorderSide(color: palette.border),
-        ),
+        border: BorderDirectional(end: BorderSide(color: palette.border)),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const FwinitLogo(fontSize: 8),
-              const Gap(AppSpacing.xl),
-              for (var index = 0; index < destinations.length; index++) ...[
-                if (index > 0) const Gap(AppSpacing.xs),
-                _SidebarItem(
-                  destination: destinations[index],
-                  selected: index == selectedIndex,
-                  onTap: () => onDestinationSelected(index),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.lg,
+                  AppSpacing.md,
+                  AppSpacing.md,
                 ),
-              ],
-            ],
-          ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const FwinitLogo(fontSize: 8),
+                    const Gap(AppSpacing.xl),
+                    for (
+                      var index = 0;
+                      index < destinations.length;
+                      index++
+                    ) ...[
+                      if (index > 0) const Gap(AppSpacing.xs),
+                      _SidebarItem(
+                        destination: destinations[index],
+                        selected: index == selectedIndex,
+                        onTap: () => onDestinationSelected(index),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            const Hairline(),
+            const Padding(
+              padding: EdgeInsets.all(AppSpacing.md),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: AppThemeToggle(),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fwiflu/core/theme/app_colors.dart';
 import 'package:fwiflu/core/theme/app_spacing.dart';
+import 'package:fwiflu/core/widgets/app_theme_toggle.dart';
 import 'package:fwiflu/core/widgets/gap.dart';
 import 'package:fwiflu/features/counter/presentation/counter_controller.dart';
 import 'package:fwiflu/l10n/l10n.dart';
@@ -22,7 +23,10 @@ class CounterPage extends ConsumerWidget {
     final controller = ref.read(counterProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.counterTitle)),
+      appBar: AppBar(
+        title: Text(l10n.counterTitle),
+        actions: const [AppThemeAction()],
+      ),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),

@@ -9,6 +9,8 @@ import 'package:fwiflu/core/widgets/gap.dart';
 import 'package:fwiflu/features/auth/presentation/auth_controller.dart';
 import 'package:fwiflu/features/auth/presentation/login_page.dart';
 import 'package:fwiflu/features/counter/presentation/counter_page.dart';
+import 'package:fwiflu/features/guides/presentation/proyecto_page.dart';
+import 'package:fwiflu/features/guides/presentation/sistemas_page.dart';
 import 'package:fwiflu/features/home/presentation/home_page.dart';
 import 'package:fwiflu/features/posts/presentation/pages/post_detail_page.dart';
 import 'package:fwiflu/features/posts/presentation/pages/posts_page.dart';
@@ -85,6 +87,24 @@ final routerProvider = Provider<GoRouter>((ref) {
                     },
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoute.project.path,
+                name: AppRoute.project.name,
+                builder: (context, state) => const ProyectoPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: AppRoute.systems.path,
+                name: AppRoute.systems.name,
+                builder: (context, state) => const SistemasPage(),
               ),
             ],
           ),
