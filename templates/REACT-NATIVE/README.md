@@ -1,19 +1,22 @@
 # fwinit · App React Native (Expo 58)
 
-App móvil inicial de **fwinit** hecha con **React Native**, **Expo SDK 58**, **Expo Router** y **TypeScript** (funciona con npm, pnpm o bun).
+App móvil de **fwinit** hecha con **React Native**, **Expo SDK 58**, **Expo Router** y **TypeScript** (funciona con npm, pnpm o bun).
 
-Sirve como template base y como guía dentro de la app: muestra un resumen de qué es fwinit, el árbol real de este proyecto y los sistemas de diseño disponibles para instalar.
+Es el mismo producto que el template **FLUTTER**: inicio de sesión con guard de ruta, shell con tabs (Inicio, Publicaciones, Perfil), contador, galería de componentes, publicaciones con detalle, perfil con tema persistido y 404, sobre los mismos tokens de diseño.
 
 ## Qué incluye
 
-- **Inicio**: identidad de fwinit con su logo ASCII, resumen, datos rápidos, comandos de instalación con selector de package manager, ejemplos de comandos y links a GitHub/npm.
-- **Proyecto**: árbol real del template React Native, pasos para arrancar y ayuda del script `reset-project`.
-- **Sistemas**: listado de los 8 sistemas de diseño disponibles (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`) con su comando `fwinit design`.
-- Tema claro y oscuro con toggle manual (y opción de seguir al sistema) usando la paleta semántica de fwinit (`src/shared/lib/colors.ts`), idéntica a la del template Flutter. En web la preferencia se guarda en `localStorage`.
-- Diseño compartido con el template Flutter: mismos tokens de color, escala tipográfica (`displayLarge` a `sectionLabel`), espaciado, radios, hairline, movimiento y geometría de componentes.
-- Navegación responsive: barra lateral fija a la izquierda en escritorio (`>= 900px`, 248px, `bgElevated` con hairline) y tabs inferiores de 64px en mobile (`bgElevated`, indicador `accentSoft`, radio 12), con header compacto arriba.
-- Layout responsive sin mediciones JS: contenido centrado con ancho máximo y tarjetas en grilla con `flex-wrap` (2/4 columnas en datos, 1/2/3 en sistemas, dos columnas en proyecto).
-- Componentes reutilizables (`ScreenWrapper`, `AppButton`, `AppCard`, `AppIconBox`, `SectionHeader`, `Hairline`, `SegmentedControl`, `CodeBlock`, `FwinitLogo`, `ThemeToggle`).
+- **Login** (`/login`): formulario validado (correo y contraseña, precargado `demo@example.com` / `password`), estado de carga de 600 ms y redirección al inicio. La sesión es en memoria (como en Flutter, sin backend real).
+- **Inicio**: bienvenida con el logo ASCII, resumen del sistema de diseño y tarjeta "Ejemplos" con accesos a Contador y Componentes.
+- **Contador**: valor grande en `accent`, texto con pluralización en español y botones de icono Decrementar / Reiniciar / Incrementar.
+- **Componentes**: galería viva de Marca, Fundamentos, Color, Tipografía, Espaciado y radios, Movimiento, Estados, Botones, Entradas, Retroalimentación y Visualización de datos.
+- **Publicaciones**: lista desde `https://jsonplaceholder.typicode.com/posts` ordenada por id descendente, con estados de carga, error con reintento, vacío y pull-to-refresh; cada ítem abre **Detalle** (`/posts/:id`).
+- **Perfil**: tarjeta de cuenta, selector de tema Sistema / Claro / Oscuro persistido, notificaciones (demo), Acerca de y Cerrar sesión con diálogo de confirmación.
+- **Tema claro y oscuro** con la misma paleta semántica que Flutter (`#FFF7F6` / `#191110`), persistido con AsyncStorage en nativo y `localStorage` en web.
+- **Navegación responsive**: barra inferior de 64 px en mobile y sidebar de 248 px a la izquierda en pantallas `>= 900px`, con los mismos tokens, hairlines e indicador `accentSoft` que el template Flutter.
+- **Sistema de diseño compartido**: paleta semántica, 16 roles tipográficos (`displayLarge` a `sectionLabel`), espaciado 4/8/16/24/32/48, radios 8/12/16/pill, hairline de 1 px y tokens de movimiento (150/220/550 ms, `cubic-bezier(0.16, 1, 0.3, 1)`) con respeto a reduce-motion.
+- **Kit de componentes**: `AppBar`, `AppButton`, `AppCard`, `AppIconBox`, `AppIconButton`, `AppTextField`, `AppAvatar`, `ConfirmDialog`, `SnackBar`, `EmptyView`, `ErrorView`, `LoadingOverlay`, `Reveal`, `NavRow`, `SectionHeader`, `Hairline`, `SegmentedControl`, `Spinner`, `CodeBlock`, `FwinitLogo`, `ThemeToggle` y `ScreenWrapper`.
+- El texto de la interfaz está en español, con las mismas cadenas que `templates/FLUTTER/lib/l10n/arb/app_es.arb`.
 
 ## Requisitos
 
@@ -21,6 +24,7 @@ Sirve como template base y como guía dentro de la app: muestra un resumen de qu
 - npm, pnpm o bun.
 - Expo Go en tu teléfono, un emulador/simulador Android/iOS o un navegador para web.
 - Para builds nativas (development build / EAS) se necesita Android Studio o Xcode según la plataforma.
+- Conexión a internet para la lista de publicaciones (jsonplaceholder).
 
 ## Instalación
 
@@ -70,43 +74,38 @@ npm run web
 
 ```text
 app/
-├── _layout.tsx          # Layout raíz: ThemeProvider, SafeArea, StatusBar y Stack
+├── _layout.tsx          # Raíz: ThemeProvider, AuthProvider, SnackBarProvider, guard y Stack
 ├── +html.tsx            # Documento HTML web (tema inicial y fondo sin flash)
-├── +not-found.tsx       # Pantalla 404
+├── +not-found.tsx       # Página no encontrada
+├── login.tsx            # Inicio de sesión
+├── counter.tsx          # Contador
+├── components.tsx       # Galería de componentes
+├── posts/
+│   └── [id].tsx         # Detalle de publicación
 └── (tabs)/
-    ├── _layout.tsx      # Navegación: sidebar en escritorio y tabs abajo en mobile
-    ├── index.tsx        # Resumen de fwinit e instalación
-    ├── project.tsx      # Árbol del proyecto y pasos para arrancar
-    └── systems.tsx      # Sistemas de diseño disponibles
-src/shared/
-├── components/
-│   ├── layout/ScreenWrapper.tsx
-│   └── ui/
-│       ├── AppButton.tsx
-│       ├── AppCard.tsx
-│       ├── AppIconBox.tsx
-│       ├── CodeBlock.tsx
-│       ├── FwinitLogo.tsx
-│       ├── Hairline.tsx
-│       ├── SectionHeader.tsx
-│       ├── SegmentedControl.tsx
-│       └── ThemeToggle.tsx
-├── data/
-│   ├── design-systems.ts
-│   ├── fwinit.ts
-│   └── project-tree.ts
-├── lib/
-│   ├── colors.ts        # Paletas semántica (light/dark) y esquema Material 3
-│   ├── theme.tsx        # ThemeProvider: sistema, claro y oscuro
-│   ├── layout.ts        # Ancho máximo, breakpoint y hook useIsDesktop
-│   ├── spacing.ts       # 4 / 8 / 16 / 24 / 32 / 48
-│   ├── radius.ts        # 8 / 12 / 16 / pill
-│   ├── typography.ts    # Roles displayLarge..sectionLabel
-│   ├── motion.ts        # Duraciones, curva y reduce-motion
-│   ├── elevation.ts     # Hairline y sombra de overlay
-│   └── index.ts
-└── types/
-    └── index.ts
+    ├── _layout.tsx      # Shell: bottom nav en mobile y sidebar en escritorio
+    ├── index.tsx        # Inicio
+    ├── posts.tsx        # Publicaciones
+    └── profile.tsx      # Perfil
+src/
+├── features/
+│   ├── auth/AuthContext.tsx
+│   └── posts/posts.ts
+└── shared/
+    ├── components/
+    │   ├── layout/ScreenWrapper.tsx
+    │   └── ui/          # Kit de componentes (AppBar, AppButton, AppCard, ...)
+    └── lib/
+        ├── colors.ts    # Paletas semántica (light/dark) y esquema Material 3
+        ├── theme.tsx    # ThemeProvider: sistema, claro y oscuro (persistido)
+        ├── failures.ts  # ApiFailure y mensajes de error en español
+        ├── layout.ts    # Ancho máximo, breakpoint y hook useIsDesktop
+        ├── typography.ts
+        ├── spacing.ts
+        ├── radius.ts
+        ├── motion.ts
+        ├── elevation.ts
+        └── index.ts
 assets/images/           # Iconos, splash y assets de Expo
 scripts/reset-project.js # Script de reset
 ```
@@ -116,7 +115,8 @@ scripts/reset-project.js # Script de reset
 - **Branding y colores**: `src/shared/lib/colors.ts` y `src/shared/lib/theme.tsx`.
 - **Sistema de diseño**: `src/shared/lib/typography.ts`, `spacing.ts`, `radius.ts`, `motion.ts` y `elevation.ts` replican `templates/FLUTTER/lib/core/theme`; los componentes de `src/shared/components/ui` replican la geometría de `templates/FLUTTER/lib/core/widgets`.
 - **Logo ASCII**: `src/shared/components/ui/FwinitLogo.tsx`.
-- **Contenido de la guía**: `src/shared/data/fwinit.ts`, `src/shared/data/design-systems.ts` y `src/shared/data/project-tree.ts`.
+- **API de publicaciones**: `src/features/posts/posts.ts` (base `https://jsonplaceholder.typicode.com`, timeout 15 s y validación de forma).
+- **Autenticación**: `src/features/auth/AuthContext.tsx` (en memoria; reemplazalo por tu backend).
 - **Nombre, slug y scheme**: en `app.json` (el CLI de fwinit los actualiza al crear el proyecto).
 
 ## Versiones principales
@@ -126,5 +126,6 @@ scripts/reset-project.js # Script de reset
 - React Native `0.88.2`
 - Expo Router `~58.1.2`
 - TypeScript `~6.0.3`
+- AsyncStorage `2.2.0`
 
 Las versiones de los módulos nativos se mantienen alineadas con el SDK de Expo mediante `expo install --check`.
