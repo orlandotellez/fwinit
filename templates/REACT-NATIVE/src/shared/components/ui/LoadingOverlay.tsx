@@ -5,6 +5,7 @@ import { usePalette } from '@/src/shared/lib';
 import { Spinner } from './Spinner';
 
 const SCRIM_ALPHA = 0.72;
+const OVERLAY_SPINNER_SIZE = 36;
 
 interface LoadingOverlayProps {
   loading: boolean;
@@ -41,7 +42,7 @@ export function LoadingOverlay({
             { backgroundColor: hexToRgba(palette.bgBase, SCRIM_ALPHA) },
           ]}
         >
-          <Spinner />
+          <Spinner size={OVERLAY_SPINNER_SIZE} />
         </View>
       )}
     </View>
@@ -51,6 +52,7 @@ export function LoadingOverlay({
 const styles = StyleSheet.create({
   container: {
     position: 'relative',
+    flex: 1,
   },
   overlay: {
     position: 'absolute',
