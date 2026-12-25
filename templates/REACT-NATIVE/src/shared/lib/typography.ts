@@ -37,21 +37,4 @@ export const typography = {
   labelMedium: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, lineHeight: 17 },
   labelSmall: { fontSize: 11, fontWeight: '600', letterSpacing: 0.2, lineHeight: 15 },
   sectionLabel: { fontSize: 12, fontWeight: '600', letterSpacing: 1.44, lineHeight: 17 },
-  fontSize: {
-    caption: 11,
-    caption2: 12,
-    body: 14,
-    body2: 15,
-    subtitle: 17,
-    title: 22,
-    title2: 26,
-    display: 32,
-  },
-  fontWeight: {
-    regular: '400' as TextStyle['fontWeight'],
-    medium: '500' as TextStyle['fontWeight'],
-    semibold: '600' as TextStyle['fontWeight'],
-    bold: '700' as TextStyle['fontWeight'],
-  },
-  fontFamily,
 } as const;

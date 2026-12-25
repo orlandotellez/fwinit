@@ -9,10 +9,11 @@ Sirve como template base y como guía dentro de la app: muestra un resumen de qu
 - **Inicio**: identidad de fwinit con su logo ASCII, resumen, datos rápidos, comandos de instalación con selector de package manager, ejemplos de comandos y links a GitHub/npm.
 - **Proyecto**: árbol real del template React Native, pasos para arrancar y ayuda del script `reset-project`.
 - **Sistemas**: listado de los 8 sistemas de diseño disponibles (`md3`, `hig`, `skillset`, `skeleton`, `pastel`, `console`, `fluent`, `cajora`) con su comando `fwinit design`.
-- Tema claro y oscuro con toggle manual (y opción de seguir al sistema) usando los tokens de color de la landing de fwinit (`src/shared/lib/colors.ts`). En web la preferencia se guarda en `localStorage`.
-- Navegación responsive: barra lateral fija a la izquierda en escritorio (`>= 900px`) y tabs inferiores en mobile, con header compacto arriba.
+- Tema claro y oscuro con toggle manual (y opción de seguir al sistema) usando la paleta semántica de fwinit (`src/shared/lib/colors.ts`), idéntica a la del template Flutter. En web la preferencia se guarda en `localStorage`.
+- Diseño compartido con el template Flutter: mismos tokens de color, escala tipográfica (`displayLarge` a `sectionLabel`), espaciado, radios, hairline, movimiento y geometría de componentes.
+- Navegación responsive: barra lateral fija a la izquierda en escritorio (`>= 900px`, 248px, `bgElevated` con hairline) y tabs inferiores de 64px en mobile (`bgElevated`, indicador `accentSoft`, radio 12), con header compacto arriba.
 - Layout responsive sin mediciones JS: contenido centrado con ancho máximo y tarjetas en grilla con `flex-wrap` (2/4 columnas en datos, 1/2/3 en sistemas, dos columnas en proyecto).
-- Componentes reutilizables (`ScreenWrapper`, `CodeBlock`, `FwinitLogo`, `ThemeToggle`).
+- Componentes reutilizables (`ScreenWrapper`, `AppButton`, `AppCard`, `AppIconBox`, `SectionHeader`, `Hairline`, `SegmentedControl`, `CodeBlock`, `FwinitLogo`, `ThemeToggle`).
 
 ## Requisitos
 
@@ -81,20 +82,28 @@ src/shared/
 ├── components/
 │   ├── layout/ScreenWrapper.tsx
 │   └── ui/
+│       ├── AppButton.tsx
+│       ├── AppCard.tsx
+│       ├── AppIconBox.tsx
 │       ├── CodeBlock.tsx
 │       ├── FwinitLogo.tsx
+│       ├── Hairline.tsx
+│       ├── SectionHeader.tsx
+│       ├── SegmentedControl.tsx
 │       └── ThemeToggle.tsx
 ├── data/
 │   ├── design-systems.ts
 │   ├── fwinit.ts
 │   └── project-tree.ts
 ├── lib/
-│   ├── colors.ts        # Paletas clara y oscura de fwinit
+│   ├── colors.ts        # Paletas semántica (light/dark) y esquema Material 3
 │   ├── theme.tsx        # ThemeProvider: sistema, claro y oscuro
 │   ├── layout.ts        # Ancho máximo, breakpoint y hook useIsDesktop
-│   ├── spacing.ts
-│   ├── radius.ts
-│   ├── typography.ts
+│   ├── spacing.ts       # 4 / 8 / 16 / 24 / 32 / 48
+│   ├── radius.ts        # 8 / 12 / 16 / pill
+│   ├── typography.ts    # Roles displayLarge..sectionLabel
+│   ├── motion.ts        # Duraciones, curva y reduce-motion
+│   ├── elevation.ts     # Hairline y sombra de overlay
 │   └── index.ts
 └── types/
     └── index.ts
@@ -105,6 +114,7 @@ scripts/reset-project.js # Script de reset
 ## Personalizar
 
 - **Branding y colores**: `src/shared/lib/colors.ts` y `src/shared/lib/theme.tsx`.
+- **Sistema de diseño**: `src/shared/lib/typography.ts`, `spacing.ts`, `radius.ts`, `motion.ts` y `elevation.ts` replican `templates/FLUTTER/lib/core/theme`; los componentes de `src/shared/components/ui` replican la geometría de `templates/FLUTTER/lib/core/widgets`.
 - **Logo ASCII**: `src/shared/components/ui/FwinitLogo.tsx`.
 - **Contenido de la guía**: `src/shared/data/fwinit.ts`, `src/shared/data/design-systems.ts` y `src/shared/data/project-tree.ts`.
 - **Nombre, slug y scheme**: en `app.json` (el CLI de fwinit los actualiza al crear el proyecto).

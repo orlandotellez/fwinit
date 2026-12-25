@@ -1,81 +1,60 @@
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+// Not-found route: centered error state with icon box and home action.
+import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ScreenWrapper } from '@/src/shared/components/layout/ScreenWrapper';
-import {
-  darkColors,
-  lightColors,
-  radius,
-  spacing,
-  typography,
-  useIsDarkTheme,
-  type ThemeColors,
-} from '@/src/shared/lib';
+import { AppButton } from '@/src/shared/components/ui/AppButton';
+import { AppIconBox } from '@/src/shared/components/ui/AppIconBox';
+import { spacing, typography, usePalette } from '@/src/shared/lib';
 
 export default function NotFoundScreen() {
   const router = useRouter();
-  const styles = useIsDarkTheme() ? darkStyles : lightStyles;
+  const palette = usePalette();
 
   return (
-    <ScreenWrapper style={styles.container}>
+    <ScreenWrapper>
       <View style={styles.content}>
-        <Text style={styles.emoji}>🔍</Text>
-        <Text style={styles.title}>Página no encontrada</Text>
-        <Text style={styles.subtitle}>
-          Lo sentimos, la página que buscas no existe o fue movida.
-        </Text>
-        <TouchableOpacity
-          activeOpacity={0.7}
-          style={styles.button}
+        <AppIconBox icon="alert-triangle" color={palette.danger} />
+        <View style={styles.text}>
+          <Text style={[styles.title, { color: palette.textPrimary }]}>
+            Página no encontrada
+          </Text>
+          <Text style={[styles.subtitle, { color: palette.textMuted }]}>
+            Lo sentimos, la página que buscas no existe o fue movida.
+          </Text>
+        </View>
+        <AppButton
+          label="Volver al inicio"
+          variant="primary"
+          style={styles.action}
           onPress={() => router.replace('/')}
-        >
-          <Text style={styles.buttonText}>Volver al inicio</Text>
-        </TouchableOpacity>
+        />
       </View>
     </ScreenWrapper>
   );
 }
 
-function createStyles(colors: ThemeColors) {
-  return StyleSheet.create({
-    container: {
-      backgroundColor: colors.surface,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    content: {
-      alignItems: 'center',
-      paddingHorizontal: spacing.xl,
-    },
-    emoji: {
-      fontSize: 64,
-      marginBottom: spacing.lg,
-    },
-    title: {
-      fontSize: typography.fontSize.title,
-      fontWeight: typography.fontWeight.bold,
-      color: colors.onSurface,
-      marginBottom: spacing.sm,
-    },
-    subtitle: {
-      fontSize: typography.fontSize.body2,
-      color: colors.onSurfaceVariant,
-      textAlign: 'center',
-      lineHeight: 22,
-      marginBottom: spacing.xl,
-    },
-    button: {
-      backgroundColor: colors.primary,
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.xl,
-      borderRadius: radius.full,
-    },
-    buttonText: {
-      fontSize: typography.fontSize.body2,
-      fontWeight: typography.fontWeight.semibold,
-      color: colors.onPrimary,
-    },
-  });
-}
-
-const lightStyles = createStyles(lightColors);
-const darkStyles = createStyles(darkColors);
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  text: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    maxWidth: 420,
+  },
+  title: {
+    ...typography.headlineSmall,
+    textAlign: 'center',
+  },
+  subtitle: {
+    ...typography.bodyLarge,
+    textAlign: 'center',
+  },
+  action: {
+    marginTop: spacing.sm,
+  },
+});
