@@ -7,6 +7,7 @@ export {
   type Palette,
   type ThemeColors,
 } from './colors';
+export { ApiFailure, failureMessage, type FailureKind } from './failures';
 export {
   ThemeProvider,
   useIsDarkTheme,
