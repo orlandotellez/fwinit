@@ -1,3 +1,4 @@
+// Themed code block with an optional uppercase section label.
 import React from 'react';
 import {
   StyleSheet,
@@ -6,7 +7,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { monoFont, radius, spacing, useThemeColors } from '@/src/shared/lib';
+import { hairline, monoFont, radius, spacing, typography, usePalette } from '@/src/shared/lib';
 
 interface CodeBlockProps {
   code: string;
@@ -16,30 +17,25 @@ interface CodeBlockProps {
 }
 
 export function CodeBlock({ code, label, compact = false, style }: CodeBlockProps) {
-  const colors = useThemeColors();
+  const palette = usePalette();
 
   return (
     <View
       style={[
         styles.container,
-        {
-          backgroundColor: colors.surfaceContainer,
-          borderColor: colors.outlineVariant,
-        },
+        { backgroundColor: palette.bgInset, borderColor: palette.border },
         style,
       ]}
     >
       {label !== undefined && (
-        <Text style={[styles.label, { color: colors.onSurfaceVariant }]}>
-          {label}
-        </Text>
+        <Text style={[styles.label, { color: palette.textFaint }]}>{label}</Text>
       )}
       <Text
         selectable
         style={[
           styles.code,
           compact && styles.codeCompact,
-          { color: colors.onSurface },
+          { color: palette.textPrimary },
         ]}
       >
         {code}
@@ -50,25 +46,22 @@ export function CodeBlock({ code, label, compact = false, style }: CodeBlockProp
 
 const styles = StyleSheet.create({
   container: {
-    borderWidth: 1,
+    borderWidth: hairline,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.xs,
   },
   label: {
-    fontSize: 10,
-    fontWeight: '600',
-    letterSpacing: 0.8,
+    ...typography.sectionLabel,
     textTransform: 'uppercase',
   },
   code: {
+    ...typography.bodySmall,
     fontFamily: monoFont,
-    fontSize: 13,
-    lineHeight: 19,
   },
   codeCompact: {
-    fontSize: 11,
-    lineHeight: 17,
+    fontSize: typography.labelSmall.fontSize,
+    lineHeight: typography.labelSmall.lineHeight,
   },
 });

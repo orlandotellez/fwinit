@@ -1,3 +1,4 @@
+// App shell layout: desktop sidebar and mobile header with bottom navigation.
 import { Slot, usePathname, useRouter } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import {
@@ -10,15 +11,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FwinitLogo } from '@/src/shared/components/ui/FwinitLogo';
 import { ThemeToggle } from '@/src/shared/components/ui/ThemeToggle';
 import {
-  darkColors,
-  lightColors,
+  darkPalette,
+  hairline,
+  lightPalette,
   radius,
   spacing,
   typography,
   useIsDarkTheme,
   useIsDesktop,
-  useThemeColors,
-  type ThemeColors,
+  usePalette,
+  type Palette,
 } from '@/src/shared/lib';
 
 type NavHref = '/' | '/project' | '/systems';
@@ -30,6 +32,11 @@ const NAV_ITEMS: { href: NavHref; label: string; icon: NavIcon }[] = [
   { href: '/systems', label: 'Sistemas', icon: 'layers' },
 ];
 
+const SIDEBAR_WIDTH = 248;
+const HEADER_TOOLBAR_HEIGHT = 56;
+const BOTTOM_NAV_HEIGHT = 64;
+const NAV_ICON_SIZE = 24;
+
 function isActivePath(pathname: string, href: NavHref): boolean {
   if (href === '/') return pathname === '/' || pathname === '/(tabs)';
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -40,7 +47,7 @@ export default function DesktopTabLayout() {
   const insets = useSafeAreaInsets();
   const pathname = usePathname();
   const router = useRouter();
-  const colors = useThemeColors();
+  const palette = usePalette();
   const styles = useIsDarkTheme() ? darkStyles : lightStyles;
 
   const navigate = (href: NavHref) => {
@@ -61,14 +68,13 @@ export default function DesktopTabLayout() {
         >
           <View style={styles.sidebarBrand}>
             <FwinitLogo fontSize={4.4} />
-            <Text style={[styles.sidebarSubtitle, { color: colors.onSurfaceVariant }]}>
-              Scaffolding full stack
-            </Text>
+            <Text style={styles.sidebarSubtitle}>Scaffolding full stack</Text>
           </View>
 
           <View style={styles.sidebarNav}>
             {NAV_ITEMS.map((item) => {
               const active = isActivePath(pathname, item.href);
+              const tint = active ? palette.accent : palette.textMuted;
               return (
                 <Pressable
                   key={item.href}
@@ -77,23 +83,11 @@ export default function DesktopTabLayout() {
                   onPress={() => navigate(item.href)}
                   style={[
                     styles.navItem,
-                    active && { backgroundColor: colors.primaryContainer },
+                    active && { backgroundColor: palette.accentSoft },
                   ]}
                 >
-                  <Feather
-                    name={item.icon}
-                    size={18}
-                    color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant}
-                  />
-                  <Text
-                    style={[
-                      styles.navLabel,
-                      { color: active ? colors.onPrimaryContainer : colors.onSurfaceVariant },
-                      active && styles.navLabelActive,
-                    ]}
-                  >
-                    {item.label}
-                  </Text>
+                  <Feather name={item.icon} size={NAV_ICON_SIZE} color={tint} />
+                  <Text style={[styles.navLabel, { color: tint }]}>{item.label}</Text>
                 </Pressable>
               );
             })}
@@ -109,7 +103,6 @@ export default function DesktopTabLayout() {
             styles.content,
             {
               paddingTop: insets.top,
-              backgroundColor: colors.surface,
             },
           ]}
         >
@@ -120,14 +113,13 @@ export default function DesktopTabLayout() {
   }
 
   return (
-    <View style={[styles.shellColumn, { backgroundColor: colors.surface }]}>
+    <View style={styles.shellColumn}>
       <View
         style={[
           styles.mobileHeader,
           {
-            paddingTop: insets.top + spacing.sm,
-            backgroundColor: colors.surface,
-            borderBottomColor: colors.outlineVariant,
+            minHeight: HEADER_TOOLBAR_HEIGHT + insets.top,
+            paddingTop: insets.top,
           },
         ]}
       >
@@ -143,16 +135,14 @@ export default function DesktopTabLayout() {
         style={[
           styles.bottomNav,
           {
-            height: 60 + insets.bottom,
+            height: BOTTOM_NAV_HEIGHT + insets.bottom,
             paddingBottom: insets.bottom,
-            backgroundColor: colors.surfaceContainerLowest,
-            borderTopColor: colors.outlineVariant,
           },
         ]}
       >
         {NAV_ITEMS.map((item) => {
           const active = isActivePath(pathname, item.href);
-          const tint = active ? colors.primary : colors.onSurfaceVariant;
+          const tint = active ? palette.accent : palette.textMuted;
           return (
             <Pressable
               key={item.href}
@@ -161,7 +151,14 @@ export default function DesktopTabLayout() {
               onPress={() => navigate(item.href)}
               style={styles.bottomNavItem}
             >
-              <Feather name={item.icon} size={21} color={tint} />
+              <View
+                style={[
+                  styles.bottomNavIndicator,
+                  active && { backgroundColor: palette.accentSoft },
+                ]}
+              >
+                <Feather name={item.icon} size={NAV_ICON_SIZE} color={tint} />
+              </View>
               <Text style={[styles.bottomNavLabel, { color: tint }]}>{item.label}</Text>
             </Pressable>
           );
@@ -171,24 +168,26 @@ export default function DesktopTabLayout() {
   );
 }
 
-const createStyles = (colors: ThemeColors) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     shellRow: {
       flex: 1,
       width: '100%',
       flexDirection: 'row',
+      backgroundColor: palette.bgBase,
     },
     shellColumn: {
       flex: 1,
       width: '100%',
       flexDirection: 'column',
+      backgroundColor: palette.bgBase,
     },
     sidebar: {
-      width: 248,
+      width: SIDEBAR_WIDTH,
       flexShrink: 0,
-      backgroundColor: colors.surfaceContainerLowest,
-      borderRightWidth: 1,
-      borderRightColor: colors.outlineVariant,
+      backgroundColor: palette.bgElevated,
+      borderRightWidth: hairline,
+      borderRightColor: palette.border,
       paddingHorizontal: spacing.md,
     },
     sidebarBrand: {
@@ -196,7 +195,8 @@ const createStyles = (colors: ThemeColors) =>
       marginBottom: spacing.xl,
     },
     sidebarSubtitle: {
-      fontSize: typography.fontSize.caption2,
+      ...typography.bodySmall,
+      color: palette.textMuted,
     },
     sidebarNav: {
       gap: spacing.xs,
@@ -206,14 +206,11 @@ const createStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: spacing.sm,
       paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm + 2,
-      borderRadius: radius.full,
+      paddingVertical: 10,
+      borderRadius: radius.md,
     },
     navLabel: {
-      fontSize: typography.fontSize.body2,
-    },
-    navLabelActive: {
-      fontWeight: typography.fontWeight.semibold,
+      ...typography.labelLarge,
     },
     sidebarFooter: {
       marginTop: 'auto',
@@ -223,32 +220,41 @@ const createStyles = (colors: ThemeColors) =>
       flex: 1,
       minWidth: 0,
       minHeight: 0,
+      backgroundColor: palette.bgBase,
     },
     mobileHeader: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       paddingHorizontal: spacing.md,
-      paddingBottom: spacing.sm,
-      borderBottomWidth: 1,
+      backgroundColor: palette.bgBase,
+      borderBottomWidth: hairline,
+      borderBottomColor: palette.border,
     },
     bottomNav: {
       flexDirection: 'row',
       alignItems: 'stretch',
-      borderTopWidth: 1,
+      backgroundColor: palette.bgElevated,
+      borderTopWidth: hairline,
+      borderTopColor: palette.border,
     },
     bottomNavItem: {
       flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 2,
-      paddingTop: spacing.xs,
+      gap: spacing.xs,
+    },
+    bottomNavIndicator: {
+      width: 64,
+      height: 32,
+      borderRadius: radius.md,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     bottomNavLabel: {
-      fontSize: typography.fontSize.caption,
-      fontWeight: typography.fontWeight.medium,
+      ...typography.labelMedium,
     },
   });
 
-const lightStyles = createStyles(lightColors);
-const darkStyles = createStyles(darkColors);
+const lightStyles = createStyles(lightPalette);
+const darkStyles = createStyles(darkPalette);

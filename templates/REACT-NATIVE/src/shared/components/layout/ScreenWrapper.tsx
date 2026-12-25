@@ -1,7 +1,8 @@
+// Screen shell with the base surface, page padding and a centered content cap.
 import React from 'react';
-import { StyleSheet, type ViewStyle, type StyleProp } from 'react-native';
+import { StyleSheet, View, type ViewStyle, type StyleProp } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { spacing, useThemeColors } from '../../lib';
+import { CONTENT_MAX_WIDTH, spacing, usePalette } from '@/src/shared/lib';
 
 interface ScreenWrapperProps {
   children: React.ReactNode;
@@ -14,19 +15,19 @@ export function ScreenWrapper({
   style,
   noPadding = false,
 }: ScreenWrapperProps) {
-  const colors = useThemeColors();
+  const palette = usePalette();
 
   return (
     <SafeAreaView
       style={[
         styles.container,
-        { backgroundColor: colors.surface },
+        { backgroundColor: palette.bgBase },
         !noPadding && styles.horizontalPadding,
         style,
       ]}
       edges={['left', 'right']}
     >
-      {children}
+      <View style={styles.content}>{children}</View>
     </SafeAreaView>
   );
 }
@@ -38,5 +39,11 @@ const styles = StyleSheet.create({
   },
   horizontalPadding: {
     paddingHorizontal: spacing.md,
+  },
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
 });
