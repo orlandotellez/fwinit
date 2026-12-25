@@ -1,300 +1,82 @@
-// Home tab: brand hero, install command selector and fwinit feature/command overview.
-import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { openBrowserAsync } from 'expo-web-browser';
+// Home tab: brand welcome, design-system narrative and example navigation rows.
+import { useRouter } from 'expo-router';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ScreenWrapper } from '@/src/shared/components/layout/ScreenWrapper';
-import { AppButton } from '@/src/shared/components/ui/AppButton';
+import { AppBar } from '@/src/shared/components/ui/AppBar';
 import { AppCard } from '@/src/shared/components/ui/AppCard';
-import { CodeBlock } from '@/src/shared/components/ui/CodeBlock';
 import { FwinitLogo } from '@/src/shared/components/ui/FwinitLogo';
 import { Hairline } from '@/src/shared/components/ui/Hairline';
+import { NavRow } from '@/src/shared/components/ui/NavRow';
+import { Reveal } from '@/src/shared/components/ui/Reveal';
 import { SectionHeader } from '@/src/shared/components/ui/SectionHeader';
-import {
-  SegmentedControl,
-  type SegmentedControlOption,
-} from '@/src/shared/components/ui/SegmentedControl';
-import { fwinitInfo } from '@/src/shared/data/fwinit';
-import {
-  hairline,
-  radius,
-  spacing,
-  typography,
-  usePalette,
-} from '@/src/shared/lib';
-import type { InstallCommand } from '@/src/shared/types';
-
-type PackageManager = InstallCommand['pm'];
-
-const HERO_WIDE_BREAKPOINT = 600;
-
-const PM_OPTIONS: readonly SegmentedControlOption<PackageManager>[] =
-  fwinitInfo.installCommands.map((item) => ({
-    value: item.pm,
-    label: item.pm,
-  }));
+import { spacing, typography, usePalette } from '@/src/shared/lib';
 
 export default function HomeScreen() {
   const palette = usePalette();
-  const { width } = useWindowDimensions();
-  const [selectedPm, setSelectedPm] = useState<PackageManager>('pnpm');
-
-  const installCommand =
-    fwinitInfo.installCommands.find((item) => item.pm === selectedPm) ??
-    fwinitInfo.installCommands[0];
-  const heroTitle =
-    width >= HERO_WIDE_BREAKPOINT
-      ? typography.displayLarge
-      : typography.displayMedium;
+  const router = useRouter();
 
   return (
-    <ScreenWrapper>
+    <ScreenWrapper noPadding>
+      <AppBar title="Inicio" />
       <ScrollView
+        style={styles.scroll}
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.hero}>
-          <FwinitLogo fontSize={6.4} />
-          <View style={styles.badges}>
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: palette.bgMuted, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.badgeText, { color: palette.textPrimary }]}>
-                CLI open source · MIT
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.badge,
-                { backgroundColor: palette.bgMuted, borderColor: palette.border },
-              ]}
-            >
-              <Text style={[styles.badgeText, { color: palette.textPrimary }]}>
-                Node.js 22+
-              </Text>
-            </View>
+        <Reveal>
+          <View>
+            <FwinitLogo fontSize={11} />
+            <Text style={[styles.title, { color: palette.textPrimary }]}>
+              Empieza desde un sistema de diseño real.
+            </Text>
+            <Text style={[styles.subtitle, { color: palette.textMuted }]}>
+              Cada token de color, tamaño y movimiento se define una vez y se usa en todas partes.
+            </Text>
+            <Hairline style={styles.rule} />
           </View>
-
-          <Text style={[heroTitle, { color: palette.textPrimary }]}>
-            <Text style={{ color: palette.accent }}>Scaffolding full stack.</Text>{' '}
-            Todo adentro.
-          </Text>
-          <Text style={[styles.lede, { color: palette.textMuted }]}>
-            {fwinitInfo.description}
-          </Text>
-          <Hairline style={styles.heroRule} />
+        </Reveal>
+        <View style={styles.examples}>
+          <SectionHeader title="Ejemplos" />
+          <AppCard padding={0}>
+            <NavRow
+              icon="plus-circle"
+              title="Contador"
+              subtitle="Una pantalla, un estado local síncrono."
+              onPress={() => router.push('/counter')}
+            />
+            <Hairline indent={spacing.md} endIndent={spacing.md} />
+            <NavRow
+              icon="layers"
+              title="Componentes"
+              subtitle="Todos los widgets compartidos, con sus estados."
+              onPress={() => router.push('/components')}
+            />
+          </AppCard>
         </View>
-
-        <View style={styles.factsGrid}>
-          {fwinitInfo.facts.map((fact) => (
-            <AppCard key={fact.label} style={styles.factCard}>
-              <View style={styles.factBody}>
-                <Text style={[styles.factValue, { color: palette.accent }]}>
-                  {fact.value}
-                </Text>
-                <Text style={[styles.factLabel, { color: palette.textMuted }]}>
-                  {fact.label}
-                </Text>
-              </View>
-            </AppCard>
-          ))}
-        </View>
-
-        <View style={styles.section}>
-          <SectionHeader title="Instalar" />
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            Instalá fwinit
-          </Text>
-          <SegmentedControl
-            options={PM_OPTIONS}
-            value={selectedPm}
-            onChange={setSelectedPm}
-            style={styles.segmented}
-          />
-          <CodeBlock
-            label={`instalación global con ${selectedPm}`}
-            code={installCommand.command}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <SectionHeader title="Qué trae" />
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            Un scaffold que ya piensa
-          </Text>
-          <View style={styles.highlights}>
-            {fwinitInfo.highlights.map((highlight) => (
-              <AppCard key={highlight.title} style={styles.highlightCard}>
-                <View style={styles.highlightBody}>
-                  <Text style={[styles.cardTitle, { color: palette.textPrimary }]}>
-                    {highlight.title}
-                  </Text>
-                  <Text style={[styles.cardText, { color: palette.textMuted }]}>
-                    {highlight.text}
-                  </Text>
-                </View>
-              </AppCard>
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.section}>
-          <SectionHeader title="Comandos" />
-          <Text style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-            Los comandos que hacen el trabajo
-          </Text>
-          <View style={styles.commands}>
-            {fwinitInfo.commands.map((item) => (
-              <CodeBlock
-                key={item.label}
-                label={item.label}
-                code={item.command}
-                compact
-                style={styles.commandItem}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.links}>
-          <AppButton
-            label="Ver en GitHub"
-            variant="primary"
-            accessibilityRole="link"
-            style={styles.linkButton}
-            onPress={() => {
-              void openBrowserAsync(fwinitInfo.repoUrl);
-            }}
-          />
-          <AppButton
-            label="Paquete en npm"
-            variant="secondary"
-            accessibilityRole="link"
-            style={styles.linkButton}
-            onPress={() => {
-              void openBrowserAsync(fwinitInfo.npmUrl);
-            }}
-          />
-        </View>
-
-        <Text style={[styles.footer, { color: palette.textFaint }]}>
-          Hecho con fwinit · React Native + Expo 58
-        </Text>
       </ScrollView>
     </ScreenWrapper>
   );
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+  },
   content: {
-    gap: spacing.lg,
-    paddingBottom: spacing.md,
-    width: '100%',
+    padding: spacing.md,
   },
-  hero: {
-    gap: spacing.sm,
-    paddingTop: spacing.md,
-    maxWidth: 820,
+  title: {
+    ...typography.displaySmall,
+    marginTop: spacing.xl,
   },
-  heroRule: {
-    marginTop: spacing.sm,
-  },
-  badges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  badge: {
-    borderRadius: radius.sm,
-    borderWidth: hairline,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  badgeText: {
-    ...typography.labelMedium,
-  },
-  lede: {
+  subtitle: {
     ...typography.bodyLarge,
-  },
-  factsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  factCard: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 150,
-    minWidth: 0,
-  },
-  factBody: {
-    gap: spacing.xs,
-  },
-  factValue: {
-    ...typography.headlineMedium,
-  },
-  factLabel: {
-    ...typography.labelSmall,
-    textTransform: 'uppercase',
-  },
-  section: {
-    gap: spacing.sm,
-  },
-  sectionTitle: {
-    ...typography.headlineSmall,
-  },
-  segmented: {
-    marginBottom: spacing.xs,
-  },
-  highlights: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  highlightCard: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 280,
-    minWidth: 0,
-  },
-  highlightBody: {
-    gap: spacing.xs,
-  },
-  cardTitle: {
-    ...typography.titleMedium,
-  },
-  cardText: {
-    ...typography.bodyMedium,
-  },
-  commands: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  commandItem: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 420,
-    minWidth: 0,
-  },
-  links: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    width: '100%',
-    maxWidth: 560,
-  },
-  linkButton: {
-    flexGrow: 1,
-    flexShrink: 1,
-    flexBasis: 150,
-    minWidth: 0,
-  },
-  footer: {
-    ...typography.labelSmall,
-    textAlign: 'center',
     marginTop: spacing.sm,
+  },
+  rule: {
+    marginTop: spacing.xl,
+  },
+  examples: {
+    marginTop: spacing.lg,
   },
 });
