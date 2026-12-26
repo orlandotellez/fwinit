@@ -3,8 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>fwinit dashboard</title>
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("fwinit:theme");
+          var explicit = stored === "light" || stored === "dark" ? stored : null;
+          var dark = explicit ? explicit === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (explicit) document.documentElement.dataset.theme = explicit;
+          document.documentElement.style.colorScheme = dark ? "dark" : "light";
+          document.documentElement.style.backgroundColor = dark ? "#191110" : "#FFF7F6";
+        } catch (error) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

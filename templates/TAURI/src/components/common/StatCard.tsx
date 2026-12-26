@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 interface StatCardProps {
   label: string;
-  value: string;
+  value: ReactNode;
   hint: string;
   icon: ReactNode;
 }
@@ -10,10 +10,12 @@ interface StatCardProps {
 export function StatCard({ label, value, hint, icon }: StatCardProps) {
   return (
     <article className="card stat-card">
-      <div className="stat-icon">{icon}</div>
+      <div className="stat-icon" aria-hidden="true">
+        {icon}
+      </div>
       <div className="stat-body">
         <p className="stat-label">{label}</p>
-        <p className="stat-value">{value}</p>
+        <div className="stat-value">{value}</div>
         <p className="stat-hint">{hint}</p>
       </div>
     </article>
