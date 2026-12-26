@@ -1,11 +1,13 @@
-import { LayoutDashboard, Settings } from "lucide-react";
+import { FolderTree, LayoutDashboard, LayoutGrid, Settings } from "lucide-react";
 import { FwinitLogo } from "@/components/common/FwinitLogo";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 
-export type View = "dashboard" | "settings";
+export type View = "dashboard" | "project" | "systems" | "settings";
 
 export const NAV_ITEMS: { id: View; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "project", label: "Proyecto", icon: FolderTree },
+  { id: "systems", label: "Sistemas", icon: LayoutGrid },
   { id: "settings", label: "Configuración", icon: Settings },
 ];
 

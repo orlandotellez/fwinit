@@ -5,6 +5,12 @@ Tauri 2 + TypeScript**, scaffoldado por **fwinit**. Es una plantilla inicial
 que administra fwinit (stats + tabla de templates + configuración del API) y
 sirve de base para tu propio dashboard.
 
+Incluye cuatro vistas en el sidebar: **Dashboard** (stats, health del API y
+tabla de templates), **Proyecto** (árbol real del template Tauri y pasos para
+arrancar), **Sistemas** (catálogo de los ocho sistemas de diseño de fwinit con
+su comando `fwinit design <id> mi-proyecto`) y **Configuración** (URL del API y
+prueba de conexión).
+
 Comparte el mismo sistema de diseño fwinit que los templates React Native y
 Flutter: paleta semántica cálida con tema claro y oscuro, escala tipográfica,
 espaciado, radios, hairlines y movimiento.
@@ -95,8 +101,13 @@ src/
 │   └── layout/                # Sidebar + Topbar (nav móvil incluida)
 ├── pages/
 │   ├── Dashboard.tsx          # Stats + tabla de templates de fwinit
+│   ├── Proyecto.tsx           # Árbol del proyecto Tauri + pasos para arrancar
+│   ├── Sistemas.tsx           # Sistemas de diseño + comando fwinit design
 │   └── Settings.tsx           # Editar URL del API + probar conexión
-├── data/templates.ts          # Catálogo de templates (ejemplo estático)
+├── data/
+│   ├── templates.ts           # Catálogo de templates (ejemplo estático)
+│   ├── project-tree.ts        # Árbol real del template, helper y pasos
+│   └── design-systems.ts      # Los 8 sistemas de diseño, acento y comando
 ├── App.tsx                    # Layout + navegación por vistas (sin router)
 ├── main.tsx                   # monta ThemeProvider → SnackBar → AppBootstrap → App
 └── styles.css                 # Tokens fwinit + estilos de componentes
@@ -143,5 +154,6 @@ Salida: instaladores nativos (deb/rpm/msi/dmg según la plataforma).
 - **Vistas**: agregá una página en `src/pages/` y un ítem en
   `src/components/layout/Sidebar.tsx` (la misma lista alimenta la navegación
   móvil del Topbar) + el switch de `src/App.tsx`.
-- **Datos**: `src/data/templates.ts` es estático — conectá tu API cuando
-  quieras (tenés `crossFetch` y la URL ya resuelta en `api-config.ts`).
+- **Datos**: `src/data/templates.ts`, `src/data/project-tree.ts` y
+  `src/data/design-systems.ts` son estáticos — conectá tu API cuando quieras
+  (tenés `crossFetch` y la URL ya resuelta en `api-config.ts`).
