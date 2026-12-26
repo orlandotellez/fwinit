@@ -5,6 +5,10 @@ Tauri 2 + TypeScript**, scaffoldado por **fwinit**. Es una plantilla inicial
 que administra fwinit (stats + tabla de templates + configuración del API) y
 sirve de base para tu propio dashboard.
 
+Comparte el mismo sistema de diseño fwinit que los templates React Native y
+Flutter: paleta semántica cálida con tema claro y oscuro, escala tipográfica,
+espaciado, radios, hairlines y movimiento.
+
 ## Requisitos
 
 - Node.js >= 22.12.0
@@ -22,6 +26,44 @@ Para probar solo el frontend en el navegador (sin Tauri):
 ```bash
 npm run dev              # http://localhost:1420
 ```
+
+## Diseño compartido
+
+Todos los tokens viven en `src/styles.css` como CSS custom properties:
+
+- **Paleta semántica**: `--bg-base`, `--bg-elevated`, `--bg-inset`,
+  `--bg-muted`, `--border`, `--border-strong`, `--accent`, `--accent-strong`,
+  `--accent-soft`, `--on-accent`, `--text-primary`, `--text-muted`,
+  `--text-faint`, `--success`, `--danger`, `--warning`, `--info`,
+  `--overlay-shadow` y `--scrim`. Los valores claro/oscuro replican exactamente
+  los de `templates/REACT-NATIVE/src/shared/lib/colors.ts` y
+  `templates/FLUTTER/lib/core/theme/app_colors.dart`.
+- **Tipografía**: roles `displayLarge`…`sectionLabel` con tamaño, peso,
+  tracking y line-height propios (`--type-*`). La interfaz usa la fuente del
+  sistema (sin imports de fuentes externas); el logo y el código usan la pila
+  monoespaciada (`ui-monospace`, `SFMono-Regular`, `Menlo`, `Consolas`).
+- **Escala**: espaciado `4/8/16/24/32/48`, radios `8/12/16/999`, hairline
+  `1px`, movimiento `150/220/550ms` con `cubic-bezier(0.16, 1, 0.3, 1)` y
+  respeto por `prefers-reduced-motion`.
+- **Superficies**: las cards se separan con contraste y borde de 1px (sin
+  sombra); la única sombra de overlay se reserva para el diálogo manual de
+  bootstrap.
+
+### Tema claro / oscuro / sistema
+
+`src/lib/theme.tsx` expone `ThemeProvider` y `useTheme`. La preferencia
+(`system`, `light` o `dark`) se guarda en `localStorage` con la clave
+`fwinit:theme`; cuando es `system` se elimina la clave y el tema se resuelve
+con `matchMedia('(prefers-color-scheme: dark)')`, escuchando cambios del
+sistema. Para preferencias explícitas se setea `data-theme` en
+`document.documentElement`; para `system` la media query de CSS resuelve el
+tema.
+
+`index.html` incluye un script inline mínimo antes del primer pintado que lee
+`fwinit:theme` y `matchMedia` para pintar el fondo correcto (`#FFF7F6` claro /
+`#191110` oscuro) y evitar un flash del tema equivocado. El `ThemeToggle`
+compacto de tres vías (Monitor/Sun/Moon) vive en el footer del sidebar y en
+la navegación móvil (< 900px).
 
 ## Arquitectura heredada (el trío que no se toca)
 
@@ -41,17 +83,23 @@ src/
 ├── context/AppBootstrap.tsx   # Bootstrap de configuración (splash + manual)
 ├── lib/
 │   ├── api-config.ts          # URL del API + bootstrap + health check
-│   └── fetch.ts               # crossFetch (Tauri nativo / web)
+│   ├── fetch.ts               # crossFetch (Tauri nativo / web)
+│   └── theme.tsx              # ThemeProvider/useTheme (fwinit:theme)
 ├── components/
-│   ├── common/StatCard.tsx    # Card de métrica del dashboard
-│   └── layout/                # Sidebar + Topbar
+│   ├── common/
+│   │   ├── FwinitLogo.tsx     # Wordmark ASCII con ajuste automático de ancho
+│   │   ├── StatCard.tsx       # Card de métrica del dashboard
+│   │   ├── ThemeToggle.tsx    # Selector de tema sistema/claro/oscuro
+│   │   ├── Spinner.tsx        # Spinner de carga con token accent
+│   │   └── SnackBar.tsx       # Provider + snackbar flotante auto-dismiss
+│   └── layout/                # Sidebar + Topbar (nav móvil incluida)
 ├── pages/
 │   ├── Dashboard.tsx          # Stats + tabla de templates de fwinit
 │   └── Settings.tsx           # Editar URL del API + probar conexión
 ├── data/templates.ts          # Catálogo de templates (ejemplo estático)
 ├── App.tsx                    # Layout + navegación por vistas (sin router)
-├── main.tsx                   # monta AppBootstrap → App
-└── styles.css                 # Design tokens (dark admin)
+├── main.tsx                   # monta ThemeProvider → SnackBar → AppBootstrap → App
+└── styles.css                 # Tokens fwinit + estilos de componentes
 src-tauri/
 ├── src/
 │   ├── lib.rs                 # Comando http_request + entry point
@@ -89,8 +137,11 @@ Salida: instaladores nativos (deb/rpm/msi/dmg según la plataforma).
 
 ## Personalizar
 
-- **Marca**: colores en `:root` de `src/styles.css`.
+- **Marca y tema**: editá los tokens semánticos en `:root` y en
+  `:root[data-theme="dark"]` / la media query de `src/styles.css`. Mantené los
+  tres bloques alineados con los tokens de RN y Flutter.
 - **Vistas**: agregá una página en `src/pages/` y un ítem en
-  `src/components/layout/Sidebar.tsx` + el switch de `src/App.tsx`.
+  `src/components/layout/Sidebar.tsx` (la misma lista alimenta la navegación
+  móvil del Topbar) + el switch de `src/App.tsx`.
 - **Datos**: `src/data/templates.ts` es estático — conectá tu API cuando
   quieras (tenés `crossFetch` y la URL ya resuelta en `api-config.ts`).

@@ -1,4 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { FwinitLogo } from "@/components/common/FwinitLogo";
+import { Spinner } from "@/components/common/Spinner";
 import {
   DEFAULT_API_URL,
   fetchBootstrap,
@@ -13,33 +15,14 @@ type State =
   | { kind: "manual"; inputValue: string; error: string | null }
   | { kind: "retrieving"; prevInputValue: string; prevError: string | null };
 
-const spinnerStyle: React.CSSProperties = {
-  width: 32,
-  height: 32,
-  border: "3px solid var(--splash-fg, #e2e8f0)",
-  borderTopColor: "transparent",
-  borderRadius: "50%",
-  animation: "spin 0.7s linear infinite",
-};
-
 export function SplashScreen() {
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      style={{
-        position: "fixed",
-        inset: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--splash-bg, #040609)",
-        color: "var(--splash-fg, #e2e8f0)",
-        fontFamily: "system-ui, sans-serif",
-        zIndex: 9999,
-      }}
-    >
-      <div style={spinnerStyle} />
+    <div className="splash" role="status" aria-live="polite">
+      <div className="splash-brand">
+        <FwinitLogo fontSize={12} />
+      </div>
+      <Spinner size="lg" label="Cargando configuración" />
+      <p className="splash-label">Cargando configuración</p>
     </div>
   );
 }
@@ -76,128 +59,68 @@ function ManualConfigForm({
   const showError = error !== null;
 
   return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg-base, #040609)",
-        color: "var(--text-primary, #e2e8f0)",
-        fontSize: "1rem",
-        fontFamily: "system-ui, sans-serif",
-        zIndex: 9999,
-        padding: 24,
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        style={{
-          maxWidth: 480,
-          width: "100%",
-          background: "var(--card, #0f172a)",
-          padding: 24,
-          borderRadius: 12,
-          boxShadow: "0 10px 40px rgba(0,0,0,0.4)",
-          display: "flex",
-          flexDirection: "column",
-          gap: 12,
-        }}
-      >
-        <h2 style={{ margin: 0, fontSize: "1.1rem" }}>
-          Configurar servidor del API
-        </h2>
-        <p style={{ margin: 0, opacity: 0.8, fontSize: "0.9rem" }}>
+    <div className="manual-screen">
+      <form onSubmit={handleSubmit} className="manual-card">
+        <div className="manual-logo">
+          <FwinitLogo fontSize={12} />
+        </div>
+        <h2 className="manual-title">Configurar servidor del API</h2>
+        <p className="manual-text">
           No tenemos una URL guardada del API. Ingresá la URL del backend de tu
           dashboard para continuar.
         </p>
-        <label htmlFor="api-url" style={{ fontSize: "0.85rem", opacity: 0.85 }}>
-          URL del API
-        </label>
-        <input
-          id="api-url"
-          name="api-url"
-          type="text"
-          inputMode="url"
-          autoComplete="url"
-          autoFocus
-          required
-          aria-invalid={showError}
-          aria-describedby={showError ? errorId : undefined}
-          placeholder="http://localhost:3000/api/v1"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            if (error) setError(null);
-          }}
-          style={{
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: `1px solid ${showError ? "#ef4444" : "var(--border, #334155)"}`,
-            background: "var(--bg-input, #0b0f14)",
-            color: "var(--text-primary, #e2e8f0)",
-            fontSize: "0.95rem",
-          }}
-        />
-        {showError && (
-          <p
-            id={errorId}
-            role="alert"
-            style={{ margin: 0, color: "#ef4444", fontSize: "0.85rem" }}
-          >
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={retrying}
-          aria-busy={retrying}
-          style={{
-            padding: "10px 14px",
-            borderRadius: 8,
-            border: "none",
-            background: "var(--primary, #7c3aed)",
-            color: "#ffffff",
-            fontSize: "0.95rem",
-            cursor: retrying ? "wait" : "pointer",
-            fontWeight: 600,
-            opacity: retrying ? 0.6 : 1,
-          }}
-        >
+        <div className={`field${showError ? " has-error" : ""}`}>
+          <label htmlFor="api-url" className="field-label">
+            URL del API
+          </label>
+          <input
+            id="api-url"
+            name="api-url"
+            className={`input${showError ? " is-error" : ""}`}
+            type="text"
+            inputMode="url"
+            autoComplete="url"
+            autoFocus
+            required
+            aria-invalid={showError}
+            aria-describedby={showError ? errorId : undefined}
+            placeholder="http://localhost:3000/api/v1"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              if (error) setError(null);
+            }}
+          />
+          {showError && (
+            <p id={errorId} role="alert" className="field-error">
+              {error}
+            </p>
+          )}
+        </div>
+        <button type="submit" className="btn btn-primary" disabled={retrying} aria-busy={retrying}>
           Guardar y continuar
         </button>
         <button
           type="button"
+          className="btn btn-outline"
           onClick={onRetry}
           disabled={retrying}
-          style={{
-            padding: "8px 12px",
-            borderRadius: 8,
-            border: "1px solid var(--border, #334155)",
-            background: "transparent",
-            color: "var(--text-primary, #e2e8f0)",
-            fontSize: "0.85rem",
-            cursor: retrying ? "wait" : "pointer",
-            opacity: retrying ? 0.6 : 1,
-          }}
+          aria-busy={retrying}
         >
-          {retrying ? "Reintentando…" : "Reintentar"}
+          {retrying ? (
+            <>
+              <Spinner label="Reintentando" />
+              <span>Reintentando</span>
+            </>
+          ) : (
+            "Reintentar"
+          )}
         </button>
       </form>
     </div>
   );
 }
 
-/**
- * AppBootstrap — resuelve la URL del API antes de montar la app.
- *
- * estados:
- *  - loading    → splash
- *  - ready      → monta la app (children)
- *  - manual     → pide la URL del API a mano (primera ejecución sin conexión)
- *  - retrieving → reintenta la resolución automática
- */
 export function AppBootstrap({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
@@ -214,13 +137,11 @@ export function AppBootstrap({ children }: { children: ReactNode }) {
         return;
       }
 
-      // Si ya había una URL cacheada, úsala sin bloquear al usuario.
       if (readApiUrl() !== DEFAULT_API_URL) {
         setState({ kind: "ready" });
         return;
       }
 
-      // Primera ejecución sin URL: pedirla manualmente.
       setState({ kind: "manual", inputValue: "", error: null });
     }
 

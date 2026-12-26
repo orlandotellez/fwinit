@@ -17,7 +17,7 @@ export default function App() {
     <div className="layout">
       <Sidebar view={view} onNavigate={setView} />
       <div className="main">
-        <Topbar title={meta.title} subtitle={meta.subtitle} />
+        <Topbar title={meta.title} subtitle={meta.subtitle} view={view} onNavigate={setView} />
         <main className="content">
           {view === "dashboard" ? <Dashboard /> : <Settings />}
         </main>
