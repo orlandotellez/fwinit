@@ -262,7 +262,7 @@ export function buildProjectDesignSystemChoices(
       label: "Ninguno",
       detail: [
         "No copia ningún sistema de diseño al proyecto.",
-        "El proyecto queda sin galería en design-system/.",
+        "El proyecto queda sin galería en design/design-system/.",
       ],
     },
     ...entries.map(({ template, preview }) => ({
@@ -337,7 +337,7 @@ export function buildDesignDashboardChoices(
       detail: [
         dashboardAppPurpose(app.slug),
         "",
-        `Destino: design-system/${id}/dashboard/${app.slug}/`,
+        `Destino: design/design-system/${id}/dashboard/${app.slug}/`,
       ],
     })),
   ];

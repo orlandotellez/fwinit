@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import chalk from "chalk";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { visibleLength } from "./menu.js";
@@ -86,8 +86,11 @@ describe("summarizeProject counters", () => {
     mkdirSync(join(projectRoot, "design", "landing"), { recursive: true });
     writeFileSync(join(projectRoot, "design", "landing", "design.json"), "{}");
     mkdirSync(join(projectRoot, "design", "borrador"), { recursive: true });
-    mkdirSync(join(projectRoot, "design-system", "md3"), { recursive: true });
-    writeFileSync(join(projectRoot, "design-system", "md3", "index.html"), "<html>");
+    mkdirSync(join(projectRoot, "design", "design-system", "md3"), { recursive: true });
+    writeFileSync(
+      join(projectRoot, "design", "design-system", "md3", "index.html"),
+      "<html>"
+    );
 
     const summary = summarizeProject({
       id: "mi-app-1",
@@ -101,6 +104,60 @@ describe("summarizeProject counters", () => {
     expect(summary.designs).toBe(1);
     expect(summary.system).toBe("md3");
     expect(summary.fwinit).toBe(true);
+  });
+
+  test("detects an installed system from the legacy root design-system", () => {
+    const root = tempDir();
+    const projectRoot = join(root, "mi-app");
+    mkdirSync(join(projectRoot, "design-system", "md3"), { recursive: true });
+    writeFileSync(join(projectRoot, "design-system", "md3", "index.html"), "<html>");
+
+    const summary = summarizeProject({
+      id: "mi-app-1",
+      name: "mi-app",
+      path: projectRoot,
+      lastOpenedAt: "2024-05-01T10:00:00.000Z",
+      fwinit: false,
+    });
+
+    expect(summary.system).toBe("md3");
+  });
+
+  test("does not report a legacy system when the new-root folder escapes", () => {
+    const root = tempDir();
+    const projectRoot = join(root, "mi-app");
+    mkdirSync(join(projectRoot, "design", "design-system"), { recursive: true });
+    mkdirSync(join(projectRoot, "design-system", "md3"), { recursive: true });
+    writeFileSync(join(projectRoot, "design-system", "md3", "index.html"), "<html>");
+    symlinkSync(root, join(projectRoot, "design", "design-system", "md3"));
+
+    const summary = summarizeProject({
+      id: "mi-app-1",
+      name: "mi-app",
+      path: projectRoot,
+      lastOpenedAt: "2024-05-01T10:00:00.000Z",
+      fwinit: false,
+    });
+
+    expect(summary.system).toBeNull();
+  });
+
+  test("does not report legacy when the new-root system folder has no index.html", () => {
+    const root = tempDir();
+    const projectRoot = join(root, "mi-app");
+    mkdirSync(join(projectRoot, "design", "design-system", "md3"), { recursive: true });
+    mkdirSync(join(projectRoot, "design-system", "md3"), { recursive: true });
+    writeFileSync(join(projectRoot, "design-system", "md3", "index.html"), "<html>");
+
+    const summary = summarizeProject({
+      id: "mi-app-1",
+      name: "mi-app",
+      path: projectRoot,
+      lastOpenedAt: "2024-05-01T10:00:00.000Z",
+      fwinit: false,
+    });
+
+    expect(summary.system).toBeNull();
   });
 
   test("is tolerant to missing directories", () => {

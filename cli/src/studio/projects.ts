@@ -63,7 +63,14 @@ function slugify(value: string): string {
 }
 
 export function detectFwinitProject(path: string): boolean {
-  const markers = ["specs", "design", "design-system", ".opencode", "template.json"];
+  const markers = [
+    "specs",
+    "design",
+    "design/design-system",
+    "design-system",
+    ".opencode",
+    "template.json",
+  ];
   return markers.some((marker) => existsSync(join(path, marker)));
 }
 

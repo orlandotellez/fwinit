@@ -3,7 +3,7 @@
  * registry, summarises each project and lays out box-drawn cards in a grid.
  */
 import chalk from "chalk";
-import { existsSync, readdirSync, type Dirent } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync, type Dirent } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import {
   MENU_ACCENT,
@@ -153,6 +153,60 @@ function subdirectoriesWithFile(root: string, marker: string): string[] {
     .sort();
 }
 
+function inspectSystemRoot(root: string): {
+  dirs: Map<string, string>;
+  blocked: Set<string>;
+} {
+  const dirs = new Map<string, string>();
+  const blocked = new Set<string>();
+  let realRoot: string;
+  try {
+    realRoot = realpathSync(root);
+  } catch {
+    return { dirs, blocked };
+  }
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(root, { withFileTypes: true });
+  } catch {
+    return { dirs, blocked };
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() && !entry.isSymbolicLink()) continue;
+    const dir = join(root, entry.name);
+    try {
+      if (!statSync(dir).isDirectory()) continue;
+      const realDir = realpathSync(dir);
+      if (realDir === realRoot || realDir.startsWith(`${realRoot}${sep}`)) {
+        dirs.set(entry.name, dir);
+      } else {
+        blocked.add(entry.name);
+      }
+    } catch {
+      blocked.add(entry.name);
+    }
+  }
+  return { dirs, blocked };
+}
+
+function projectSystemDirs(projectPath: string): Map<string, string> {
+  const resolved = new Map<string, string>();
+  const blocked = new Set<string>();
+  for (const root of [
+    join(projectPath, "design", "design-system"),
+    join(projectPath, "design-system"),
+  ]) {
+    const found = inspectSystemRoot(root);
+    for (const name of found.blocked) blocked.add(name);
+    for (const [name, dir] of found.dirs) {
+      if (blocked.has(name) || resolved.has(name)) continue;
+      resolved.set(name, dir);
+    }
+  }
+  for (const name of blocked) resolved.delete(name);
+  return resolved;
+}
+
 export function summarizeProject(
   record: LobbySummaryInput,
   options: { current?: boolean } = {}
@@ -163,8 +217,10 @@ export function summarizeProject(
     "design.json"
   ).length;
   const system =
-    subdirectoriesWithFile(join(record.path, "design-system"), "index.html")[0] ??
-    null;
+    Array.from(projectSystemDirs(record.path).entries())
+      .filter(([, dir]) => existsSync(join(dir, "index.html")))
+      .map(([name]) => name)
+      .sort()[0] ?? null;
   return {
     id: record.id,
     name: record.name,

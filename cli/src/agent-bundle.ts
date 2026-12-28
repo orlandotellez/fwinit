@@ -64,7 +64,7 @@ export const AGENT_BUNDLE: AgentBundleEntry[] = [
   {
     // Galería del sistema de diseño real del proyecto: lee tokens y tema del
     // stack (Astro, Tauri, React Native, Flutter) y escribe
-    // design-system/<slug>/index.html + design.json. Opcional a propósito:
+    // design/design-system/<slug>/index.html + design.json. Opcional a propósito:
     // sólo aplica a proyectos que ya tienen diseño implementado.
     kind: "skill",
     dir: "create-design-system",

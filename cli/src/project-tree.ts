@@ -108,16 +108,16 @@ function collectEntries(
 
   const designId = selection.designSystem;
   if (designId !== undefined && designId !== "none") {
-    entries.push(`design-system/${designId}/index.html`);
+    entries.push(`design/design-system/${designId}/index.html`);
     if (hasDesignJson(repoRoot, designId)) {
-      entries.push(`design-system/${designId}/design.json`);
+      entries.push(`design/design-system/${designId}/design.json`);
     }
     if (
       selection.designDashboard !== undefined &&
       selection.designDashboard !== "none"
     ) {
       entries.push(
-        `design-system/${designId}/dashboard/${selection.designDashboard}/`
+        `design/design-system/${designId}/dashboard/${selection.designDashboard}/`
       );
     }
   }

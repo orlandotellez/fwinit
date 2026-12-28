@@ -80,7 +80,7 @@ export function renderAdoptSummary(outcome: AdoptProjectOutcome): string[] {
   lines.push(`  Registro  ${record.path}`);
   lines.push(
     record.fwinit
-      ? "  fwinit    detectado (specs/, design/, design-system/, .opencode o template.json)"
+      ? "  fwinit    detectado (specs/, design/, design/design-system/, .opencode o template.json)"
       : "  fwinit    sin marcadores (podés crear specs/ con la skill create-specs)"
   );
   if (connect.status === "connected") {

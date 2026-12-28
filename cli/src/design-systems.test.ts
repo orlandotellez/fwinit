@@ -77,7 +77,7 @@ describe("design system flow", () => {
 });
 
 describe("project design system flow", () => {
-  test("--design-system md3 copies its gallery into design-system/md3", () => {
+  test("--design-system md3 copies its gallery into design/design-system/md3", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       [
@@ -95,22 +95,23 @@ describe("project design system flow", () => {
     expect(result.status, result.stderr).toBe(0);
 
     const project = join(cwd, "mi-app");
-    const htmlPath = join(project, "design-system", "md3", "index.html");
-    const jsonPath = join(project, "design-system", "md3", "design.json");
+    const htmlPath = join(project, "design", "design-system", "md3", "index.html");
+    const jsonPath = join(project, "design", "design-system", "md3", "design.json");
     expect(existsSync(htmlPath)).toBe(true);
     expect(existsSync(jsonPath)).toBe(true);
     expect(readFileSync(htmlPath, "utf-8")).toContain(
       "Material Design 3 · Galería de componentes"
     );
     expect(`${result.stdout}${result.stderr}`).toContain(
-      "Sistema de diseño: MD3 → design-system/md3/index.html"
+      "Sistema de diseño: MD3 → design/design-system/md3/index.html"
     );
-    expect(existsSync(join(project, "design-system", "md3", "dashboard"))).toBe(
+    expect(existsSync(join(project, "design", "design-system", "md3", "dashboard"))).toBe(
       false
     );
+    expect(existsSync(join(project, "design-system"))).toBe(false);
     const repoRoot = join(import.meta.dir, "..", "..");
     for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
-      const copied = join(project, "design-system", "md3", "reference", file);
+      const copied = join(project, "design", "design-system", "md3", "reference", file);
       expect(existsSync(copied)).toBe(true);
       expect(readFileSync(copied).equals(
         readFileSync(join(repoRoot, "galleries", "md3-gallery", "reference", file))
@@ -118,7 +119,7 @@ describe("project design system flow", () => {
     }
   });
 
-  test("--dashboard pos copies the POS example dashboard inside design-system/md3/dashboard/pos", () => {
+  test("--dashboard pos copies the POS example dashboard inside design/design-system/md3/dashboard/pos", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       [
@@ -140,6 +141,7 @@ describe("project design system flow", () => {
     const project = join(cwd, "mi-app");
     const dashboardDir = join(
       project,
+      "design",
       "design-system",
       "md3",
       "dashboard",
@@ -154,10 +156,10 @@ describe("project design system flow", () => {
     expect(existsSync(join(dashboardDir, "assets", "styles.css"))).toBe(true);
     expect(existsSync(join(dashboardDir, "template.json"))).toBe(false);
     expect(
-      existsSync(join(project, "design-system", "md3", "index.html"))
+      existsSync(join(project, "design", "design-system", "md3", "index.html"))
     ).toBe(true);
     expect(`${result.stdout}${result.stderr}`).toContain(
-      "Dashboard de ejemplo: Punto de venta → design-system/md3/dashboard/pos/"
+      "Dashboard de ejemplo: Punto de venta → design/design-system/md3/dashboard/pos/"
     );
   });
 
@@ -182,9 +184,9 @@ describe("project design system flow", () => {
 
     const project = join(cwd, "mi-app");
     expect(
-      existsSync(join(project, "design-system", "md3", "index.html"))
+      existsSync(join(project, "design", "design-system", "md3", "index.html"))
     ).toBe(true);
-    expect(existsSync(join(project, "design-system", "md3", "dashboard"))).toBe(
+    expect(existsSync(join(project, "design", "design-system", "md3", "dashboard"))).toBe(
       false
     );
   });
@@ -261,6 +263,7 @@ describe("project design system flow", () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(join(cwd, "mi-app"))).toBe(true);
+    expect(existsSync(join(cwd, "mi-app", "design", "design-system"))).toBe(false);
     expect(existsSync(join(cwd, "mi-app", "design-system"))).toBe(false);
   });
 
@@ -289,7 +292,7 @@ describe("project design system flow", () => {
     expect(existsSync(join(cwd, "mi-app"))).toBe(false);
   });
 
-  test("fullstack with --design-system hig copies the gallery into design-system/hig", () => {
+  test("fullstack with --design-system hig copies the gallery into design/design-system/hig", () => {
     const cwd = tempWorkspace();
     const result = runCli(
       [
@@ -310,14 +313,14 @@ describe("project design system flow", () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(
-      existsSync(join(cwd, "mi-app", "design-system", "hig", "index.html"))
+      existsSync(join(cwd, "mi-app", "design", "design-system", "hig", "index.html"))
     ).toBe(true);
     expect(
-      existsSync(join(cwd, "mi-app", "design-system", "hig", "design.json"))
+      existsSync(join(cwd, "mi-app", "design", "design-system", "hig", "design.json"))
     ).toBe(false);
     const repoRoot = join(import.meta.dir, "..", "..");
     for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
-      const copied = join(cwd, "mi-app", "design-system", "hig", "reference", file);
+      const copied = join(cwd, "mi-app", "design", "design-system", "hig", "reference", file);
       expect(existsSync(copied)).toBe(true);
       expect(readFileSync(copied).equals(
         readFileSync(join(repoRoot, "galleries", "hig-gallery", "reference", file))
@@ -349,14 +352,14 @@ describe("project design system flow", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(
       existsSync(
-        join(cwd, "mi-app", "design-system", "hig", "dashboard", "crm", "index.html")
+        join(cwd, "mi-app", "design", "design-system", "hig", "dashboard", "crm", "index.html")
       )
     ).toBe(true);
     expect(
-      existsSync(join(cwd, "mi-app", "design-system", "hig", "index.html"))
+      existsSync(join(cwd, "mi-app", "design", "design-system", "hig", "index.html"))
     ).toBe(true);
     expect(`${result.stdout}${result.stderr}`).toContain(
-      "Dashboard de ejemplo: CRM → design-system/hig/dashboard/crm/"
+      "Dashboard de ejemplo: CRM → design/design-system/hig/dashboard/crm/"
     );
   });
 });
@@ -456,16 +459,17 @@ describe("fwinit design", () => {
     expect(result.status, result.stderr).toBe(0);
 
     const project = join(cwd, "mi-app");
-    const htmlPath = join(project, "design-system", "cajora", "index.html");
+    const htmlPath = join(project, "design", "design-system", "cajora", "index.html");
     expect(existsSync(htmlPath)).toBe(true);
     expect(
-      existsSync(join(project, "design-system", "cajora", "design.json"))
+      existsSync(join(project, "design", "design-system", "cajora", "design.json"))
     ).toBe(true);
     expect(readFileSync(htmlPath, "utf-8")).toContain(
       "Cajora · Galería de componentes"
     );
     const dashboardDir = join(
       project,
+      "design",
       "design-system",
       "cajora",
       "dashboard",
@@ -479,7 +483,7 @@ describe("fwinit design", () => {
     expect(existsSync(join(dashboardDir, "assets", "app.js"))).toBe(true);
     const repoRoot = join(import.meta.dir, "..", "..");
     for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
-      const copied = join(project, "design-system", "cajora", "reference", file);
+      const copied = join(project, "design", "design-system", "cajora", "reference", file);
       expect(existsSync(copied)).toBe(true);
       expect(readFileSync(copied).equals(
         readFileSync(join(repoRoot, "galleries", "cajora-gallery", "reference", file))
@@ -562,12 +566,12 @@ describe("design system gallery fallback", () => {
       }
     );
     expect(result.status, result.stderr).toBe(0);
-    const gallery = join(cwd, "mi-app", "design-system", "md3", "index.html");
+    const gallery = join(cwd, "mi-app", "design", "design-system", "md3", "index.html");
     expect(existsSync(gallery)).toBe(true);
     expect(readFileSync(gallery, "utf-8")).toContain(
       "Material Design 3 · Galería de componentes"
     );
-    expect(existsSync(join(cwd, "mi-app", "design-system", "md3", "design.json"))).toBe(false);
-    expect(existsSync(join(cwd, "mi-app", "design-system", "md3", "reference"))).toBe(false);
+    expect(existsSync(join(cwd, "mi-app", "design", "design-system", "md3", "design.json"))).toBe(false);
+    expect(existsSync(join(cwd, "mi-app", "design", "design-system", "md3", "reference"))).toBe(false);
   });
 });

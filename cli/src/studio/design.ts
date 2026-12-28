@@ -15,6 +15,63 @@ import type {
 
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
 
+export const PROJECT_DESIGN_SYSTEM_ROOT = "design/design-system";
+export const LEGACY_PROJECT_DESIGN_SYSTEM_ROOT = "design-system";
+const PROJECT_DESIGN_SYSTEM_ROOTS = [
+  PROJECT_DESIGN_SYSTEM_ROOT,
+  LEGACY_PROJECT_DESIGN_SYSTEM_ROOT,
+] as const;
+
+export interface ProjectDesignRoot {
+  relative: string;
+  absolute: string;
+}
+
+export interface ProjectDesignLocation extends ProjectDesignRoot {
+  relativeDir: string;
+  absoluteDir: string;
+}
+
+export async function resolveProjectDesignRoots(
+  projectRoot: string
+): Promise<ProjectDesignRoot[]> {
+  const roots: ProjectDesignRoot[] = [];
+  for (const relative of PROJECT_DESIGN_SYSTEM_ROOTS) {
+    const absolute = resolve(projectRoot, relative);
+    const info = await stat(absolute).catch(() => null);
+    if (info !== null && info.isDirectory()) roots.push({ relative, absolute });
+  }
+  return roots;
+}
+
+async function isProjectDesignLocationConfined(
+  location: ProjectDesignLocation
+): Promise<boolean> {
+  const realRoot = await realpathOrNull(location.absolute);
+  if (realRoot === null) return false;
+  const realDir = await realpathOrNull(location.absoluteDir);
+  if (realDir === null) return false;
+  return isPathInside(realRoot, realDir);
+}
+
+export async function resolveProjectDesignSystemDir(
+  projectRoot: string,
+  system: string
+): Promise<ProjectDesignLocation | null> {
+  for (const root of await resolveProjectDesignRoots(projectRoot)) {
+    const absoluteDir = join(root.absolute, system);
+    const info = await stat(absoluteDir).catch(() => null);
+    if (info === null || !info.isDirectory()) continue;
+    return {
+      relative: root.relative,
+      absolute: root.absolute,
+      relativeDir: `${root.relative}/${system}`,
+      absoluteDir,
+    };
+  }
+  return null;
+}
+
 export type DesignGalleryErrorCode = "invalid" | "missing";
 
 export class DesignGalleryError extends Error {
@@ -265,7 +322,7 @@ async function isRegularFile(path: string): Promise<boolean> {
 
 async function readProjectDashboards(
   dir: string,
-  id: string,
+  relativeDir: string,
   apps: readonly DashboardApp[]
 ): Promise<ProjectDesignDashboard[]> {
   const dashboardDir = join(dir, "dashboard");
@@ -288,7 +345,7 @@ async function readProjectDashboards(
     dashboards.push({
       slug: app.slug,
       label: app.label,
-      path: `design-system/${id}/dashboard/${app.slug}/index.html`,
+      path: `${relativeDir}/dashboard/${app.slug}/index.html`,
       hasIndex: await isRegularFile(join(dashboardDir, matched, "index.html")),
     });
   }
@@ -300,24 +357,31 @@ export async function readProjectDesignSystems(
   resourcesRoot?: string
 ): Promise<ProjectDesignReport> {
   const empty: ProjectDesignReport = { found: false, systems: [] };
-  const designRoot = join(projectRoot, "design-system");
-  let rootInfo;
-  try {
-    rootInfo = await stat(designRoot);
-  } catch {
-    return empty;
-  }
-  if (!rootInfo.isDirectory()) return empty;
+  const roots = await resolveProjectDesignRoots(projectRoot);
+  if (roots.length === 0) return empty;
 
-  let entries;
-  try {
-    entries = await readdir(designRoot, { withFileTypes: true });
-  } catch {
-    return empty;
+  const locations = new Map<string, ProjectDesignLocation>();
+  for (const root of roots) {
+    let entries;
+    try {
+      entries = await readdir(root.absolute, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (locations.has(entry.name)) continue;
+      const absoluteDir = join(root.absolute, entry.name);
+      const info = await stat(absoluteDir).catch(() => null);
+      if (info === null || !info.isDirectory()) continue;
+      locations.set(entry.name, {
+        relative: root.relative,
+        absolute: root.absolute,
+        relativeDir: `${root.relative}/${entry.name}`,
+        absoluteDir,
+      });
+    }
   }
-  const folders = new Set(
-    entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
-  );
+  const folders = new Set(locations.keys());
 
   const templates = getDesignSystemTemplates(resourcesRoot);
   const registryIds = new Set(
@@ -327,8 +391,10 @@ export async function readProjectDesignSystems(
 
   for (const template of templates) {
     const id = template.folder.toLowerCase();
-    if (!folders.has(id)) continue;
-    const dir = join(designRoot, id);
+    const location = locations.get(id);
+    if (location === undefined) continue;
+    if (!(await isProjectDesignLocationConfined(location))) continue;
+    const dir = location.absoluteDir;
     const indexPath = join(dir, "index.html");
     const hasGallery = await isRegularFile(indexPath);
     const json = await readGalleryJson(dir);
@@ -345,8 +411,12 @@ export async function readProjectDesignSystems(
       name: template.name,
       title: title ?? template.name,
       hasGallery,
-      galleryPath: `design-system/${id}/index.html`,
-      dashboards: await readProjectDashboards(dir, id, template.apps ?? []),
+      galleryPath: `${location.relativeDir}/index.html`,
+      dashboards: await readProjectDashboards(
+        dir,
+        location.relativeDir,
+        template.apps ?? []
+      ),
     });
   }
 
@@ -354,7 +424,10 @@ export async function readProjectDesignSystems(
     .filter((name) => SLUG_PATTERN.test(name) && !registryIds.has(name))
     .sort();
   for (const id of customIds) {
-    const dir = join(designRoot, id);
+    const location = locations.get(id);
+    if (location === undefined) continue;
+    if (!(await isProjectDesignLocationConfined(location))) continue;
+    const dir = location.absoluteDir;
     const indexPath = join(dir, "index.html");
     if (!(await isRegularFile(indexPath))) continue;
     const json = await readGalleryJson(dir);
@@ -371,8 +444,8 @@ export async function readProjectDesignSystems(
       title,
       brief: json?.brief ?? htmlTitle ?? id,
       hasGallery: true,
-      galleryPath: `design-system/${id}/index.html`,
-      dashboards: await readProjectDashboards(dir, id, DASHBOARD_APPS),
+      galleryPath: `${location.relativeDir}/index.html`,
+      dashboards: await readProjectDashboards(dir, location.relativeDir, DASHBOARD_APPS),
     });
   }
 
@@ -380,17 +453,21 @@ export async function readProjectDesignSystems(
 }
 
 export async function listInstalledProjectSystems(projectRoot: string): Promise<string[]> {
-  const designRoot = join(projectRoot, "design-system");
-  let entries;
-  try {
-    entries = await readdir(designRoot, { withFileTypes: true });
-  } catch {
-    return [];
+  const candidateIds = new Set<string>();
+  for (const root of await resolveProjectDesignRoots(projectRoot)) {
+    let entries;
+    try {
+      entries = await readdir(root.absolute, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.isDirectory() && SLUG_PATTERN.test(entry.name)) {
+        candidateIds.add(entry.name);
+      }
+    }
   }
-  const candidates = entries
-    .filter((entry) => entry.isDirectory() && SLUG_PATTERN.test(entry.name))
-    .map((entry) => entry.name)
-    .sort();
+  const candidates = Array.from(candidateIds).sort();
   const installed: string[] = [];
   for (const id of candidates) {
     try {
@@ -547,7 +624,11 @@ export async function readProjectDesignFile(
     );
   }
 
-  const logicalRoot = resolve(projectRoot, "design-system", systemId);
+  const location = await resolveProjectDesignSystemDir(projectRoot, systemId);
+  if (location === null) {
+    throw new ProjectDesignPathError("missing", rest, "El sistema de diseño no está en el proyecto.");
+  }
+  const logicalRoot = resolve(location.absoluteDir);
   const logical = resolve(logicalRoot, ...segments);
   if (!isPathInside(logicalRoot, logical)) {
     throw new ProjectDesignPathError(
@@ -565,12 +646,12 @@ export async function readProjectDesignFile(
   if (rootInfo === null || !rootInfo.isDirectory()) {
     throw new ProjectDesignPathError("missing", rest, "El sistema de diseño no está en el proyecto.");
   }
-  const realDesignRoot = await realpathOrNull(resolve(projectRoot, "design-system"));
+  const realDesignRoot = await realpathOrNull(resolve(location.absolute));
   if (realDesignRoot === null || !isPathInside(realDesignRoot, realRoot)) {
     throw new ProjectDesignPathError(
       "outside",
       system,
-      "El sistema de diseño resuelve fuera de design-system."
+      `El sistema de diseño resuelve fuera de ${location.relative}.`
     );
   }
   const real = await realpathOrNull(logical);

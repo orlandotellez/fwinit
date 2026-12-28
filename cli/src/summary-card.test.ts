@@ -98,7 +98,7 @@ describe("renderProjectSummaryCard two-column layout", () => {
     expect(rightSide).toContain("mi-app/");
     expect(rightSide).toContain("├── backend/");
     expect(rightSide).toContain("├── frontend/");
-    expect(rightSide).toContain("design-system/md3/index.html");
+    expect(rightSide).toContain("design/design-system/md3/index.html");
     expect(rightSide).toContain("└");
   });
 

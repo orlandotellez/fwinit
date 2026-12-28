@@ -796,7 +796,7 @@ async function createFromSelection(
       designSystemTemplate?.name ?? sel.designSystem.toUpperCase();
     io.log(
       chalk.dim(
-        `  Sistema de diseño: ${label} → design-system/${sel.designSystem}/index.html`
+        `  Sistema de diseño: ${label} → design/design-system/${sel.designSystem}/index.html`
       )
     );
     if (sel.designDashboard !== undefined) {
@@ -807,7 +807,7 @@ async function createFromSelection(
           : sel.designDashboard;
       io.log(
         chalk.dim(
-          `  Dashboard de ejemplo: ${appLabel} → design-system/${sel.designSystem}/dashboard/${sel.designDashboard}/`
+          `  Dashboard de ejemplo: ${appLabel} → design/design-system/${sel.designSystem}/dashboard/${sel.designDashboard}/`
         )
       );
     }
@@ -2194,7 +2194,7 @@ program
   )
   .option(
     "--dashboard <app|none>",
-    "Dashboard de ejemplo a copiar dentro de design-system/<id>/dashboard/<app>/; none lo omite"
+    "Dashboard de ejemplo a copiar dentro de design/design-system/<id>/dashboard/<app>/; none lo omite"
   )
   .option("--git", "Inicializar un repositorio git (saltea la pregunta)")
   .option("--no-git", "No inicializar git (saltea la pregunta)")
