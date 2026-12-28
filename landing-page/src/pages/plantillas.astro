@@ -1,4 +1,5 @@
 ---
+import { ChevronLeft, ChevronRight } from 'lucide-astro';
 import Layout from '../layouts/Layout.astro';
 import SectionHead from '../components/SectionHead.astro';
 import DashboardCard from '../components/DashboardCard.astro';
@@ -144,7 +145,13 @@ const appCount = apps.length;
             </p>
           </div>
 
-          <ul role="list" class="grid grid--3 catalog__grid" data-dash-grid data-reveal>
+          <ul
+            role="list"
+            class="grid grid--3 catalog__grid"
+            data-dash-grid
+            data-dash-page-size="12"
+            data-reveal
+          >
             {
               dashboards.map((dashboard) => (
                 <li data-dash-item data-dash-system={dashboard.system} data-dash-app={dashboard.app}>
@@ -153,6 +160,26 @@ const appCount = apps.length;
               ))
             }
           </ul>
+
+          <nav class="catalog__pager" aria-label="Paginación de dashboards" data-dash-pager hidden>
+            <button
+              type="button"
+              class="btn btn--sm btn--ghost catalog__pager-step"
+              data-dash-page-prev
+            >
+              <ChevronLeft size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
+              Anterior
+            </button>
+            <div class="catalog__pager-list" data-dash-pages></div>
+            <button
+              type="button"
+              class="btn btn--sm btn--ghost catalog__pager-step"
+              data-dash-page-next
+            >
+              Siguiente
+              <ChevronRight size={16} stroke-width={1.75} aria-hidden="true" focusable="false" />
+            </button>
+          </nav>
         </div>
       </div>
     </div>
@@ -210,6 +237,7 @@ const appCount = apps.length;
 
   .catalog__grid {
     align-items: stretch;
+    scroll-margin-top: calc(var(--header-height) + var(--space-md));
   }
 
   .catalog__grid > li {
@@ -223,6 +251,58 @@ const appCount = apps.length;
 
   .catalog__grid > li[hidden] {
     display: none;
+  }
+
+  .catalog__pager {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2xs);
+    margin-top: var(--space-lg);
+  }
+
+  .catalog__pager[hidden] {
+    display: none;
+  }
+
+  .catalog__pager-list {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3xs, 6px);
+  }
+
+  .catalog__pager :global(.catalog__pager-num) {
+    justify-content: center;
+    min-width: 34px;
+    padding-inline: 10px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .catalog__pager :global(.catalog__pager-num[aria-current='page']) {
+    background: var(--secondary-container);
+    border-color: transparent;
+    color: var(--on-secondary-container);
+  }
+
+  .catalog__pager-step:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+
+  @media (max-width: 640px) {
+    .catalog__pager {
+      flex-wrap: wrap;
+    }
+
+    .catalog__pager-list {
+      order: -1;
+      flex-basis: 100%;
+      justify-content: center;
+    }
+
+    .catalog__pager-step {
+      padding-inline: 10px;
+    }
   }
 
   @media (max-width: 640px) {

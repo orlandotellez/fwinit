@@ -439,6 +439,11 @@ function initDashboardFilters(): void {
   if (items.length === 0 || systemButtons.length === 0 || appButtons.length === 0) return;
 
   const status = document.querySelector<HTMLElement>('[data-dash-status]');
+  const pageSize = Math.max(1, Number(grid.dataset.dashPageSize ?? '12') || 12);
+  const pager = document.querySelector<HTMLElement>('[data-dash-pager]');
+  const pagesList = document.querySelector<HTMLElement>('[data-dash-pages]');
+  const prevPageButton = document.querySelector<HTMLButtonElement>('[data-dash-page-prev]');
+  const nextPageButton = document.querySelector<HTMLButtonElement>('[data-dash-page-next]');
   const systemCounts = new Map<string, HTMLElement>();
   const appCounts = new Map<string, HTMLElement>();
 
@@ -467,20 +472,45 @@ function initDashboardFilters(): void {
 
   let currentSystem = 'all';
   let currentApp = 'all';
+  let currentPage = 1;
 
-  const apply = (system: string, app: string, syncUrl: boolean): void => {
+  const renderPager = (pages: number): void => {
+    if (pager) pager.hidden = pages <= 1;
+    if (prevPageButton) prevPageButton.disabled = currentPage <= 1;
+    if (nextPageButton) nextPageButton.disabled = currentPage >= pages;
+    if (!pagesList) return;
+    pagesList.replaceChildren(
+      ...Array.from({ length: pages }, (_, index) => {
+        const page = index + 1;
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'chip catalog__pager-num';
+        button.dataset.dashPage = String(page);
+        button.textContent = String(page);
+        button.setAttribute('aria-label', `Página ${page}`);
+        if (page === currentPage) button.setAttribute('aria-current', 'page');
+        return button;
+      }),
+    );
+  };
+
+  const revealPage = (): void => {
+    if (grid.getBoundingClientRect().top < 0) {
+      grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const apply = (system: string, app: string, syncUrl: boolean, page = 1): void => {
     const bySystem = new Map<string, number>();
     const byApp = new Map<string, number>();
+    const matching: typeof items = [];
     let matchingApp = 0;
     let matchingSystem = 0;
-    let visible = 0;
 
     for (const entry of items) {
       const matchesSystem = system === 'all' || entry.system === system;
       const matchesApp = app === 'all' || entry.app === app;
-      const show = matchesSystem && matchesApp;
-      entry.item.hidden = !show;
-      if (show) visible += 1;
+      if (matchesSystem && matchesApp) matching.push(entry);
 
       if (matchesApp) {
         matchingApp += 1;
@@ -491,6 +521,13 @@ function initDashboardFilters(): void {
         byApp.set(entry.app, (byApp.get(entry.app) ?? 0) + 1);
       }
     }
+
+    const pages = Math.max(1, Math.ceil(matching.length / pageSize));
+    currentPage = Math.min(Math.max(1, page), pages);
+    const start = (currentPage - 1) * pageSize;
+    const end = Math.min(start + pageSize, matching.length);
+    const shown = new Set(matching.slice(start, end));
+    for (const entry of items) entry.item.hidden = !shown.has(entry);
 
     for (const button of systemButtons) {
       const value = button.dataset.dashFilterSystem;
@@ -516,8 +553,16 @@ function initDashboardFilters(): void {
     }
 
     if (status) {
-      status.textContent = `Mostrando ${visible} de ${items.length} dashboards`;
+      if (matching.length === 0) {
+        status.textContent = 'Sin dashboards para estos filtros';
+      } else {
+        const range = start + 1 === end ? `${end}` : `${start + 1}–${end}`;
+        const total = matching.length === items.length ? '' : ` (${items.length} en total)`;
+        status.textContent = `Mostrando ${range} de ${matching.length} dashboards${total}`;
+      }
     }
+
+    renderPager(pages);
 
     if (!syncUrl) return;
     const url = new URL(window.location.href);
@@ -552,6 +597,30 @@ function initDashboardFilters(): void {
     if (appButton) {
       currentApp = normalize(appButton.dataset.dashFilterApp ?? null, appValues);
       apply(currentSystem, currentApp, true);
+      return;
+    }
+
+    const pageButton = target.closest<HTMLElement>('[data-dash-page]');
+    if (pageButton) {
+      const value = Number(pageButton.dataset.dashPage);
+      if (Number.isFinite(value) && value !== currentPage) {
+        apply(currentSystem, currentApp, false, value);
+        revealPage();
+      }
+      return;
+    }
+
+    if (target.closest('[data-dash-page-prev]')) {
+      if (currentPage > 1) {
+        apply(currentSystem, currentApp, false, currentPage - 1);
+        revealPage();
+      }
+      return;
+    }
+
+    if (target.closest('[data-dash-page-next]')) {
+      apply(currentSystem, currentApp, false, currentPage + 1);
+      revealPage();
     }
   });
 
