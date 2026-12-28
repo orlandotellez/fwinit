@@ -133,6 +133,9 @@ error) cancela la sesión: sale del buffer antes de imprimir `Cancelado.`; los
 subcomandos `list`, `studio` y `design` mantienen la salida lineal, igual que
 `fwinit skills` con `--global`, `--only`, `--remove`, y cualquier corrida
 scripteada, sin TTY, con `--no-fullscreen` o `FWINIT_NO_FULLSCREEN=1`.
+`Integrar proyecto existente` corre en el mismo buffer: la intro, el prompt de
+ruta y el resumen con la ruta registrada y los archivos escritos, con `Volver
+al menú` al terminar (`Esc` en la ruta vuelve al menú).
 
 Tres flags controlan la presentación: `--no-fullscreen` desactiva la pantalla
 completa (equivale a `FWINIT_NO_FULLSCREEN=1`), `--no-banner` no imprime el
@@ -227,19 +230,20 @@ El resumen de `fwinit studio` muestra una línea `MCP` con el estado de OpenCode
 ### Modo interactivo
 
 `fwinit` sin argumentos abre el menú principal en dos columnas: a la
-izquierda el título y SOLO los nombres de las cuatro opciones (sin subtítulos
+izquierda el título y SOLO los nombres de las opciones (sin subtítulos
 debajo de cada una), y a la derecha un cuadro con el detalle de la opción
 resaltada que se actualiza en vivo al mover el cursor con `↑↓` o `j`/`k`:
 
 ```
-? ¿Qué querés hacer?         ┌─ Detalle ─────────────────────────────┐
-❯ Crear proyecto             │ Crear proyecto                        │
-  Instalar Sistema de diseño │ Crea un proyecto nuevo con el stack   │
-  Instalar Skills            │ que elijas.                           │
-  Abrir Studio               │                                       │
-                             │ • Alcance: full stack, solo backend o │
-                             │   solo frontend.                      │
-                             └───────────────────────────────────────┘
+? ¿Qué querés hacer?           ┌─ Detalle ───────────────────────────────┐
+  Ver todos los proyectos      │ Crear proyecto                          │
+❯ Crear proyecto               │ Crea un proyecto nuevo con el stack     │
+  Instalar Sistema de diseño   │ que elijas.                             │
+  Instalar Skills              │                                         │
+  Abrir Studio                 │ • Alcance: full stack, solo backend o   │
+  Integrar proyecto existente  │   solo frontend.                        │
+                               │                                         │
+                               └─────────────────────────────────────────┘
 ```
 
 La fila activa (cursor + nombre) se pinta entera con el acento rojizo de la
@@ -285,6 +289,7 @@ inquirer porque no tienen subtítulos.
 - **Dashboard de ejemplo**: después de elegir un sistema de diseño real (nunca con **Ninguno**, nunca en dashboards ni solo backend), pregunta `¿Querés descargar un dashboard de ejemplo de <NOMBRE>?` con **Ninguno** primero y las 8 apps (`barberia`, `inventario`, `pos`, `agenda`, `restaurante`, `finanzas`, `rrhh`, `crm`). Cada app muestra su badge y nombre en la lista y, en el cuadro `Detalle`, su propósito real y el destino `design-system/<id>/dashboard/<app>/`; **Ninguno** explica que no copia nada extra. Si elegís una app, copia ese dashboard completo a `design-system/<id>/dashboard/<app>/`, al lado de la galería. El flag `--dashboard <app|none>` saltea la pregunta; sin TTY y sin flag se asume `none`, y `--dashboard <app>` necesita un sistema de diseño real (`--design-system <id>`). En `fwinit <sistema>` sin app, la lista de apps usa el mismo panel y el detalle indica el propósito y el destino en la raíz del proyecto nuevo.
 - **Instalar Sistema de diseño**: elegís uno de los 8 sistemas de diseño, el nombre del proyecto y si inicializa git; copia el sistema completo (las 8 apps y `template.json`) en la raíz del proyecto nuevo y le agrega el bundle de skills. La lista de sistemas usa el mismo panel con la ficha real en el cuadro `Detalle`, y después de elegir el sistema se mantiene la ficha visual (paleta real, tipografía, brief y las 8 apps) antes de pedir el nombre.
 - **Instalar Skills**: instala o elimina el bundle de skills en los destinos globales; corre en pantalla completa (listado, acción, destinos, ejecución y resultado) y al terminar deja el resumen en el scrollback normal. La acción (`Instalar / actualizar` o `Eliminar`) y los destinos usan el mismo panel: a la izquierda el nombre corto (OpenCode, Pi, Gentle Shell, Agent Skills) y a la derecha la ruta completa más qué se copia o se borra (`skills/<name>/` y el directorio de commands correspondiente). Los destinos son multi-select: `Espacio` marca o desmarca, `Enter` confirma (vacío permitido) y se muestran los marcadores `◉`/`○` junto al cursor. `Esc` en los destinos vuelve a la acción con la opción elegida como default y `Esc` en la acción vuelve al menú principal sin salir.
+- **Integrar proyecto existente**: registra una carpeta que ya existe en el registro de proyectos (para que aparezca en el lobby y en el Studio) y conecta los agentes (bloque de `AGENTS.md`, MCP de Gentle Shell/Pi y OpenCode) sin crear ni copiar nada. Pide la ruta con `Enter` tomando el directorio actual como default; `Esc` vuelve al menú. Si la carpeta no existe (o la ruta no es un directorio) muestra el error y vuelve a preguntar sin tocar el registro; si la conexión de agentes falla, el proyecto queda registrado igual y el resumen lo avisa. Al terminar muestra el resumen y vuelve al menú.
 - **Abrir Studio**: abre el mismo studio de `fwinit studio` en el navegador dentro de la misma pantalla completa, con la cabecera, el resumen (proyecto, skills, specs y URL) y el panel de acción de dos columnas redibujados en frames limpios. `Abrir de nuevo en el navegador` vuelve a lanzar el navegador y redibuja el panel; `Cerrar el studio` cierra el servidor, sale de pantalla completa, imprime `Studio cerrado.` y sale con 0; `Esc` cierra el servidor y vuelve al menú; `Ctrl+C` cierra el servidor, restaura la terminal y sale.
 
 Cada prompt interactivo muestra arriba un stepper con el avance del plan real (`● ─ ● ─ ○ ○ ─ ○`) y el breadcrumb de lo elegido, más una línea viva con la selección (`proyecto: mi-app · backend: Fastify · diseño: MD3 · dashboard: Punto de venta`). En una terminal sin color se imprime en texto plano y sin TTY no se muestra.

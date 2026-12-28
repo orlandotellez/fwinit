@@ -21,7 +21,7 @@ import {
 import type { PackageManager } from "./utils.js";
 import type { ProjectScope } from "./prompts.js";
 
-export type MenuAction = "project" | "design" | "skills" | "studio";
+export type MenuAction = "project" | "design" | "skills" | "studio" | "adopt";
 
 export type FlowStepId =
   | "menu"

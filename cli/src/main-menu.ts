@@ -1,6 +1,6 @@
 /**
  * Two-column main menu built on the shared choice panel renderer: keeps the
- * four actions, their detail text and the raw-key prompt contract.
+ * actions, their detail text and the raw-key prompt contract.
  */
 import chalk from "chalk";
 import type { MenuAction, StepResult } from "./flow.js";
@@ -77,6 +77,16 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
     bullets: [
       "Muestra las skills instaladas y specs/ del proyecto actual.",
       "Escucha sólo en 127.0.0.1 y no escribe nada.",
+    ],
+  },
+  {
+    name: "Integrar proyecto existente",
+    action: "adopt",
+    description: "Registra en fwinit una carpeta que ya existe y conecta sus agentes.",
+    bullets: [
+      "La agrega al registro y al lobby para que aparezca en fwinit y en el Studio.",
+      "Pide la ruta (Enter usa la actual) y escribe AGENTS.md + el MCP de Gentle Shell y OpenCode.",
+      "No crea ni copia nada: sólo registra y conecta.",
     ],
   },
 ];
