@@ -65,6 +65,7 @@ describe("studio MCP connection config", () => {
       expect(agents).toContain("recommendedSystem");
       expect(agents).toContain("installedInProject");
       expect(agents).toContain("criterio estético");
+      expect(agents).toContain("design/design-system/<id>/index.html");
       expect(agents).toContain("Nuevo diseño");
       expect((agents.match(/fwinit-studio:start/g) || []).length).toBe(1);
 

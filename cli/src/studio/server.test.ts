@@ -52,62 +52,66 @@ async function seedProject(): Promise<string> {
   const outsideImage = await makeDir("fwinit-studio-outside-");
   await writeFile(join(outsideImage, "secret.png"), PNG_BYTES);
   await symlink(join(outsideImage, "secret.png"), join(root, "specs", "docs", "escape.png"));
-  await mkdir(join(root, "design-system", "md3", "dashboard", "pos", "assets"), {
+  await mkdir(join(root, "design", "design-system", "md3", "dashboard", "pos", "assets"), {
     recursive: true,
   });
-  await mkdir(join(root, "design-system", "Foo"), { recursive: true });
+  await mkdir(join(root, "design", "design-system", "Foo"), { recursive: true });
   await writeFile(
-    join(root, "design-system", "md3", "index.html"),
+    join(root, "design", "design-system", "md3", "index.html"),
     "<!doctype html><html><head><title>Galería del proyecto</title></head><body>galería</body></html>",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "md3", "design.json"),
+    join(root, "design", "design-system", "md3", "design.json"),
     JSON.stringify({ title: "MD3 del proyecto" }),
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "md3", "dashboard", "pos", "index.html"),
+    join(root, "design", "design-system", "md3", "dashboard", "pos", "index.html"),
     "<!doctype html><html><head><title>POS</title></head><body>punto de venta</body></html>",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "md3", "dashboard", "pos", "assets", "app.js"),
+    join(root, "design", "design-system", "md3", "dashboard", "pos", "assets", "app.js"),
     "console.log('pos');",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "md3", "dashboard", "pos", "ventas.html"),
+    join(root, "design", "design-system", "md3", "dashboard", "pos", "ventas.html"),
     "<!doctype html><html><body>ventas</body></html>",
     "utf8"
   );
-  await writeFile(join(root, "design-system", "md3", "notes.md"), "# notas", "utf8");
   await writeFile(
-    join(root, "design-system", "Foo", "index.html"),
+    join(root, "design", "design-system", "md3", "notes.md"),
+    "# notas",
+    "utf8"
+  );
+  await writeFile(
+    join(root, "design", "design-system", "Foo", "index.html"),
     "<!doctype html><html><body>foo</body></html>",
     "utf8"
   );
-  await mkdir(join(root, "design-system", "mi-cafe", "dashboard", "pos"), {
+  await mkdir(join(root, "design", "design-system", "mi-cafe", "dashboard", "pos"), {
     recursive: true,
   });
-  await mkdir(join(root, "design-system", "mi-cafe", "assets"), { recursive: true });
+  await mkdir(join(root, "design", "design-system", "mi-cafe", "assets"), { recursive: true });
   await writeFile(
-    join(root, "design-system", "mi-cafe", "index.html"),
+    join(root, "design", "design-system", "mi-cafe", "index.html"),
     "<!doctype html><html><head><title>Mi Café · Galería de componentes</title></head><body>galería mi café</body></html>",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-cafe", "design.json"),
+    join(root, "design", "design-system", "mi-cafe", "design.json"),
     JSON.stringify({ title: "Mi Café", brief: "Sistema de diseño propio de Mi Café" }),
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-cafe", "dashboard", "pos", "index.html"),
+    join(root, "design", "design-system", "mi-cafe", "dashboard", "pos", "index.html"),
     "<!doctype html><html><head><title>POS</title></head><body>punto de venta mi café</body></html>",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-cafe", "assets", "app.js"),
+    join(root, "design", "design-system", "mi-cafe", "assets", "app.js"),
     "console.log('cafe');",
     "utf8"
   );
@@ -115,7 +119,7 @@ async function seedProject(): Promise<string> {
   await writeFile(join(outsideDesign, "secret.txt"), "secreto del sistema", "utf8");
   await symlink(
     join(outsideDesign, "secret.txt"),
-    join(root, "design-system", "md3", "escape.txt")
+    join(root, "design", "design-system", "md3", "escape.txt")
   );
   await writeFile(
     join(root, "specs", "docs", "03-con-frontmatter.md"),
@@ -430,13 +434,13 @@ describe("studio server", () => {
       name: "MD3",
       title: "MD3 del proyecto",
       hasGallery: true,
-      galleryPath: "design-system/md3/index.html",
+      galleryPath: "design/design-system/md3/index.html",
     });
     expect(projectReport.project.systems[0]?.dashboards).toEqual([
       {
         slug: "pos",
         label: "Punto de venta",
-        path: "design-system/md3/dashboard/pos/index.html",
+        path: "design/design-system/md3/dashboard/pos/index.html",
         hasIndex: true,
       },
     ]);
@@ -584,12 +588,12 @@ describe("studio server", () => {
       title: "Mi Café",
       brief: "Sistema de diseño propio de Mi Café",
       hasGallery: true,
-      galleryPath: "design-system/mi-cafe/index.html",
+      galleryPath: "design/design-system/mi-cafe/index.html",
       dashboards: [
         {
           slug: "pos",
           label: "Punto de venta",
-          path: "design-system/mi-cafe/dashboard/pos/index.html",
+          path: "design/design-system/mi-cafe/dashboard/pos/index.html",
           hasIndex: true,
         },
       ],
@@ -1028,9 +1032,9 @@ describe("studio server", () => {
     );
 
     const soloRoot = await makeDir("fwinit-studio-solo-");
-    await mkdir(join(soloRoot, "design-system", "md3"), { recursive: true });
+    await mkdir(join(soloRoot, "design", "design-system", "md3"), { recursive: true });
     await writeFile(
-      join(soloRoot, "design-system", "md3", "index.html"),
+      join(soloRoot, "design", "design-system", "md3", "index.html"),
       "<!doctype html><html><head><title>MD3</title></head><body>galería</body></html>",
       "utf8"
     );
@@ -1742,10 +1746,15 @@ describe("studio project create flow", () => {
       expect(existsSync(join(projectPath, "frontend", "template.json"))).toBe(true);
       expect(existsSync(join(projectPath, "frontend", "package.json"))).toBe(true);
       expect(existsSync(join(projectPath, "template.json"))).toBe(false);
-      expect(existsSync(join(projectPath, "design-system", "md3", "index.html"))).toBe(true);
+      expect(existsSync(join(projectPath, "design", "design-system", "md3", "index.html"))).toBe(
+        true
+      );
       expect(
-        existsSync(join(projectPath, "design-system", "md3", "dashboard", "pos", "index.html"))
+        existsSync(
+          join(projectPath, "design", "design-system", "md3", "dashboard", "pos", "index.html")
+        )
       ).toBe(true);
+      expect(existsSync(join(projectPath, "design-system"))).toBe(false);
       expect(
         existsSync(join(projectPath, ".opencode", "skills", "create-specs", "SKILL.md"))
       ).toBe(true);

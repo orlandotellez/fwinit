@@ -1569,6 +1569,14 @@ export const CLIENT_JS = `
     return withProjectParam('/api/design/gallery?system=' + encodeURIComponent(systemId));
   }
 
+  function projectSystemDir(system, fallbackId) {
+    if (system && typeof system.galleryPath === 'string') {
+      var match = /^(.*)\\/[^/]+$/.exec(system.galleryPath);
+      if (match) return match[1] + '/';
+    }
+    return 'design/design-system/' + (system && system.id ? system.id : fallbackId) + '/';
+  }
+
   function findDesignSystem(id) {
     if (!state.design || !id) return null;
     var systems = state.design.systems || [];
@@ -1631,7 +1639,7 @@ export const CLIENT_JS = `
           type: 'button',
           class: 'row row--design row--design-project',
           'aria-current': state.designProjectSystem === system.id || isDefaultProject ? 'true' : 'false',
-          title: 'design-system/' + system.id + '/',
+          title: projectSystemDir(system),
           onclick: function () { navigate(designProjectHash(system.id)); }
         }, [
           el('span', {
@@ -1773,7 +1781,7 @@ export const CLIENT_JS = `
         ? 'Galería y dashboards del sistema de diseño de este proyecto.'
         : 'Sistema de diseño de este proyecto.'
     }));
-    card.appendChild(el('p', { class: 'design-card__path', text: 'design-system/' + system.id + '/' }));
+    card.appendChild(el('p', { class: 'design-card__path', text: projectSystemDir(system) }));
     if (dashboards.length) {
       card.appendChild(el('div', { class: 'design-card__dashboards' }, dashboards.map(function (dashboard) {
         return el('span', {
@@ -1811,8 +1819,8 @@ export const CLIENT_JS = `
         ]),
         emptyState({
           title: 'Este sistema de diseño ya no está en el proyecto',
-          text: 'No existe design-system/' + systemId + '/ en este proyecto.',
-          path: 'design-system/' + systemId + '/',
+          text: 'No existe design/design-system/' + systemId + '/ en este proyecto.',
+          path: 'design/design-system/' + systemId + '/',
           hint: 'Elegí otro sistema del proyecto o volvé al catálogo.'
         })
       ]));
@@ -1831,7 +1839,7 @@ export const CLIENT_JS = `
     }
     var url = designProjectUrl(system.id, activeApp);
     var head = el('header', { class: 'design-gallery__head' }, [
-      el('p', { class: 'doc-head__path', text: 'design-system/' + system.id + '/' }),
+      el('p', { class: 'doc-head__path', text: projectSystemDir(system) }),
       el('h1', { class: 'doc-head__title', text: system.name }),
       el('p', { class: 'design-gallery__brief', text: system.title || system.name }),
       el('div', { class: 'doc-head__stats' }, [
@@ -1878,7 +1886,7 @@ export const CLIENT_JS = `
         title: activeDashboard ? 'El dashboard no tiene index.html' : 'La galería no está disponible',
         text: activeDashboard
           ? 'La carpeta del dashboard existe pero le falta index.html.'
-          : 'No se encontró index.html en design-system/' + system.id + '/.',
+          : 'No se encontró index.html en ' + projectSystemDir(system) + '.',
         path: activeDashboard ? activeDashboard.path : system.galleryPath,
         hint: 'Elegí otra pestaña o revisá los archivos descargados.'
       }));

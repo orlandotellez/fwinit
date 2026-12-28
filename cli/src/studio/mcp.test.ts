@@ -36,7 +36,7 @@ async function installGallerySystem(
   includeReferences = true
 ): Promise<void> {
   const source = join(REPO_ROOT, "galleries", `${id}-gallery`);
-  const target = join(root, "design-system", id);
+  const target = join(root, "design", "design-system", id);
   await mkdir(target, { recursive: true });
   const html = readdirSync(source).find((name) => /^01-galeria-.*\.html$/.test(name));
   if (!html) throw new Error(`missing gallery html for ${id}`);
@@ -158,9 +158,11 @@ async function callTool(
 
 async function seedProject(prefix = "fwinit-mcp-project-"): Promise<string> {
   const root = await makeDir(prefix);
-  await mkdir(join(root, "design-system", "mi-marca", "assets"), { recursive: true });
+  await mkdir(join(root, "design", "design-system", "mi-marca", "assets"), {
+    recursive: true,
+  });
   await writeFile(
-    join(root, "design-system", "mi-marca", "index.html"),
+    join(root, "design", "design-system", "mi-marca", "index.html"),
     `<!doctype html>
 <html lang="es">
 <head>
@@ -181,17 +183,17 @@ body { margin: 0; }
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-marca", "design.json"),
+    join(root, "design", "design-system", "mi-marca", "design.json"),
     JSON.stringify({ title: "Mi Marca", brief: "Sistema propio de Mi Marca" }),
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-marca", "assets", "app.js"),
+    join(root, "design", "design-system", "mi-marca", "assets", "app.js"),
     "console.log('mi-marca');\n",
     "utf8"
   );
   await writeFile(
-    join(root, "design-system", "mi-marca", "assets", "logo.png"),
+    join(root, "design", "design-system", "mi-marca", "assets", "logo.png"),
     new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
   );
   await writeFile(join(root, "secret.txt"), "fuera de design-system", "utf8");
@@ -384,7 +386,7 @@ describe("studio MCP tools", () => {
     expect(custom?.fontFamily).toContain("Inter");
 
     expect(custom?.responsive).toBeNull();
-    expect(custom?.gallery.path).toBe("design-system/mi-marca/index.html");
+    expect(custom?.gallery.path).toBe("design/design-system/mi-marca/index.html");
     expect(custom?.gallery.bytes).toBeGreaterThan(0);
 
     const embedded = payload.designSystems.find((entry) => entry.id === "md3");
@@ -433,6 +435,87 @@ describe("studio MCP tools", () => {
     expect(payload.recommendedSystem).toBeNull();
     const embedded = payload.designSystems.find((entry) => entry.id === "md3");
     expect(embedded?.installedInProject).toBe(false);
+  });
+
+  test("studio_context reads a legacy root design-system and reports legacy paths", async () => {
+    const root = await makeDir("fwinit-mcp-legacy-system-");
+    await mkdir(join(root, "design-system", "md3", "reference"), { recursive: true });
+    await copyFile(gallerySourcePath("md3"), join(root, "design-system", "md3", "index.html"));
+    for (const file of ["desktop-shell.png", "mobile-shell.png"]) {
+      await copyFile(
+        join(REPO_ROOT, "galleries", "md3-gallery", "reference", file),
+        join(root, "design-system", "md3", "reference", file)
+      );
+    }
+
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      projectSystems: string[];
+      recommendedSystem: string | null;
+      designSystems: Array<{
+        id: string;
+        installedInProject: boolean;
+        responsive: { source: string } | null;
+        gallery: { path: string | null; bytes: number | null };
+        reference: { desktop: string | null; mobile: string | null };
+      }>;
+    };
+    expect(payload.projectSystems).toEqual(["md3"]);
+    expect(payload.recommendedSystem).toBe("md3");
+    const md3 = payload.designSystems.find((entry) => entry.id === "md3");
+    expect(md3?.installedInProject).toBe(true);
+    expect(md3?.gallery.path).toBe("design-system/md3/index.html");
+    expect(md3?.responsive?.source).toBe("design-system/md3/index.html");
+    expect(md3?.reference).toEqual({
+      desktop: "design-system/md3/reference/desktop-shell.png",
+      mobile: "design-system/md3/reference/mobile-shell.png",
+    });
+
+    const gallery = await callTool(root, "read_design_system_gallery", { system: "md3" });
+    expect((gallery.payload as { galleryPath: string }).galleryPath).toBe(
+      "design-system/md3/index.html"
+    );
+    const file = await callTool(root, "read_design_system_file", {
+      system: "md3",
+      path: "index.html",
+    });
+    expect((file.payload as { content: string }).content).toContain("Material Design 3");
+  });
+
+  test("MCP prefers design/design-system over the legacy root on collisions", async () => {
+    const root = await makeDir("fwinit-mcp-priority-");
+    await mkdir(join(root, "design", "design-system", "md3"), { recursive: true });
+    await mkdir(join(root, "design-system", "md3"), { recursive: true });
+    await writeFile(
+      join(root, "design", "design-system", "md3", "index.html"),
+      "<!doctype html><html><head><title>MD3 nueva</title></head><body>nueva</body></html>",
+      "utf8"
+    );
+    await writeFile(
+      join(root, "design-system", "md3", "index.html"),
+      "<!doctype html><html><head><title>MD3 vieja</title></head><body>vieja</body></html>",
+      "utf8"
+    );
+
+    const context = await callTool(root, "studio_context", {});
+    const payload = context.payload as {
+      projectSystems: string[];
+      designSystems: Array<{
+        id: string;
+        installedInProject: boolean;
+        gallery: { path: string | null; bytes: number | null };
+      }>;
+    };
+    expect(payload.projectSystems).toEqual(["md3"]);
+    const md3 = payload.designSystems.find((entry) => entry.id === "md3");
+    expect(md3?.installedInProject).toBe(true);
+    expect(md3?.gallery.path).toBe("design/design-system/md3/index.html");
+
+    const gallery = await callTool(root, "read_design_system_gallery", { system: "md3" });
+    const galleryPayload = gallery.payload as { galleryPath: string; content: string };
+    expect(galleryPayload.galleryPath).toBe("design/design-system/md3/index.html");
+    expect(galleryPayload.content).toContain("MD3 nueva");
+    expect(galleryPayload.content).not.toContain("MD3 vieja");
   });
 
   test("read_design returns document files and the resolved design system context", async () => {
@@ -649,8 +732,11 @@ describe("studio MCP tools", () => {
   test("studio_context parses responsive rules and the gallery pointer from all eight real galleries", async () => {
     const root = await makeDir("fwinit-mcp-galleries-");
     for (const { id } of REAL_GALLERIES) {
-      await mkdir(join(root, "design-system", id), { recursive: true });
-      await copyFile(gallerySourcePath(id), join(root, "design-system", id, "index.html"));
+      await mkdir(join(root, "design", "design-system", id), { recursive: true });
+      await copyFile(
+        gallerySourcePath(id),
+        join(root, "design", "design-system", id, "index.html")
+      );
     }
     const context = await callTool(root, "studio_context", {});
     const payload = context.payload as {
@@ -670,11 +756,13 @@ describe("studio MCP tools", () => {
       const entry = payload.designSystems.find((item) => item.id === id);
       expect(entry?.source, id).toBe("project");
       expect(entry?.responsive?.breakpointPx, id).toBe(breakpointPx);
-      expect(entry?.responsive?.source, id).toBe(`design-system/${id}/index.html`);
+      expect(entry?.responsive?.source, id).toBe(`design/design-system/${id}/index.html`);
       expect(entry?.responsive?.desktop.toLowerCase() ?? "", id).toContain("barra lateral");
       expect(entry?.responsive?.mobile.toLowerCase() ?? "", id).toContain("hamburguesa");
-      const fileBytes = (await readFile(join(root, "design-system", id, "index.html"))).byteLength;
-      expect(entry?.gallery.path, id).toBe(`design-system/${id}/index.html`);
+      const fileBytes = (
+        await readFile(join(root, "design", "design-system", id, "index.html"))
+      ).byteLength;
+      expect(entry?.gallery.path, id).toBe(`design/design-system/${id}/index.html`);
       expect(entry?.gallery.bytes, id).toBe(fileBytes);
     }
 
@@ -688,7 +776,7 @@ describe("studio MCP tools", () => {
     };
     expect(readPayload.designSystem.responsive?.breakpointPx).toBe(900);
     expect(readPayload.designSystem.responsive?.mobile.toLowerCase()).toContain("hamburguesa");
-    expect(readPayload.designSystem.gallery.path).toBe("design-system/md3/index.html");
+    expect(readPayload.designSystem.gallery.path).toBe("design/design-system/md3/index.html");
   });
 
   test("write_design rejects until the session reads the gallery and succeeds after read_design_system_gallery", async () => {
@@ -722,8 +810,10 @@ describe("studio MCP tools", () => {
       content: string;
     };
     expect(gallery.system).toBe("mi-marca");
-    expect(gallery.galleryPath).toBe("design-system/mi-marca/index.html");
-    const galleryBytes = (await readFile(join(root, "design-system", "mi-marca", "index.html"))).byteLength;
+    expect(gallery.galleryPath).toBe("design/design-system/mi-marca/index.html");
+    const galleryBytes = (
+      await readFile(join(root, "design", "design-system", "mi-marca", "index.html"))
+    ).byteLength;
     expect(gallery.bytes).toBe(galleryBytes);
     expect(gallery.content).toContain("--primary: #0f766e");
     expect(gallery.content).toContain("</html>");
@@ -762,9 +852,9 @@ describe("studio MCP tools", () => {
 
   test("write_design rejects a design whose system is not installed in the project without touching the file", async () => {
     const root = await makeDir("fwinit-mcp-installed-project-");
-    await mkdir(join(root, "design-system", "md3"), { recursive: true });
+    await mkdir(join(root, "design", "design-system", "md3"), { recursive: true });
     await writeFile(
-      join(root, "design-system", "md3", "index.html"),
+      join(root, "design", "design-system", "md3", "index.html"),
       "<!doctype html><html><head><title>MD3</title></head><body>galería md3</body></html>",
       "utf8"
     );
@@ -782,7 +872,7 @@ describe("studio MCP tools", () => {
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toContain("cajora");
     expect(result.content[0].text).toContain("md3");
-    expect(result.content[0].text).toContain("design-system/md3/index.html");
+    expect(result.content[0].text).toContain("design/design-system/md3/index.html");
     expect(result.content[0].text).toContain("sistema del proyecto");
     expect(await readFile(designPath, "utf8")).toBe(before);
 
@@ -806,9 +896,9 @@ describe("studio MCP tools", () => {
 
   test("write_design with an installed md3 design still requires the full gallery read first", async () => {
     const root = await makeDir("fwinit-mcp-md3-project-");
-    await mkdir(join(root, "design-system", "md3"), { recursive: true });
+    await mkdir(join(root, "design", "design-system", "md3"), { recursive: true });
     await writeFile(
-      join(root, "design-system", "md3", "index.html"),
+      join(root, "design", "design-system", "md3", "index.html"),
       "<!doctype html><html><head><title>MD3</title></head><body>galería md3 completa</body></html>",
       "utf8"
     );
@@ -844,14 +934,14 @@ describe("studio MCP tools", () => {
 
   test("a system without a gallery file in the project is not blocked and reports no responsive rules", async () => {
     const root = await makeDir("fwinit-mcp-no-gallery-");
-    await mkdir(join(root, "design-system", "sin-galeria"), { recursive: true });
+    await mkdir(join(root, "design", "design-system", "sin-galeria"), { recursive: true });
     await writeFile(
-      join(root, "design-system", "sin-galeria", "design.json"),
+      join(root, "design", "design-system", "sin-galeria", "design.json"),
       JSON.stringify({ title: "Sin Galería" }),
       "utf8"
     );
     await writeFile(
-      join(root, "design-system", "sin-galeria", "styles.css"),
+      join(root, "design", "design-system", "sin-galeria", "styles.css"),
       ":root { --primary: #112233; }\n",
       "utf8"
     );
@@ -896,8 +986,8 @@ describe("studio MCP tools", () => {
     };
     const md3 = payload.designSystems.find((entry) => entry.id === "md3");
     expect(md3?.reference).toEqual({
-      desktop: "design-system/md3/reference/desktop-shell.png",
-      mobile: "design-system/md3/reference/mobile-shell.png",
+      desktop: "design/design-system/md3/reference/desktop-shell.png",
+      mobile: "design/design-system/md3/reference/mobile-shell.png",
     });
     const hig = payload.designSystems.find((entry) => entry.id === "hig");
     expect(hig?.reference).toEqual({
@@ -910,8 +1000,8 @@ describe("studio MCP tools", () => {
       designSystem: { reference: { desktop: string | null; mobile: string | null } };
     };
     expect(readPayload.designSystem.reference).toEqual({
-      desktop: "design-system/md3/reference/desktop-shell.png",
-      mobile: "design-system/md3/reference/mobile-shell.png",
+      desktop: "design/design-system/md3/reference/desktop-shell.png",
+      mobile: "design/design-system/md3/reference/mobile-shell.png",
     });
   });
 
@@ -942,10 +1032,10 @@ describe("studio MCP tools", () => {
     expect(text).toContain("Sidebar de escritorio");
     expect(text).toContain("Navegación móvil");
     const desktop = await readFile(
-      join(root, "design-system", "md3", "reference", "desktop-shell.png")
+      join(root, "design", "design-system", "md3", "reference", "desktop-shell.png")
     );
     const mobile = await readFile(
-      join(root, "design-system", "md3", "reference", "mobile-shell.png")
+      join(root, "design", "design-system", "md3", "reference", "mobile-shell.png")
     );
     expect(images[0].data).toBe(desktop.toString("base64"));
     expect(images[1].data).toBe(mobile.toString("base64"));
@@ -954,7 +1044,7 @@ describe("studio MCP tools", () => {
   test("read_design_system_reference reports a clear error when a requested image is missing", async () => {
     const root = await makeDir("fwinit-mcp-reference-missing-");
     await installGallerySystem(root, "md3");
-    await rm(join(root, "design-system", "md3", "reference", "mobile-shell.png"));
+    await rm(join(root, "design", "design-system", "md3", "reference", "mobile-shell.png"));
 
     const onlyDesktop = await callTool(root, "read_design_system_reference", {
       system: "md3",
@@ -1013,10 +1103,10 @@ describe("studio MCP tools", () => {
       ]);
     }
     const desktop = await readFile(
-      join(root, "design-system", "md3", "reference", "desktop-shell.png")
+      join(root, "design", "design-system", "md3", "reference", "desktop-shell.png")
     );
     const mobile = await readFile(
-      join(root, "design-system", "md3", "reference", "mobile-shell.png")
+      join(root, "design", "design-system", "md3", "reference", "mobile-shell.png")
     );
     expect(images[0]?.data).toBe(desktop.toString("base64"));
     expect(images[1]?.data).toBe(mobile.toString("base64"));
@@ -1061,10 +1151,10 @@ describe("studio MCP tools", () => {
     const images = withSlug.content.filter((block) => block.type === "image");
     expect(images).toHaveLength(2);
     const desktop = await readFile(
-      join(root, "design-system", "hig", "reference", "desktop-shell.png")
+      join(root, "design", "design-system", "hig", "reference", "desktop-shell.png")
     );
     const mobile = await readFile(
-      join(root, "design-system", "hig", "reference", "mobile-shell.png")
+      join(root, "design", "design-system", "hig", "reference", "mobile-shell.png")
     );
     expect(images[0]?.data).toBe(desktop.toString("base64"));
     expect(images[1]?.data).toBe(mobile.toString("base64"));
