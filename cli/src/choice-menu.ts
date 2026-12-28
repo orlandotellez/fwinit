@@ -22,6 +22,7 @@ export interface ChoiceItem<T = unknown> {
   value: T;
   label: string;
   detail: readonly string[];
+  heading?: string;
 }
 
 export interface ChoicePanelRenderOptions<T = unknown> {
@@ -151,6 +152,12 @@ function itemLines<T>(
 ): string[] {
   const lines: string[] = [];
   items.forEach((item, index) => {
+    if (item.heading !== undefined) {
+      const headingText = color ? item.heading : stripAnsi(item.heading);
+      for (const headingLine of wrapToWidth(headingText, width)) {
+        lines.push(dim(headingLine, color));
+      }
+    }
     const active = index === selectedIndex;
     const checked =
       multi && selectedValues.some((value) => Object.is(value, item.value));
@@ -181,6 +188,13 @@ function leftColumnWidth<T>(
     (longest, item) => Math.max(longest, visibleLength(item.label)),
     0
   );
+  const longestHeading = items.reduce(
+    (longest, item) =>
+      item.heading === undefined
+        ? longest
+        : Math.max(longest, visibleLength(item.heading)),
+    0
+  );
   const minWidth = Math.min(CHOICE_LEFT_MIN_WIDTH, usable);
   const maxWidth = Math.max(
     minWidth,
@@ -190,7 +204,7 @@ function leftColumnWidth<T>(
       usable - COLUMN_GAP - DETAIL_MIN_WIDTH
     )
   );
-  const desired = longestLabel + prefixWidth;
+  const desired = Math.max(longestLabel + prefixWidth, longestHeading);
   return Math.max(minWidth, Math.min(desired, maxWidth));
 }
 

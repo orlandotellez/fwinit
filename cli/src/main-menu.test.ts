@@ -26,31 +26,35 @@ function render(
 }
 
 describe("renderMainMenu wide layout", () => {
-  test("shows the heading above the columns and only option names in the left column", () => {
+  test("shows the heading above the columns and option names grouped under category headings", () => {
     const plain = render(0).map(strip);
     expect(plain[0]).toBe("? ¿Qué querés hacer?");
     expect(plain.filter((line) => line.includes("? ¿Qué querés hacer?")).length).toBe(1);
     expect(plain[1]).toBe("");
-    const optionsRow = plain.findIndex((line) => line.includes("❯ Ver todos los proyectos"));
     const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
-    expect(optionsRow).toBe(2);
-    expect(boxTop).toBe(optionsRow);
+    expect(boxTop).toBe(2);
     const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
     const left = plain
-      .slice(optionsRow, optionsRow + MAIN_MENU_OPTIONS.length)
+      .slice(boxTop, boxTop + 9)
       .map((line) => line.slice(0, boxCol).trim())
       .filter(Boolean);
     expect(left).toEqual([
+      "PROYECTOS",
       "❯ Ver todos los proyectos",
       "Crear proyecto",
+      "Integrar proyecto existente",
+      "INSTALAR",
       "Instalar Sistema de diseño",
       "Instalar Skills",
+      "STUDIO",
       "Abrir Studio",
-      "Integrar proyecto existente",
     ]);
     const leftOnly = plain.map((line) => line.slice(0, boxCol)).join("\n");
     for (const option of MAIN_MENU_OPTIONS) {
       expect(leftOnly).toContain(option.name);
+    }
+    for (const title of ["PROYECTOS", "INSTALAR", "STUDIO"]) {
+      expect(leftOnly).toContain(title);
     }
     expect(leftOnly).not.toContain("full stack");
   });
@@ -69,7 +73,7 @@ describe("renderMainMenu wide layout", () => {
 
   test("updates the detail box when the selection changes", () => {
     const project = render(1).map(strip).join("\n");
-    const design = render(2).map(strip).join("\n");
+    const design = render(3).map(strip).join("\n");
     expect(design).not.toBe(project);
     for (const system of [
       "MD3",
@@ -87,7 +91,7 @@ describe("renderMainMenu wide layout", () => {
     expect(design).toContain("8 apps");
     expect(design).toContain("template.json");
 
-    const skills = render(3).map(strip).join("\n");
+    const skills = render(4).map(strip).join("\n");
     expect(skills).toContain("create-specs");
     expect(skills).toContain("create-specs-from-code");
     expect(skills).toContain("create-prompt");
@@ -98,7 +102,7 @@ describe("renderMainMenu wide layout", () => {
     expect(skills).toContain("Gentle Shell");
     expect(skills).toContain("Agent Skills");
 
-    const studio = render(4).map(strip).join("\n");
+    const studio = render(5).map(strip).join("\n");
     expect(studio).toContain("visor local");
     expect(studio).toContain("solo lectura");
     expect(studio).toContain("specs/");
@@ -114,11 +118,14 @@ describe("renderMainMenu wide layout", () => {
 describe("MAIN_MENU_OPTIONS", () => {
   test("includes Ver todos los proyectos with the lobby action and keeps the existing items", () => {
     const actions = MAIN_MENU_OPTIONS.map((option) => option.action);
-    expect(actions).toContain("lobby");
-    expect(actions).toContain("project");
-    expect(actions).toContain("design");
-    expect(actions).toContain("skills");
-    expect(actions).toContain("studio");
+    expect(actions).toEqual([
+      "lobby",
+      "project",
+      "adopt",
+      "design",
+      "skills",
+      "studio",
+    ]);
     const lobby = MAIN_MENU_OPTIONS.find((option) => option.action === "lobby");
     expect(lobby?.name).toBe("Ver todos los proyectos");
     expect(lobby?.description).toContain("lobby");
@@ -128,10 +135,10 @@ describe("MAIN_MENU_OPTIONS", () => {
     expect(names).toEqual([
       "Ver todos los proyectos",
       "Crear proyecto",
+      "Integrar proyecto existente",
       "Instalar Sistema de diseño",
       "Instalar Skills",
       "Abrir Studio",
-      "Integrar proyecto existente",
     ]);
   });
 
@@ -143,7 +150,7 @@ describe("MAIN_MENU_OPTIONS", () => {
     expect(adopt?.description).toContain("Registra en fwinit");
     expect(adopt?.bullets.join(" ")).toContain("AGENTS.md");
     expect(adopt?.bullets.join(" ")).toContain("MCP");
-    const detail = render(5).map(strip).join("\n");
+    const detail = render(2).map(strip).join("\n");
     expect(detail).toContain("❯ Integrar proyecto existente");
     expect(detail).toContain("lobby");
     expect(detail).toContain("AGENTS.md");
@@ -163,6 +170,23 @@ describe("renderMainMenu narrow layout", () => {
     expect(plain.some((line) => line.includes("❯ Crear proyecto"))).toBe(true);
     expect(plain.some((line) => line.includes("full stack"))).toBe(true);
     expect(plain.join("\n")).not.toMatch(ANSI);
+  });
+
+  test("prints the category headings before their items", () => {
+    const plain = render(1, 60, 30).map(strip);
+    const headingIndex = (title: string): number =>
+      plain.findIndex((line) => line.trim() === title);
+    const itemIndex = (name: string): number =>
+      plain.findIndex((line) => line.includes(name));
+    for (const [title, item] of [
+      ["PROYECTOS", "Ver todos los proyectos"],
+      ["INSTALAR", "Instalar Sistema de diseño"],
+      ["STUDIO", "Abrir Studio"],
+    ]) {
+      expect(headingIndex(title)).toBeGreaterThan(1);
+      expect(headingIndex(title)).toBeLessThan(itemIndex(item));
+    }
+    expect(plain.join("\n").match(/❯/g)?.length ?? 0).toBe(1);
   });
 });
 
@@ -192,13 +216,20 @@ describe("renderMainMenu bounds and color", () => {
     expect(first.join("\n")).not.toMatch(ANSI);
   });
 
-  test("paints the whole active row with the brand accent when color is on", () => {
+  test("paints only the active item row with the brand accent and never a heading", () => {
     chalk.level = 3;
-    const lines = render(2, 100, 40, true);
+    const lines = render(3, 100, 40, true);
     const active = lines.find((line) =>
       strip(line).includes("❯ Instalar Sistema de diseño")
     );
     expect(active).toBeDefined();
     expect(active!.startsWith(chalk.hex(MENU_ACCENT)("❯ Instalar Sistema de diseño"))).toBe(true);
+    const heading = lines.find((line) => strip(line).startsWith("INSTALAR"));
+    expect(heading).toBeDefined();
+    expect(heading!.startsWith(chalk.dim("INSTALAR"))).toBe(true);
+    expect(heading).not.toContain(chalk.hex(MENU_ACCENT)("INSTALAR"));
+    const body = lines.slice(2).join("\n");
+    const accentOpen = chalk.hex(MENU_ACCENT)("X").split("X")[0];
+    expect(body.split(accentOpen).length - 1).toBe(1);
   });
 });

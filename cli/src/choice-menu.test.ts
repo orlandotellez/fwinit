@@ -341,6 +341,149 @@ describe("renderChoicePanel multi-select", () => {
   });
 });
 
+describe("renderChoicePanel item headings", () => {
+  const HEADED: ChoiceItem<string>[] = [
+    {
+      value: "alpha",
+      label: "Alpha",
+      detail: ["Primera opción."],
+      heading: "CATEGORÍA UNO",
+    },
+    { value: "beta", label: "Beta", detail: ["Segunda opción."] },
+    {
+      value: "gamma",
+      label: "Gamma",
+      detail: ["Tercera opción."],
+      heading: "CATEGORÍA DOS",
+    },
+  ];
+
+  test("prints each heading immediately before its item in the wide left column", () => {
+    const plain = render(0, { items: HEADED, columns: 100 }).map(strip);
+    const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
+    const helpRow = plain.findIndex((line) => line.includes("↑↓/j/k"));
+    const boxCol = plain[boxTop].indexOf("┌─ Detalle ");
+    const left = plain
+      .slice(boxTop, helpRow)
+      .map((line) => line.slice(0, boxCol).trim())
+      .filter(Boolean);
+    expect(left).toEqual([
+      "CATEGORÍA UNO",
+      "❯ Alpha",
+      "Beta",
+      "CATEGORÍA DOS",
+      "Gamma",
+    ]);
+    expect(left.join("\n").match(/❯/g)?.length ?? 0).toBe(1);
+  });
+
+  test("prints each heading above its item in the narrow stacked layout", () => {
+    const plain = render(0, { items: HEADED, columns: 60, rows: 30 }).map(
+      strip
+    );
+    const firstHeading = plain.indexOf("CATEGORÍA UNO");
+    expect(firstHeading).toBeGreaterThan(1);
+    expect(plain[firstHeading + 1]).toContain("❯ Alpha");
+    const secondHeading = plain.indexOf("CATEGORÍA DOS");
+    expect(secondHeading).toBeGreaterThan(firstHeading);
+    expect(plain[secondHeading + 1]).toContain("Gamma");
+    expect(plain.join("\n").match(/❯/g)?.length ?? 0).toBe(1);
+  });
+
+  test("keeps selection, defaults and wrapping on items only, never headings", async () => {
+    const selected = render(2, { items: HEADED }).map(strip).join("\n");
+    expect(selected).toContain("❯ Gamma");
+    expect(selected.match(/❯/g)?.length ?? 0).toBe(1);
+
+    const result = await drivePrompt(
+      () =>
+        promptChoice({
+          title: "¿Qué querés crear?",
+          items: HEADED,
+          defaultValue: "gamma",
+          color: false,
+          size: () => ({ columns: 100, rows: 40 }),
+        }),
+      [
+        { input: "j", key: { name: "j" } },
+        { input: "k", key: { name: "k" } },
+        { input: "k", key: { name: "k" } },
+        { input: "\r", key: { name: "return" } },
+      ]
+    );
+    expect(result).toEqual({ kind: "value", value: "beta" });
+  });
+
+  test("widens the left column so headings stay on one line", () => {
+    const heading = "ENCABEZADO DE CATEGORÍA MUY LARGO";
+    const items: ChoiceItem<string>[] = [
+      { value: "a", label: "A", detail: ["Detalle."], heading },
+    ];
+    const plain = render(0, { items, columns: 100 }).map(strip);
+    const headingLines = plain.filter((line) => line.includes(heading));
+    expect(headingLines.length).toBe(1);
+    const boxCol = headingLines[0].indexOf("┌─ Detalle ");
+    expect(boxCol).toBeGreaterThan(heading.length);
+    for (const line of plain) {
+      expect(visibleLength(line)).toBeLessThanOrEqual(100);
+    }
+  });
+
+  test("counts headings in the rows budget and clips them within columns", () => {
+    const items: ChoiceItem<string>[] = Array.from(
+      { length: 6 },
+      (_, index) => ({
+        value: `item-${index}`,
+        label: `Opción ${index + 1}`,
+        detail: ["Detalle."],
+        ...(index % 2 === 0
+          ? {
+              heading: `GRUPO ${index + 1} CON UN TÍTULO QUE NECESITA ENVOLVERSE EN TERMINALES ANGOSTAS`,
+            }
+          : {}),
+      })
+    );
+    for (const columns of [40, 60, 77, 78, 100]) {
+      for (const rows of [5, 8, 30]) {
+        const lines = render(0, { columns, rows, items });
+        expect(lines.length).toBeLessThanOrEqual(rows);
+        for (const line of lines) {
+          expect(visibleLength(line)).toBeLessThanOrEqual(columns);
+        }
+      }
+    }
+    const tight = render(0, { columns: 60, rows: 3, items: HEADED });
+    expect(tight).toHaveLength(3);
+    expect(tight.map(strip).join("\n")).not.toContain("Alpha");
+  });
+
+  test("dims headings when color is on without accenting or marking them", () => {
+    chalk.level = 3;
+    const lines = render(0, {
+      items: HEADED,
+      columns: 100,
+      color: true,
+    });
+    const heading = lines.find((line) => strip(line).startsWith("CATEGORÍA UNO"));
+    expect(heading).toBeDefined();
+    expect(heading!.startsWith(chalk.dim("CATEGORÍA UNO"))).toBe(true);
+    expect(heading).not.toContain(chalk.hex(MENU_ACCENT)("CATEGORÍA UNO"));
+    const active = lines.find((line) => strip(line).includes("❯ Alpha"));
+    expect(active!.startsWith(chalk.hex(MENU_ACCENT)("❯ Alpha"))).toBe(true);
+  });
+
+  test("panels without headings render identically with explicit undefined headings", () => {
+    const explicitUndefined = ITEMS.map((item) => ({
+      ...item,
+      heading: undefined,
+    }));
+    expect(render(0, { items: explicitUndefined })).toEqual(render(0));
+    expect(render(0, { items: explicitUndefined, columns: 60 })).toEqual(
+      render(0, { columns: 60 })
+    );
+  });
+});
+
 describe("renderChoicePanel bounds and NO_COLOR", () => {
   test("never exceeds the terminal columns or rows", () => {
     const manyItems: ChoiceItem<string>[] = Array.from({ length: 9 }, (_, i) => ({

@@ -25,8 +25,17 @@ export const MENU_LEFT_WIDTH = CHOICE_LEFT_WIDTH;
 
 export type MainMenuAction = MenuAction | "lobby";
 
+export type MainMenuGroup = "proyectos" | "instalar" | "studio";
+
+export const MAIN_MENU_GROUP_TITLES: Record<MainMenuGroup, string> = {
+  proyectos: "PROYECTOS",
+  instalar: "INSTALAR",
+  studio: "STUDIO",
+};
+
 export interface MainMenuOption {
   name: string;
+  group: MainMenuGroup;
   action: MainMenuAction;
   description: string;
   bullets: readonly string[];
@@ -35,6 +44,7 @@ export interface MainMenuOption {
 export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
   {
     name: "Ver todos los proyectos",
+    group: "proyectos",
     action: "lobby",
     description: "Abre el lobby de proyectos fwinit registrados en la terminal.",
     bullets: [
@@ -44,6 +54,7 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
   },
   {
     name: "Crear proyecto",
+    group: "proyectos",
     action: "project",
     description: "Crea un proyecto nuevo con el stack que elijas.",
     bullets: [
@@ -53,7 +64,19 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
     ],
   },
   {
+    name: "Integrar proyecto existente",
+    group: "proyectos",
+    action: "adopt",
+    description: "Registra en fwinit una carpeta que ya existe y conecta sus agentes.",
+    bullets: [
+      "La agrega al registro y al lobby para que aparezca en fwinit y en el Studio.",
+      "Pide la ruta (Enter usa la actual) y escribe AGENTS.md + el MCP de Gentle Shell y OpenCode.",
+      "No crea ni copia nada: sólo registra y conecta.",
+    ],
+  },
+  {
     name: "Instalar Sistema de diseño",
+    group: "instalar",
     action: "design",
     description: "Descarga un sistema de diseño completo en un proyecto nuevo.",
     bullets: [
@@ -63,6 +86,7 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
   },
   {
     name: "Instalar Skills",
+    group: "instalar",
     action: "skills",
     description: "Instala el bundle global de skills en los destinos elegidos.",
     bullets: [
@@ -72,21 +96,12 @@ export const MAIN_MENU_OPTIONS: readonly MainMenuOption[] = [
   },
   {
     name: "Abrir Studio",
+    group: "studio",
     action: "studio",
     description: "Abre un visor local de solo lectura en el navegador.",
     bullets: [
       "Muestra las skills instaladas y specs/ del proyecto actual.",
       "Escucha sólo en 127.0.0.1 y no escribe nada.",
-    ],
-  },
-  {
-    name: "Integrar proyecto existente",
-    action: "adopt",
-    description: "Registra en fwinit una carpeta que ya existe y conecta sus agentes.",
-    bullets: [
-      "La agrega al registro y al lobby para que aparezca en fwinit y en el Studio.",
-      "Pide la ruta (Enter usa la actual) y escribe AGENTS.md + el MCP de Gentle Shell y OpenCode.",
-      "No crea ni copia nada: sólo registra y conecta.",
     ],
   },
 ];
@@ -108,17 +123,25 @@ export interface MainMenuPromptOptions {
 }
 
 function mainMenuItems(color: boolean): ChoiceItem<MainMenuAction>[] {
-  return MAIN_MENU_OPTIONS.map((option) => ({
-    value: option.action,
-    label: option.name,
-    detail: [
-      color && chalk.level > 0 ? chalk.bold(option.name) : option.name,
-      "",
-      option.description,
-      "",
-      ...option.bullets.map((bullet) => `• ${bullet}`),
-    ],
-  }));
+  const seenGroups = new Set<MainMenuGroup>();
+  return MAIN_MENU_OPTIONS.map((option) => {
+    const item: ChoiceItem<MainMenuAction> = {
+      value: option.action,
+      label: option.name,
+      detail: [
+        color && chalk.level > 0 ? chalk.bold(option.name) : option.name,
+        "",
+        option.description,
+        "",
+        ...option.bullets.map((bullet) => `• ${bullet}`),
+      ],
+    };
+    if (!seenGroups.has(option.group)) {
+      seenGroups.add(option.group);
+      item.heading = MAIN_MENU_GROUP_TITLES[option.group];
+    }
+    return item;
+  });
 }
 
 export function renderMainMenu(options: MainMenuRenderOptions): string[] {

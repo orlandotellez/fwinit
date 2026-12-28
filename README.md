@@ -230,20 +230,30 @@ El resumen de `fwinit studio` muestra una línea `MCP` con el estado de OpenCode
 ### Modo interactivo
 
 `fwinit` sin argumentos abre el menú principal en dos columnas: a la
-izquierda el título y SOLO los nombres de las opciones (sin subtítulos
-debajo de cada una), y a la derecha un cuadro con el detalle de la opción
-resaltada que se actualiza en vivo al mover el cursor con `↑↓` o `j`/`k`:
+izquierda el título, los encabezados de categoría en mayúsculas (PROYECTOS,
+INSTALAR y STUDIO) y SOLO los nombres de las opciones (sin subtítulos debajo
+de cada una), y a la derecha un cuadro con el detalle de la opción resaltada
+que se actualiza en vivo al mover el cursor con `↑↓` o `j`/`k`:
 
 ```
-? ¿Qué querés hacer?           ┌─ Detalle ───────────────────────────────┐
-  Ver todos los proyectos      │ Crear proyecto                          │
-❯ Crear proyecto               │ Crea un proyecto nuevo con el stack     │
-  Instalar Sistema de diseño   │ que elijas.                             │
-  Instalar Skills              │                                         │
-  Abrir Studio                 │ • Alcance: full stack, solo backend o   │
-  Integrar proyecto existente  │   solo frontend.                        │
-                               │                                         │
-                               └─────────────────────────────────────────┘
+? ¿Qué querés hacer?
+
+PROYECTOS                      ┌─ Detalle ────────────────────────────────────┐
+  Ver todos los proyectos      │ Crear proyecto                               │
+❯ Crear proyecto               │                                              │
+  Integrar proyecto existente  │ Crea un proyecto nuevo con el stack que      │
+INSTALAR                       │ elijas.                                      │
+  Instalar Sistema de diseño   │                                              │
+  Instalar Skills              │ • Alcance: full stack, solo backend o solo   │
+STUDIO                         │   frontend.                                  │
+  Abrir Studio                 │ • Luego: template de cada capa, sistema de   │
+                               │   diseño opcional y dashboard de ejemplo     │
+                               │   opcional.                                  │
+                               │ • Al final: resumen con árbol del proyecto y │
+                               │   confirmación.                              │
+                               └──────────────────────────────────────────────┘
+
+↑↓/j/k mover · ⏎ seleccionar · esc para cancelar · q salir
 ```
 
 La fila activa (cursor + nombre) se pinta entera con el acento rojizo de la
@@ -256,7 +266,8 @@ plano determinista.
 
 Todos los selectores del CLI usan el mismo panel de dos columnas: a la
 izquierda el título y SOLO los nombres (badge/glifo + nombre, sin subtítulos ni
-descripciones debajo de cada opción) y a la derecha el cuadro `Detalle` con la
+descripciones debajo de cada opción; el menú principal agrega encabezados de
+categoría en mayúsculas) y a la derecha el cuadro `Detalle` con la
 información de la opción resaltada, que se actualiza en vivo al mover el cursor
 con `↑↓` o `j`/`k`. La fila activa se pinta entera con el acento rojizo de la
 marca (se quitan los colores internos del badge antes de acentuar); las filas
