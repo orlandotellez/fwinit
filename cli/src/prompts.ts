@@ -59,6 +59,8 @@ export function dashboardAppTitle(template: Template): string {
 }
 
 export const PROJECT_NAME_MESSAGE = "Nombre del proyecto:";
+export const ADOPT_PATH_MESSAGE =
+  "Ruta del proyecto a integrar (Enter usa la ruta actual):";
 export const PACKAGE_MANAGER_TITLE = "¿Qué package manager querés usar?";
 
 export function layerLayoutMessage(layer: TemplateLayer): string {
@@ -699,6 +701,25 @@ export async function selectStudioAction(
     size: options.size,
     renderFrame: options.renderFrame,
   });
+}
+
+export async function askAdoptPath(
+  options: PromptOptions<string> = {}
+): Promise<StepResult<string>> {
+  const result = await promptWithBack<string>({
+    type: "input",
+    name: "path",
+    message: ADOPT_PATH_MESSAGE,
+    theme: brandTheme,
+    default: options.defaultValue,
+    validate: (input: string) => {
+      if (!input.trim()) return "La ruta no puede estar vacía";
+      return true;
+    },
+  });
+  return result.kind === "back"
+    ? result
+    : { kind: "value", value: result.value.trim() };
 }
 
 export async function askFlutterOrg(

@@ -8,7 +8,6 @@ import { Command } from "commander";
 import ora from "ora";
 import chalk from "chalk";
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { basename, resolve } from "node:path";
 import { emitKeypressEvents } from "node:readline";
 import { createQuitError, isQuitError } from "./quit.js";
@@ -40,6 +39,12 @@ import { runDesktopStudio } from "./studio/sidecar.js";
 import { resolveResourcesRoot } from "./studio/resources.js";
 import { openBrowser } from "./studio/open-browser.js";
 import { connectStudioAgents } from "./studio/connect.js";
+import {
+  adoptExistingProject,
+  expandHomePath,
+  renderAdoptSummary,
+  type AdoptProjectOutcome,
+} from "./adopt.js";
 import { runStudioMcp } from "./studio/mcp.js";
 import {
   formatStudioMcpStatus,
@@ -62,6 +67,7 @@ import {
   selectDesignDashboard,
   selectDashboardApp,
   askProjectName,
+  askAdoptPath,
   selectPackageManager,
   askLayerLayout,
   askGitInit,
@@ -939,13 +945,6 @@ function createLobbyKeyQueue(stream: typeof process.stdin): LobbyKeyQueue {
   return queue;
 }
 
-function expandHomePath(input: string): string {
-  const trimmed = input.trim();
-  if (trimmed === "~") return homedir();
-  if (trimmed.startsWith("~/")) return resolve(homedir(), trimmed.slice(2));
-  return resolve(trimmed);
-}
-
 async function runLobbyLoop(
   externalScreen?: ScreenController
 ): Promise<void> {
@@ -1759,6 +1758,122 @@ interface StudioFlowUi {
 }
 
 type StudioFlowResult = "back" | "closed";
+
+interface AdoptFlowUi {
+  session: FullscreenSession;
+  headerLines: readonly string[];
+}
+
+type AdoptFlowResult = "back" | "done";
+
+async function runAdoptFlow(ui: AdoptFlowUi): Promise<AdoptFlowResult> {
+  const { session, headerLines } = ui;
+  const frameScreen = session.screen.fullscreenEnabled()
+    ? session.screen
+    : undefined;
+  let keepSession = false;
+
+  const introLines = [
+    chalk.bold("Integrar proyecto existente"),
+    "",
+    "Registra una carpeta que ya existe y conecta sus agentes (Gentle Shell/Pi y OpenCode).",
+  ];
+
+  const renderAdoptFrame = (body: readonly string[] = []): void => {
+    if (frameScreen === undefined) return;
+    const lines: string[] = [...headerLines];
+    if (body.length > 0) {
+      if (lines.length > 0) lines.push("");
+      lines.push(...body);
+    }
+    session.frame(
+      fitFrameLines(lines, frameScreen.size(), { reserveLastRow: true })
+    );
+  };
+
+  const frameOptions = (body: readonly string[]): PanelPromptOptions => {
+    if (frameScreen === undefined) return { color: chalk.level > 0 };
+    const baseRows = headerLines.length > 0 ? headerLines.length + 1 : 0;
+    return {
+      color: chalk.level > 0,
+      renderFrame: (lines: readonly string[]) =>
+        renderAdoptFrame([
+          ...body,
+          ...(body.length > 0 ? [""] : []),
+          ...lines,
+        ]),
+      size: () => {
+        const current = frameScreen.size();
+        const bodyRows = body.length > 0 ? body.length + 1 : 0;
+        return {
+          columns: current.columns,
+          rows: Math.max(1, current.rows - baseRows - bodyRows - 1),
+        };
+      },
+    };
+  };
+
+  try {
+    if (frameScreen !== undefined) {
+      session.begin();
+      renderAdoptFrame(introLines);
+    } else {
+      console.log();
+      console.log(introLines.join("\n"));
+      console.log();
+    }
+
+    let outcome: AdoptProjectOutcome | undefined;
+    while (outcome === undefined) {
+      const pathResult = await askAdoptPath({
+        defaultValue: process.cwd(),
+        canGoBack: true,
+      });
+      if (pathResult.kind === "back") {
+        keepSession = true;
+        return "back";
+      }
+      try {
+        outcome = await adoptExistingProject(pathResult.value, {
+          home: process.env.HOME,
+          gentleShellHome: process.env.GENTLE_SHELL_HOME,
+        });
+      } catch (error) {
+        const errorLines = [
+          ...introLines,
+          "",
+          chalk.red(`✖ ${(error as Error).message}`),
+        ];
+        if (frameScreen !== undefined) renderAdoptFrame(errorLines);
+        else console.log(chalk.red(`\n  ✖ ${(error as Error).message}\n`));
+      }
+    }
+
+    const summaryLines = renderAdoptSummary(outcome);
+    if (frameScreen === undefined) {
+      console.log();
+      console.log(summaryLines.join("\n"));
+      console.log();
+    } else {
+      await promptChoice<"menu">({
+        title: "Proyecto integrado",
+        items: [
+          {
+            value: "menu",
+            label: "Volver al menú",
+            detail: ["Presioná Enter para volver al menú principal."],
+          },
+        ],
+        color: chalk.level > 0,
+        ...frameOptions(summaryLines),
+      });
+    }
+    keepSession = true;
+    return "back";
+  } finally {
+    if (!keepSession) session.end();
+  }
+}
 
 async function runStudioFromMenu(
   ui: StudioFlowUi
@@ -2930,6 +3045,11 @@ async function runCreateCommand(
           if (action === "lobby") {
             await runLobbyLoop(screen);
             continue;
+          }
+          if (action === "adopt") {
+            const result = await runAdoptFlow({ session, headerLines });
+            if (result === "back") continue;
+            return;
           }
           if (action === "design") {
             const result = await runDesignFlow(

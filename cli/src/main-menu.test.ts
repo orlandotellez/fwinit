@@ -46,6 +46,7 @@ describe("renderMainMenu wide layout", () => {
       "Instalar Sistema de diseño",
       "Instalar Skills",
       "Abrir Studio",
+      "Integrar proyecto existente",
     ]);
     const leftOnly = plain.map((line) => line.slice(0, boxCol)).join("\n");
     for (const option of MAIN_MENU_OPTIONS) {
@@ -130,7 +131,22 @@ describe("MAIN_MENU_OPTIONS", () => {
       "Instalar Sistema de diseño",
       "Instalar Skills",
       "Abrir Studio",
+      "Integrar proyecto existente",
     ]);
+  });
+
+  test("offers Integrar proyecto existente with the adopt action", () => {
+    const adopt = MAIN_MENU_OPTIONS.find(
+      (option) => option.action === "adopt"
+    );
+    expect(adopt?.name).toBe("Integrar proyecto existente");
+    expect(adopt?.description).toContain("Registra en fwinit");
+    expect(adopt?.bullets.join(" ")).toContain("AGENTS.md");
+    expect(adopt?.bullets.join(" ")).toContain("MCP");
+    const detail = render(5).map(strip).join("\n");
+    expect(detail).toContain("❯ Integrar proyecto existente");
+    expect(detail).toContain("lobby");
+    expect(detail).toContain("AGENTS.md");
   });
 });
 
@@ -139,7 +155,7 @@ describe("renderMainMenu narrow layout", () => {
     const plain = render(1, 60, 30).map(strip);
     expect(plain[0]).toBe("? ¿Qué querés hacer?");
     const lastOption = plain.findIndex((line) =>
-      line.includes("Abrir Studio")
+      line.includes(MAIN_MENU_OPTIONS[MAIN_MENU_OPTIONS.length - 1].name)
     );
     const boxTop = plain.findIndex((line) => line.includes("┌─ Detalle "));
     expect(lastOption).toBeGreaterThanOrEqual(0);

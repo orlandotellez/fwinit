@@ -305,8 +305,8 @@ describe("planSteps", () => {
     ).toBe("scope");
   });
 
-  test("design, skills and studio delegate and create nothing", () => {
-    for (const action of ["design", "skills", "studio"] as const) {
+  test("design, skills, studio and adopt delegate and create nothing", () => {
+    for (const action of ["design", "skills", "studio", "adopt"] as const) {
       expect(
         planSteps({ action, isFullStack: false, flags: {} })
       ).toEqual([]);
