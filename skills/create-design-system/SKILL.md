@@ -1,6 +1,6 @@
 ---
 name: create-design-system
-description: "Trigger: create-design-system, crear sistema de diseño, design system del proyecto, sistema de diseño del proyecto, generar galería de diseño. Reads the real design already built in an existing Astro, Tauri, React Native or Flutter project and writes or updates its self-contained design system gallery at design-system/<slug>/index.html plus design.json."
+description: "Trigger: create-design-system, crear sistema de diseño, design system del proyecto, sistema de diseño del proyecto, generar galería de diseño. Reads the real design already built in an existing Astro, Tauri, React Native or Flutter project and writes or updates its self-contained design system gallery at design/design-system/<slug>/index.html plus design.json."
 license: Apache-2.0
 metadata:
   author: "orlandotellez"
@@ -9,7 +9,7 @@ metadata:
 
 ## Activation Contract
 
-Run when invoked via `/create-design-system [slug]` in an existing project built with Astro, Tauri, React Native or Flutter. The skill reads the real design that is already implemented in the codebase and writes or updates the project's design system gallery under `design-system/<slug>/`.
+Run when invoked via `/create-design-system [slug]` in an existing project built with Astro, Tauri, React Native or Flutter. The skill reads the real design that is already implemented in the codebase and writes or updates the project's design system gallery under `design/design-system/<slug>/`.
 
 The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, derive the slug from the project name normalized to kebab-case.
 
@@ -21,7 +21,7 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
   - React Native: theme/tokens files, `StyleSheet` definitions, navigation theme.
   - Always also read `specs/frontend/02-design.md` (or an equivalent design spec) when present, for intent and naming.
 - **Every documented value MUST be traceable to a real project file.** Cite the source file next to the section or table (for example `src/styles/tokens.css`, `lib/app/theme.dart`, `tailwind.config.mjs`). Never invent colors, sizes, fonts, radii or shadows. Omit sections the project does not have and state plainly that they are omitted.
-- **Output EXACTLY two files:** `design-system/<slug>/index.html` and `design-system/<slug>/design.json`. Nothing else is written by this skill.
+- **Output EXACTLY two files:** `design/design-system/<slug>/index.html` and `design/design-system/<slug>/design.json`. Nothing else is written by this skill.
 - **`slug` matches `[a-z0-9-]+`.** Use the argument when given (normalized if needed), otherwise the project name normalized to kebab-case.
 - **`index.html` is one self-contained page:**
   - Inline `<style>` and `<script>`. Zero external network requests: no CDN CSS/JS, no web fonts, no remote images. Use system font stacks.
@@ -61,15 +61,15 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 }
 ```
 
-- **Existing `design-system/`:**
+- **Existing `design/design-system/`:** (a legacy root `design-system/` folder is still read as fallback when `design/design-system/` has no system yet; always write under `design/design-system/`)
   - If exactly one system folder exists with `index.html`, update it in place, keeping its slug, and NEVER touch `dashboard/`.
   - If several system folders exist, ask which one to update or whether to create a new slug.
   - If none exist, create the new slug.
   - Never delete downloaded dashboards. Confirm with the user before overwriting a different unrelated slug.
-- **Only write under `design-system/<slug>/`.** Never modify application source code, configs, specs or tests.
+- **Only write under `design/design-system/<slug>/`.** Never modify application source code, configs, specs or tests.
 - **Write artifacts in the project's language.** English repo → English; Spanish repo → neutral Spanish.
-- **Diseñar con el Studio (MCP `fwinit-studio`) es otra tarea:** antes de crear, revisar o modificar un diseño con el MCP, llamá a `studio_context`; si el proyecto tiene un sistema instalado (`design-system/<id>/index.html`, `projectSystems`), usá ese sistema (`recommendedSystem` o uno de `projectSystems`) y nunca elijas el sistema de diseño por criterio estético ni uses uno no instalado; si no hay diseño, pedile al usuario que lo cree en Studio (Nuevo diseño) eligiendo un sistema instalado. Después leé la galería completa del sistema de diseño activo con `read_design_system_gallery` (`design-system/<slug>/index.html`, HTML íntegro sin truncar) — es obligatorio y `write_design` rechaza el guardado si el sistema no está instalado en el proyecto o hasta esa lectura — y mirá las imágenes de referencia del shell del sistema (sidebar de escritorio y navegación móvil): `studio_context` ya las devuelve como bloques `image` y verlas ahí cuenta como vistas en la sesión; `read_design_system_reference` sirve para volver a leerlas — es obligatorio y `write_design` rechaza el guardado hasta que esta sesión las vea todas cuando el proyecto las tiene —, construí mobile-first y verificá a 390, 820 y 1440 px. Cuando el contrato de la galería necesita `@media` o JS reales (sidebar sticky, menú hamburguesa con `dialog`, bottom nav + FAB) los bloques no alcanzan: nunca sustituyas el contrato en silencio; guardá el diseño como HTML autocontenido con `document.html` (CSS/JS inline) y `write_design` lo escribe tal cual en `design/<slug>/index.html` con un `design.json` mínimo `{ title, html: true }` (gatea igual que los diseños de bloques).
-- **Review before reporting:** `index.html` parses as HTML, contains no external URLs, `design.json.artboards[0].file` is `index.html`, and `design-system/<slug>/dashboard/` (if it existed) is untouched.
+- **Diseñar con el Studio (MCP `fwinit-studio`) es otra tarea:** antes de crear, revisar o modificar un diseño con el MCP, llamá a `studio_context`; si el proyecto tiene un sistema instalado (`design/design-system/<id>/index.html`, `projectSystems`), usá ese sistema (`recommendedSystem` o uno de `projectSystems`) y nunca elijas el sistema de diseño por criterio estético ni uses uno no instalado; si no hay diseño, pedile al usuario que lo cree en Studio (Nuevo diseño) eligiendo un sistema instalado. Después leé la galería completa del sistema de diseño activo con `read_design_system_gallery` (`design/design-system/<slug>/index.html`, HTML íntegro sin truncar) — es obligatorio y `write_design` rechaza el guardado si el sistema no está instalado en el proyecto o hasta esa lectura — y mirá las imágenes de referencia del shell del sistema (sidebar de escritorio y navegación móvil): `studio_context` ya las devuelve como bloques `image` y verlas ahí cuenta como vistas en la sesión; `read_design_system_reference` sirve para volver a leerlas — es obligatorio y `write_design` rechaza el guardado hasta que esta sesión las vea todas cuando el proyecto las tiene —, construí mobile-first y verificá a 390, 820 y 1440 px. Cuando el contrato de la galería necesita `@media` o JS reales (sidebar sticky, menú hamburguesa con `dialog`, bottom nav + FAB) los bloques no alcanzan: nunca sustituyas el contrato en silencio; guardá el diseño como HTML autocontenido con `document.html` (CSS/JS inline) y `write_design` lo escribe tal cual en `design/<slug>/index.html` con un `design.json` mínimo `{ title, html: true }` (gatea igual que los diseños de bloques).
+- **Review before reporting:** `index.html` parses as HTML, contains no external URLs, `design.json.artboards[0].file` is `index.html`, and `design/design-system/<slug>/dashboard/` (if it existed) is untouched.
 - **Mobile self-check before finishing:** confirm the generated CSS really covers ≤ 860px: header on one line with title truncating instead of overlapping the theme control, TOC as a horizontal scrollable pill row under the header, stacked/single-column sections, internal scroll for wide tables, and no horizontal body overflow at 360px.
 
 ## Decision Gates
@@ -77,7 +77,7 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 | Situation | Action |
 |-----------|--------|
 | No tokens or theme values found anywhere in the project | Stop and tell the user. Ask whether to document the raw styles as they are or run `/create-specs` first to define the design system |
-| Several folders in `design-system/` | Ask which existing slug to update or whether to create a new one |
+| Several folders in `design/design-system/` | Ask which existing slug to update or whether to create a new one |
 | Project has both light and dark themes | Document both role sets and wire the toggle to real token values |
 | Project has a single theme only | Document that theme and say plainly that no alternate theme exists |
 | Slug argument is unclear or invalid | Normalize to `[a-z0-9-]+` when obvious; otherwise ask for the desired slug |
@@ -87,13 +87,13 @@ The optional argument is a slug hint. It must match `[a-z0-9-]+`; when absent, d
 1. **Inspect the stack.** Identify Astro, Tauri, React Native or Flutter from project markers (`package.json`, `tauri.conf.json`, `app.json`, `pubspec.yaml`, `lib/`). Locate `specs/frontend/02-design.md` or equivalent when present.
 2. **Extract tokens from real files.** Read the theme, token, config, style and component sources for the detected stack. Record every value with its source path. Omit missing categories instead of filling defaults.
 3. **Plan sections.** Keep only the 01–12 sections the project has or enables, and map each one to the source files it documents.
-4. **Write `index.html` and `design.json`.** Build the self-contained gallery using the extracted values and real component examples, with the responsive header/nav/mobile contract (desktop sticky TOC + mobile horizontal pill bar, auto-fit/single-column grids, `clamp()` type, internal scroll for tables). Create `design-system/<slug>/` if needed.
+4. **Write `index.html` and `design.json`.** Build the self-contained gallery using the extracted values and real component examples, with the responsive header/nav/mobile contract (desktop sticky TOC + mobile horizontal pill bar, auto-fit/single-column grids, `clamp()` type, internal scroll for tables). Create `design/design-system/<slug>/` if needed.
 5. **Verify.** Confirm the HTML parses, has no external URLs, `design.json.artboards[0].file` equals `index.html`, any existing `dashboard/` directory is unchanged, and the mobile rules (≤ 860px) and viewport meta are present with no fixed-width overflow at 360px.
 6. **Report.** List created or updated paths, sections covered, source files read, and how to view the result.
 
 ## Output Contract
 
-- Report created or updated paths: `design-system/<slug>/index.html` and `design-system/<slug>/design.json`.
+- Report created or updated paths: `design/design-system/<slug>/index.html` and `design/design-system/<slug>/design.json`.
 - List the sections covered and any sections omitted because the project does not have them.
 - List the real source files read, with the tokens or components derived from each.
 - State how to view the gallery: run `fwinit studio` and open the **Design** tab, where the project's own design system appears as "Este proyecto".
