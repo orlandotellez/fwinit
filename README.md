@@ -357,7 +357,7 @@ mi-proyecto/
 ├── backend/          # API (template elegido — trae su DB: Prisma o EF)
 ├── frontend/         # App (template frontend elegido)
 ├── .gitignore        # .atl/ · odd  (.opencode/, .pi/ y .agents/ SÍ se versionan)
-├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system)
+├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system, unslop-ui)
 ├── .pi/              # Mismo bundle para Pi y Gentle Shell (skills + prompt templates)
 ├── .agents/          # Mismo bundle para Freebuff y agentes Agent Skills
 ├── README.md         # Cómo correr backend y frontend
@@ -425,13 +425,14 @@ El único template que pide una identidad propia es Flutter: `fwinit flutter mi-
 
 ## Skills de opencode
 
-Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, `.opencode/skills/create-design-system` y sus comandos:
+Todo proyecto generado incluye `.opencode/skills/create-specs`, `.opencode/skills/create-specs-from-code`, `.opencode/skills/create-prompt`, `.opencode/skills/create-design-system`, `.opencode/skills/unslop-ui` y sus comandos:
 
 - `/create-prompt <idea>` **detalla tu idea antes de generar las specs**. Toma una descripción suelta (`una tienda de floristería`) y escribe `specs/prompt.md`: el prompt módulo por módulo que escribirías a mano, con pantallas, reglas de negocio, endpoints, modelo de datos y requisitos no funcionales. Las decisiones que tu idea no define van marcadas `[PENDIENTE]` para que las revises. Después `/create-specs` lo consume.
 - `/create-specs <descripción>` genera la carpeta `specs/` solo con documentación: `specs/docs/` (`01-descripcion-proyecto.md` y el PRD `02-requisitos-del-producto.md`, sin tecnologías) y `specs/modules/` con un archivo por módulo — `backend.md`, `db.md`, `frontend.md` y `api.md` solo si hay consumidores externos. No crea tasks.
 - `/create-specs-from-code` hace lo mismo pero sobre un proyecto que **ya existe**: lee el código real y documenta lo que hay. Cada entidad, endpoint, pantalla y tabla queda con su path, y `tasks/` contiene la deuda y los huecos que encuentra (tests faltantes, validación ausente, endpoints sin auth). No inventa nada.
 - `/create-specs` **rutea solo**: si el proyecto ya tiene código con historia de git, pregunta cuál de las dos querés. Si es un scaffold recién generado, va directo a modo proyecto nuevo.
 - `/create-design-system [slug]` lee el diseño real de un proyecto Astro, Flutter, React Native o Tauri (tokens, tema, componentes y pantallas) y genera o actualiza `design/design-system/<slug>/index.html` + `design.json` con su galería autocontenida. Se ve en la pestaña **Design** del studio como "Este proyecto".
+- `/unslop-ui [scope]` audita las pantallas reales (claro y oscuro, estados vacíos, carga y error), mide posiciones y radios en la página y corrige los 50 hábitos que hacen que una interfaz parezca generada por IA: decoración sin sentido, copia inflada, errores vagos, jerarquía y alineación desparejas, y comportamiento flojo.
 - La db se documenta en `specs/db/` (schemas por entidad, enums y use-cases) aunque la implementación viva en el template backend.
 - Los templates y los proyectos traen `.gitignore` que excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` se versionan: las skills, los commands y el design system viajan con el repo para que todo el equipo los tenga.
 
@@ -456,6 +457,7 @@ fwinit/
 │   ├── create-specs/           # Skill embebida en los proyectos generados
 │   ├── create-prompt/          # Detalla una idea de proyecto nuevo en specs/prompt.md
 │   ├── create-design-system/   # Galería del sistema de diseño real del proyecto
+│   ├── unslop-ui/              # Corrige los 50 hábitos que hacen genérica una interfaz
 ├── templates/           # Templates clasificados por capa (metadata "layer")
 │   ├── ASPNET/          # API ASP.NET Core + Clean Architecture (backend)
 │   ├── EXPRESS/         # API Express + Drizzle + PostgreSQL + TypeScript (backend)

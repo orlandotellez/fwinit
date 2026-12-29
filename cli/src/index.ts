@@ -1312,6 +1312,7 @@ async function runSkillsFlow(
     chalk.dim("  create-specs-from-code — specs desde código existente (/create-specs-from-code)"),
     chalk.dim("  create-prompt — detalla una idea en specs/prompt.md (/create-prompt)"),
     chalk.dim("  create-design-system — galería del sistema de diseño real (/create-design-system)"),
+    chalk.dim("  unslop-ui — detecta y corrige interfaces genéricas (/unslop-ui)"),
     "",
   ];
 
@@ -1539,7 +1540,7 @@ program
   )
   .option(
     "-o, --only <skills>",
-    "Solo estas skills, separadas por coma: create-specs, create-specs-from-code, create-prompt, create-design-system, design"
+    "Solo estas skills, separadas por coma: create-specs, create-specs-from-code, create-prompt, create-design-system, unslop-ui, design"
   )
   .option(
     "-r, --remove",

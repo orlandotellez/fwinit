@@ -113,3 +113,28 @@ describe("skill create-design-system", () => {
     }
   });
 });
+
+describe("skill unslop-ui", () => {
+  test("está registrada como skill opcional del bundle", () => {
+    const entry = AGENT_BUNDLE.find(
+      (e): e is Extract<AgentBundleEntry, { kind: "skill" }> =>
+        e.dir === "unslop-ui" && e.kind === "skill"
+    );
+    expect(entry).toBeDefined();
+    expect(entry!.required).toBe(false);
+  });
+
+  test("el plan copia SKILL.md y su command a skills/ y commands/", async () => {
+    const plan = await planAgentBundle(REPO_ROOT);
+    const skill = plan.installs.find(
+      (i) => i.to === "skills/unslop-ui/SKILL.md"
+    );
+    const cmd = plan.installs.find(
+      (i) => i.to === "commands/unslop-ui.md"
+    );
+    expect(skill, "no se planifica unslop-ui/SKILL.md").toBeDefined();
+    expect(cmd, "no se planifica /unslop-ui").toBeDefined();
+    expect(await exists(skill!.from)).toBe(true);
+    expect(await exists(cmd!.from)).toBe(true);
+  });
+});

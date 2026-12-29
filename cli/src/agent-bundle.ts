@@ -70,6 +70,11 @@ export const AGENT_BUNDLE: AgentBundleEntry[] = [
     dir: "create-design-system",
     required: false,
   },
+  {
+    kind: "skill",
+    dir: "unslop-ui",
+    required: false,
+  },
 ];
 
 // Una copia del plan. `to` es relativo al directorio del agente, así el
