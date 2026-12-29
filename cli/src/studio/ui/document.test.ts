@@ -198,6 +198,8 @@ describe("studio design empty project state", () => {
     expect(CLIENT_JS).toContain("Este proyecto no tiene ningún sistema de diseño");
     expect(CLIENT_JS).toContain("Sin sistema de diseño");
     expect(CLIENT_JS).not.toContain("no tiene design-system/ todavía");
+    expect(CLIENT_JS).toContain("function projectSystemDir");
+    expect(CLIENT_JS).toContain("'design/design-system/'");
     expect(STUDIO_CSS).toContain(".design-hint__title");
     expect(STUDIO_CSS).toContain(".rail__empty");
   });

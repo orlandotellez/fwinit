@@ -62,9 +62,9 @@ describe("projectedTree", () => {
       },
       { repoRoot: REPO_ROOT }
     );
-    expect(tree).toContain("├── design-system/md3/index.html");
-    expect(tree).toContain("├── design-system/md3/design.json");
-    expect(tree).toContain("├── design-system/md3/dashboard/pos/");
+    expect(tree).toContain("├── design/design-system/md3/index.html");
+    expect(tree).toContain("├── design/design-system/md3/design.json");
+    expect(tree).toContain("├── design/design-system/md3/dashboard/pos/");
     expect(tree[tree.length - 1]).toBe("└── .git/");
   });
 

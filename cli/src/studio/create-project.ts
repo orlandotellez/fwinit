@@ -33,6 +33,7 @@ import {
   type PackageManager,
   type RootProjectInfo,
 } from "../utils.js";
+import { PROJECT_DESIGN_SYSTEM_ROOT } from "./design.js";
 import { FlowAnswersError, parseFlowAnswers } from "./flow-questions.js";
 import { registerProject, type ProjectRecord } from "./projects.js";
 import { resolveResourcesRoot } from "./resources.js";
@@ -175,9 +176,9 @@ export async function copyDesignSystemDashboard(
       `No se encontró el dashboard de ejemplo "${app.slug}" en templates/${system.folder}/${app.slug}`
     );
   }
-  const targetParent = join(
+  const targetParent = resolve(
     projectPath,
-    "design-system",
+    PROJECT_DESIGN_SYSTEM_ROOT,
     systemId,
     "dashboard"
   );
@@ -217,7 +218,7 @@ export async function copyDesignSystemGallery(
 ): Promise<void> {
   const resourcesRoot = resolveResourcesRoot(repoRoot) ?? repoRoot;
   const candidateDirs = [join(resourcesRoot, "galleries", `${systemId}-gallery`)];
-  const targetDir = join(projectPath, "design-system", systemId);
+  const targetDir = resolve(projectPath, PROJECT_DESIGN_SYSTEM_ROOT, systemId);
 
   for (const sourceDir of candidateDirs) {
     let entries: string[] = [];

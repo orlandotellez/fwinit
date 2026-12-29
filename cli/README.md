@@ -65,11 +65,11 @@ fwinit fullstack mi-proyecto
 # Elegir los templates sin preguntas (modo scripting/CI)
 fwinit fullstack mi-proyecto -b fastify -f react-native -p pnpm
 
-# Sistema de diseño de referencia en el proyecto: galería en design-system/<id>/index.html
+# Sistema de diseño de referencia en el proyecto: galería en design/design-system/<id>/index.html
 fwinit astro mi-app --design-system md3
 fwinit astro mi-app --design-system none
 
-# Dashboard de ejemplo del sistema elegido: design-system/<id>/dashboard/<app>/
+# Dashboard de ejemplo del sistema elegido: design/design-system/<id>/dashboard/<app>/
 fwinit astro mi-app --design-system md3 --dashboard pos
 
 # Skills del proyecto solo en los destinos elegidos (all por defecto; none no instala)
@@ -173,12 +173,12 @@ fwinit design md3 mi-proyecto
 fwinit design cajora mi-proyecto --no-git
 
 # 2) En un proyecto de frontend (Solo frontend / Full stack): copia la galería
-#    de referencia a design-system/<id>/index.html (+ design.json si existe)
+#    de referencia a design/design-system/<id>/index.html (+ design.json si existe)
 fwinit astro mi-app --design-system md3          # o: --design-system none
 
 # 3) Además, un dashboard de ejemplo del sistema elegido
 fwinit astro mi-app --design-system md3 --dashboard pos
-# → design-system/md3/dashboard/pos/ (index + sub-páginas + assets/)
+# → design/design-system/md3/dashboard/pos/ (index + sub-páginas + assets/)
 ```
 
 En el flujo interactivo la pregunta de sistema de diseño incluye el cuadro **Detalle** con la ficha real de la galería (título, brief, paleta, tipografía y apps) más los destinos debajo:
@@ -190,7 +190,7 @@ fwinit <sistema> <app> <nombre>      # proyecto nuevo con un solo dashboard
 
 ### Studio local (`fwinit studio`)
 
-Visor local de **solo lectura** en el navegador (escucha en `127.0.0.1`, rutas `GET`/`HEAD`): skills instaladas para OpenCode, Pi y Gentle Shell (globales y del proyecto) y el árbol de `specs/` del directorio actual renderizado como documentación navegable. La tab **Design** muestra los 8 sistemas de diseño, su galería real (paleta/tipografía/componentes), sus demos y el **sistema de diseño del propio proyecto** si existe `design-system/<slug>/` (reconocido como "Este proyecto", con su galería y dashboards descargados en `design-system/<slug>/dashboard/<app>/`).
+Visor local de **solo lectura** en el navegador (escucha en `127.0.0.1`, rutas `GET`/`HEAD`): skills instaladas para OpenCode, Pi y Gentle Shell (globales y del proyecto) y el árbol de `specs/` del directorio actual renderizado como documentación navegable. La tab **Design** muestra los 8 sistemas de diseño, su galería real (paleta/tipografía/componentes), sus demos y el **sistema de diseño del propio proyecto** si existe `design/design-system/<slug>/` (reconocido como "Este proyecto", con su galería y dashboards descargados en `design/design-system/<slug>/dashboard/<app>/`).
 
 ```bash
 fwinit studio                 # elige un puerto libre y abre el navegador
@@ -223,7 +223,7 @@ fwinit studio mcp --project .    # servidor MCP que lanzan los agentes
 
 `connect` escribe o actualiza de forma idempotente `.pi/mcp.json` (servidor `fwinit-studio` para Gentle Shell/Pi, que se lee al aceptar el proyecto como confiable), el `mcp.json` global de Gentle Shell (`~/.gentle-shell/agent/mcp.json`, con `cwd: "."` para usar el proyecto activo en cualquier sesión) y `opencode.json` del proyecto (para OpenCode), preservando el resto de la configuración. También crea o actualiza un bloque administrado en `AGENTS.md` con las instrucciones para que ambos agentes usen siempre el MCP, respeten el sistema de diseño y guarden con `write_design` sin que haga falta repetírselo en cada pedido. Reiniciá el agente o abrí una sesión nueva después de conectar.
 
-El resumen de `fwinit studio` muestra una línea `MCP` con el estado de OpenCode y Gentle Shell/Pi (`conectado`, `configurado` o `sin conectar`); en el panel interactivo, si el MCP no está conectado aparece la acción **Conectar MCP** para escribir las configuraciones del proyecto sin salir del Studio. El MCP `fwinit-studio` entrega contexto con el sistema de diseño activo (paleta, tokens CSS, tipografía, reglas de composición y responsive parseadas de su galería, el puntero a la galería con ruta y tamaño, `reference: { desktop, mobile }` con las rutas de las imágenes de referencia del shell, `design/system.md` del proyecto cuando existe y archivos de `design-system/<id>/`) además de `projectSystems` (ids de los sistemas instalados en el proyecto con `design-system/<id>/index.html`), `recommendedSystem` (el sistema del diseño activo o el único sistema instalado del proyecto) e `installedInProject` por sistema; también expone las herramientas `studio_context`, `read_design`, `read_design_file`, `read_design_system_file`, `read_design_system_gallery`, `read_design_system_reference` y `write_design`. Si el proyecto tiene un sistema instalado, es el sistema que hay que usar: nunca elijas otro por criterio estético y, si no hay diseño, pedile al usuario que lo cree en Studio (Nuevo diseño) o usá solo un sistema instalado. `read_design_system_gallery` devuelve la galería completa (HTML íntegro, sin truncar) de `design-system/<id>/index.html`; leer la galería del sistema activo es obligatorio en la sesión del MCP: `write_design` rechaza el guardado si el sistema del diseño no está instalado en el proyecto cuando hay al menos uno instalado, y también hasta que esa sesión lea la galería completa (con `read_design_system_gallery` o `read_design_system_file` con `index.html`), y queda habilitado en cuanto la lee (si el proyecto no tiene archivos de galería instalados, no bloquea). `studio_context` devuelve el contexto JSON y, si el sistema recomendado/activo tiene imágenes de referencia del shell, agrega después las imágenes como bloques `image` (PNG base64) con su explicación (sidebar de escritorio y navegación móvil), y verlas ahí ya las marca como vistas en la sesión; `read_design_system_reference` vuelve a devolver esas imágenes como bloques `image` (PNG base64) con su explicación. Si el proyecto tiene `design-system/<id>/reference/*.png`, `write_design` rechaza el guardado hasta que esta sesión haya visto todas esas imágenes (con `studio_context` o `read_design_system_reference`; sin referencias en el proyecto, no bloquea). `POST /api/designs` aplica la misma regla: con sistemas instalados, usar un `designSystem` no instalado responde 400, y si falta y hay exactamente uno instalado lo usa por defecto. `write_design` valida `design/<slug>/design.json`, regenera `styles.css` con los tokens del sistema de diseño e `index.html` con la vista previa multipantalla; si el documento trae `document.html` (string no vacío, HTML autocontenido con CSS/JS inline), aplica los mismos gates y lo escribe tal cual en `design/<slug>/index.html` con un `design.json` mínimo `{ title, html: true }` sin validar bloques ni regenerar el preview. Si el Studio está abierto, al volver el foco al navegador recarga el diseño modificado por el agente.
+El resumen de `fwinit studio` muestra una línea `MCP` con el estado de OpenCode y Gentle Shell/Pi (`conectado`, `configurado` o `sin conectar`); en el panel interactivo, si el MCP no está conectado aparece la acción **Conectar MCP** para escribir las configuraciones del proyecto sin salir del Studio. El MCP `fwinit-studio` entrega contexto con el sistema de diseño activo (paleta, tokens CSS, tipografía, reglas de composición y responsive parseadas de su galería, el puntero a la galería con ruta y tamaño, `reference: { desktop, mobile }` con las rutas de las imágenes de referencia del shell, `design/system.md` del proyecto cuando existe y archivos de `design/design-system/<id>/`) además de `projectSystems` (ids de los sistemas instalados en el proyecto con `design/design-system/<id>/index.html`), `recommendedSystem` (el sistema del diseño activo o el único sistema instalado del proyecto) e `installedInProject` por sistema; también expone las herramientas `studio_context`, `read_design`, `read_design_file`, `read_design_system_file`, `read_design_system_gallery`, `read_design_system_reference` y `write_design`. Si el proyecto tiene un sistema instalado, es el sistema que hay que usar: nunca elijas otro por criterio estético y, si no hay diseño, pedile al usuario que lo cree en Studio (Nuevo diseño) o usá solo un sistema instalado. `read_design_system_gallery` devuelve la galería completa (HTML íntegro, sin truncar) de `design/design-system/<id>/index.html`; leer la galería del sistema activo es obligatorio en la sesión del MCP: `write_design` rechaza el guardado si el sistema del diseño no está instalado en el proyecto cuando hay al menos uno instalado, y también hasta que esa sesión lea la galería completa (con `read_design_system_gallery` o `read_design_system_file` con `index.html`), y queda habilitado en cuanto la lee (si el proyecto no tiene archivos de galería instalados, no bloquea). `studio_context` devuelve el contexto JSON y, si el sistema recomendado/activo tiene imágenes de referencia del shell, agrega después las imágenes como bloques `image` (PNG base64) con su explicación (sidebar de escritorio y navegación móvil), y verlas ahí ya las marca como vistas en la sesión; `read_design_system_reference` vuelve a devolver esas imágenes como bloques `image` (PNG base64) con su explicación. Si el proyecto tiene `design/design-system/<id>/reference/*.png`, `write_design` rechaza el guardado hasta que esta sesión haya visto todas esas imágenes (con `studio_context` o `read_design_system_reference`; sin referencias en el proyecto, no bloquea). `POST /api/designs` aplica la misma regla: con sistemas instalados, usar un `designSystem` no instalado responde 400, y si falta y hay exactamente uno instalado lo usa por defecto. `write_design` valida `design/<slug>/design.json`, regenera `styles.css` con los tokens del sistema de diseño e `index.html` con la vista previa multipantalla; si el documento trae `document.html` (string no vacío, HTML autocontenido con CSS/JS inline), aplica los mismos gates y lo escribe tal cual en `design/<slug>/index.html` con un `design.json` mínimo `{ title, html: true }` sin validar bloques ni regenerar el preview. Si el Studio está abierto, al volver el foco al navegador recarga el diseño modificado por el agente.
 
 ### Proyecto full stack
 
@@ -241,7 +241,8 @@ mi-proyecto/
 ├── .opencode/        # Skills de OpenCode (create-specs, create-specs-from-code, create-prompt, create-design-system)
 ├── .pi/              # Mismo bundle para Pi (skills + prompt templates)
 ├── .agents/          # Mismo bundle para Gentle Shell, Freebuff y agentes Agent Skills
-├── design-system/    # Opcional: galería del sistema elegido + dashboard de ejemplo
+├── design/           # Diseños del proyecto (design/<slug>/)
+│   └── design-system/  # Opcional: galería del sistema elegido + dashboard de ejemplo
 ├── README.md         # Cómo correr backend y frontend
 └── specs/            # La creás con /create-specs
 ```
@@ -274,8 +275,8 @@ Igual para frontend: `fwinit react-native mi-app` o `fwinit flutter mi-app` preg
 | `-b, --backend-template <tpl>` | Backend a usar en fullstack (saltea la pregunta) |
 | `-f, --frontend-template <tpl>` | Frontend a usar en fullstack (saltea la pregunta) |
 | `--app <slug>` | App del dashboard a instalar con dos argumentos posicionales (`fwinit <sistema> <nombre> --app <app>`) |
-| `--design-system <sistema\|none>` | Sistema de diseño en proyectos de frontend: copia su galería a `design-system/<id>/index.html` (`none` lo omite) |
-| `--dashboard <app\|none>` | Dashboard de ejemplo a copiar dentro de `design-system/<id>/dashboard/<app>/` (requiere un sistema de diseño real) |
+| `--design-system <sistema\|none>` | Sistema de diseño en proyectos de frontend: copia su galería a `design/design-system/<id>/index.html` (`none` lo omite) |
+| `--dashboard <app\|none>` | Dashboard de ejemplo a copiar dentro de `design/design-system/<id>/dashboard/<app>/` (requiere un sistema de diseño real) |
 | `--project-skills <all\|none\|lista>` | Destinos de skills del proyecto: `all` (default), `none` o `opencode,pi,gentle-shell` |
 | `--no-fullscreen` | No usar pantalla completa en el menú/flujo interactivo (también `FWINIT_NO_FULLSCREEN=1`) |
 | `--git` | Inicializar un repositorio git (saltea la pregunta) |
@@ -318,11 +319,11 @@ El runtime `bun` de un template se porta automáticamente a `node` (npm/pnpm) si
 4. Si corresponde, porta el template de runtime bun a node (npm/pnpm)
 5. Instala el bundle de skills solo en los destinos elegidos del proyecto (`.opencode/` OpenCode, `.pi/` Pi, `.agents/` Gentle Shell / Agent Skills): `create-specs`, `create-specs-from-code`, `create-prompt` y `create-design-system`. Si elegís no incluir skills, no se crea ninguna de esas carpetas
 6. Limpia los lock files (cada proyecto instala los suyos; incluye `pubspec.lock` en Flutter)
-7. Si corresponde, copia la galería del sistema de diseño (`design-system/<id>/index.html` + `design.json`) y/o el dashboard de ejemplo (`design-system/<id>/dashboard/<app>/`)
+7. Si corresponde, copia la galería del sistema de diseño (`design/design-system/<id>/index.html` + `design.json`) y/o el dashboard de ejemplo (`design/design-system/<id>/dashboard/<app>/`)
 8. Si lo elegís (o pasás `--git`), inicializa un repositorio git en la raíz
 9. Te muestra los próximos pasos (install y dev de cada carpeta), el cómo abrir el studio (`fwinit studio` → tab Design) y las líneas de sistema de diseño/dashboard/git aplicables
 
-En modo fullstack (y single con layout de capa) crea además `.gitignore` y `README.md` en la raíz: el `.gitignore` excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` NO se ignoran — los bundles de skills se versionan con el proyecto. `design-system/` también se versiona (galería + dashboard de ejemplo).
+En modo fullstack (y single con layout de capa) crea además `.gitignore` y `README.md` en la raíz: el `.gitignore` excluye solo el estado local de AI (`.atl/` y `odd`). `.opencode/`, `.pi/` y `.agents/` NO se ignoran — los bundles de skills se versionan con el proyecto. `design/design-system/` también se versiona (galería + dashboard de ejemplo). Los proyectos anteriores con la carpeta `design-system/` en la raíz se siguen leyendo como fallback, pero todo lo nuevo se escribe en `design/design-system/`.
 
 ## Desarrollo
 

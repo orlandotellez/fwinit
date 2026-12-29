@@ -138,7 +138,7 @@ describe("design system choices", () => {
     expect(choices[0].value).toBe("none");
     expect(choices[0].label).toBe("Ninguno");
     expect(plain(choices[0].detail)).toContain("No copia");
-    expect(choices[0].detail.join(" ")).toContain("design-system/");
+    expect(choices[0].detail.join(" ")).toContain("design/design-system/");
     expect(choices[1].value).toBe("md3");
     expect(plain(choices[1].detail)).toContain("--primary");
   });
@@ -189,7 +189,7 @@ describe("dashboard choices", () => {
     expect(pos.label).toContain("Punto de venta");
     const detail = plain(pos.detail);
     expect(detail).toContain("Punto de venta con caja y ventas");
-    expect(detail).toContain("design-system/md3/dashboard/pos/");
+    expect(detail).toContain("design/design-system/md3/dashboard/pos/");
   });
 
   test("dashboard app list shows the app purpose and project destination without Ninguno", () => {

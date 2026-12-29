@@ -130,6 +130,7 @@ describe("renderAdoptSummary", () => {
     const summary = renderAdoptSummary(outcome).join("\n");
 
     expect(summary).toContain(projectRoot);
+    expect(summary).toContain("design/design-system/");
     expect(summary).toContain("AGENTS.md");
     expect(summary).toContain(join(projectRoot, ".pi", "mcp.json"));
     expect(summary).toContain("opencode.json");

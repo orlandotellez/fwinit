@@ -6,9 +6,12 @@ import { EMBEDDED_DESIGN_PREVIEWS } from "../design-preview-data.js";
 import { getDesignSystemTemplates } from "../templates.js";
 import { resolveResourcesRoot } from "./resources.js";
 import {
+  PROJECT_DESIGN_SYSTEM_ROOT,
   ProjectDesignPathError,
   listInstalledProjectSystems,
   readProjectDesignFile,
+  resolveProjectDesignRoots,
+  resolveProjectDesignSystemDir,
 } from "./design.js";
 import { listDesigns, readDesignDocument, readDesignFile, writeDesignFile } from "./designs.js";
 import { defaultMcpStateRoot, mcpSessionStatusPath } from "./mcp-status.js";
@@ -174,7 +177,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   },
   {
     name: "read_design_system_file",
-    description: "Lee un archivo de texto de design-system/<system>/ de forma confinada.",
+    description: "Lee un archivo de texto de design/design-system/<system>/ de forma confinada.",
     inputSchema: {
       type: "object",
       properties: {
@@ -187,7 +190,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "read_design_system_gallery",
     description:
-      "Devuelve la galería completa (HTML íntegro, sin truncar) de design-system/<system>/index.html y marca esa lectura en la sesión del MCP. Es obligatoria antes de write_design para todo sistema con galería en el proyecto.",
+      "Devuelve la galería completa (HTML íntegro, sin truncar) de design/design-system/<system>/index.html y marca esa lectura en la sesión del MCP. Es obligatoria antes de write_design para todo sistema con galería en el proyecto.",
     inputSchema: {
       type: "object",
       properties: {
@@ -199,7 +202,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "read_design_system_reference",
     description:
-      "Vuelve a devolver las imágenes de referencia del shell del sistema de diseño (sidebar de escritorio y navegación móvil) como bloques image (PNG base64) con su explicación y marca su lectura en esta sesión del MCP; studio_context ya las devuelve para el sistema recomendado/activo. Es obligatorio haberlas visto antes de write_design cuando el proyecto tiene design-system/<system>/reference/desktop-shell.png o mobile-shell.png.",
+      "Vuelve a devolver las imágenes de referencia del shell del sistema de diseño (sidebar de escritorio y navegación móvil) como bloques image (PNG base64) con su explicación y marca su lectura en esta sesión del MCP; studio_context ya las devuelve para el sistema recomendado/activo. Es obligatorio haberlas visto antes de write_design cuando el proyecto tiene design/design-system/<system>/reference/desktop-shell.png o mobile-shell.png.",
     inputSchema: {
       type: "object",
       properties: {
@@ -233,7 +236,7 @@ const TOOL_DEFINITIONS: ToolDefinition[] = [
 ];
 
 const INSTRUCTIONS =
-  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect projectSystems and recommendedSystem (systems installed in the project have installedInProject=true and their gallery at design-system/<id>/index.html), the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and the shell reference images (desktop sidebar and mobile navigation) that studio_context already returns as image blocks for the recommended/active system: look at them on this first call, because viewing them in studio_context already counts as seen in this session. Use read_design_system_reference to re-read or fetch those shell reference images for a system (reference.desktop and reference.mobile in studio_context/read_design, design-system/<id>/reference/desktop-shell.png and mobile-shell.png); write_design rejects the write until this session has viewed all existing reference images of the project system when the project has them. Then read the FULL gallery of the active design system with read_design_system_gallery (design-system/<id>/index.html, no truncation). When the project has any installed system (projectSystems non-empty), use only a project-installed system; never choose another system for aesthetic reasons. If there is no design yet, ask the user to create it in Studio (Nuevo diseño) or use only a project-installed system. Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html), and rejects any design whose system is not installed in the project when the project has at least one installed system. Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync. When the gallery contract needs real @media or JS (sticky sidebar, hamburger drawer with dialog, bottom nav + FAB) the block model cannot express it: never substitute the contract silently; write the design as a self-contained HTML document with document.html (CSS/JS inline) and write_design stores it verbatim in design/<slug>/index.html with a minimal design.json { title, html: true }.";
+  "Local MCP server for the fwinit Studio. Before designing, call studio_context to inspect projectSystems and recommendedSystem (systems installed in the project have installedInProject=true and their gallery at design/design-system/<id>/index.html), the active design system (design/system.md when present, palette, fontFamily and the parsed responsive/composition rules) and the shell reference images (desktop sidebar and mobile navigation) that studio_context already returns as image blocks for the recommended/active system: look at them on this first call, because viewing them in studio_context already counts as seen in this session. Use read_design_system_reference to re-read or fetch those shell reference images for a system (reference.desktop and reference.mobile in studio_context/read_design, design/design-system/<id>/reference/desktop-shell.png and mobile-shell.png); write_design rejects the write until this session has viewed all existing reference images of the project system when the project has them. Then read the FULL gallery of the active design system with read_design_system_gallery (design/design-system/<id>/index.html, no truncation). When the project has any installed system (projectSystems non-empty), use only a project-installed system; never choose another system for aesthetic reasons. If there is no design yet, ask the user to create it in Studio (Nuevo diseño) or use only a project-installed system. Reading the full gallery is mandatory: write_design rejects the write for any system whose gallery exists in the project until this session has read it completely (read_design_system_gallery or read_design_system_file with index.html), and rejects any design whose system is not installed in the project when the project has at least one installed system. Build mobile-first and verify the design at 390, 820 and 1440 px. Keep block styles token-aware with CSS variables (var(--token)) and save complete documents with write_design so design.json, styles.css and the multi-screen index.html preview stay in sync. When the gallery contract needs real @media or JS (sticky sidebar, hamburger drawer with dialog, bottom nav + FAB) the block model cannot express it: never substitute the contract silently; write the design as a self-contained HTML document with document.html (CSS/JS inline) and write_design stores it verbatim in design/<slug>/index.html with a minimal design.json { title, html: true }.";
 
 const PREVIEW_SHELL_CSS = [
   "*,*::before,*::after{box-sizing:border-box}",
@@ -601,6 +604,14 @@ function isPathWithin(root: string, candidate: string): boolean {
   return candidate.startsWith(prefix);
 }
 
+async function projectSystemRelativeDir(projectRoot: string, system: string): Promise<string> {
+  if (SYSTEM_ID_PATTERN.test(system)) {
+    const location = await resolveProjectDesignSystemDir(projectRoot, system);
+    if (location !== null) return location.relativeDir;
+  }
+  return `${PROJECT_DESIGN_SYSTEM_ROOT}/${system}`;
+}
+
 async function projectReferenceExists(
   projectRoot: string,
   system: string,
@@ -656,9 +667,10 @@ async function resolveReferencePaths(
   const projectDesktop = await projectReferenceExists(projectRoot, system, "desktop");
   const projectMobile = await projectReferenceExists(projectRoot, system, "mobile");
   if (projectDesktop || projectMobile) {
+    const relativeDir = await projectSystemRelativeDir(projectRoot, system);
     return {
-      desktop: projectDesktop ? `design-system/${system}/reference/desktop-shell.png` : null,
-      mobile: projectMobile ? `design-system/${system}/reference/mobile-shell.png` : null,
+      desktop: projectDesktop ? `${relativeDir}/reference/desktop-shell.png` : null,
+      mobile: projectMobile ? `${relativeDir}/reference/mobile-shell.png` : null,
       source: "project",
     };
   }
@@ -783,7 +795,10 @@ async function buildSystemContext(
       embedded?.brief ??
       template?.description ??
       title;
-    const galleryPath = project.html !== null ? `design-system/${id}/index.html` : null;
+    const galleryPath =
+      project.html !== null
+        ? `${await projectSystemRelativeDir(projectRoot, id)}/index.html`
+        : null;
     return {
       id,
       name: template?.name ?? hint?.name ?? id,
@@ -838,12 +853,22 @@ async function listSystemContexts(projectRoot: string): Promise<DesignSystemCont
   }
   let customIds: string[] = [];
   try {
-    const entries = await readdir(join(projectRoot, "design-system"), { withFileTypes: true });
-    customIds = entries
-      .filter((entry) => entry.isDirectory() && SYSTEM_ID_PATTERN.test(entry.name))
-      .map((entry) => entry.name)
-      .filter((name) => !catalogIds.includes(name))
-      .sort();
+    const seen = new Set<string>();
+    for (const root of await resolveProjectDesignRoots(projectRoot)) {
+      let entries;
+      try {
+        entries = await readdir(root.absolute, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || !SYSTEM_ID_PATTERN.test(entry.name)) continue;
+        if (catalogIds.includes(entry.name) || seen.has(entry.name)) continue;
+        seen.add(entry.name);
+        customIds.push(entry.name);
+      }
+    }
+    customIds.sort();
   } catch {
     customIds = [];
   }
@@ -1141,10 +1166,11 @@ async function readDesignSystemGalleryTool(
   const file = await readProjectDesignFile(projectRoot, system, "index.html");
   const content = Buffer.from(file.data).toString("utf8");
   session.readGalleries.add(normalizeSystemId(system));
+  const relativeDir = await projectSystemRelativeDir(projectRoot, system);
   return {
     system,
     path: "index.html",
-    galleryPath: `design-system/${system}/index.html`,
+    galleryPath: `${relativeDir}/index.html`,
     contentType: file.contentType,
     bytes: file.data.byteLength,
     content,
@@ -1172,8 +1198,9 @@ async function readDesignSystemReferenceTool(
   const references = await resolveReferencePaths(projectRoot, repoRoot, system);
   const available = REFERENCE_KINDS.filter((kind) => references[kind] !== null);
   if (available.length === 0) {
+    const relativeDir = await projectSystemRelativeDir(projectRoot, system);
     throw new Error(
-      `El sistema de diseño "${system}" no tiene imágenes de referencia del shell (design-system/${system}/reference/desktop-shell.png o mobile-shell.png).`
+      `El sistema de diseño "${system}" no tiene imágenes de referencia del shell (${relativeDir}/reference/desktop-shell.png o mobile-shell.png).`
     );
   }
   const requested: ReferenceKind[] = which === "all" ? available : [which];
@@ -1233,9 +1260,13 @@ async function enforceInstalledProjectSystem(
   const installed = await listInstalledProjectSystems(projectRoot);
   if (installed.length === 0) return;
   if (system !== null && installed.includes(system)) return;
-  const installedList = installed
-    .map((id) => `${id} (design-system/${id}/index.html)`)
-    .join(", ");
+  const installedList = (
+    await Promise.all(
+      installed.map(
+        async (id) => `${id} (${await projectSystemRelativeDir(projectRoot, id)}/index.html)`
+      )
+    )
+  ).join(", ");
   const projectChoice =
     installed.length === 1
       ? `Usá el sistema del proyecto (${installed[0]})`
@@ -1245,8 +1276,9 @@ async function enforceInstalledProjectSystem(
       `El diseño ${slug} no tiene un sistema de diseño instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedList}. ${projectChoice} y guardá el documento con un sistema del proyecto, o pedile al usuario que cree el diseño en Studio (Nuevo diseño) eligiendo un sistema instalado.`
     );
   }
+  const relativeDir = await projectSystemRelativeDir(projectRoot, system);
   throw new Error(
-    `El sistema de diseño "${system}" no está instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedList}. ${projectChoice} o pedile al usuario que instale "${system}" en design-system/${system}/index.html antes de diseñar.`
+    `El sistema de diseño "${system}" no está instalado en el proyecto. Los sistemas instalados en el proyecto son: ${installedList}. ${projectChoice} o pedile al usuario que instale "${system}" en ${relativeDir}/index.html antes de diseñar.`
   );
 }
 
@@ -1260,8 +1292,9 @@ async function enforceGalleryRead(
   if (system === null) return;
   if (session.readGalleries.has(normalizeSystemId(system))) return;
   if (!(await projectSystemHasGallery(projectRoot, system))) return;
+  const relativeDir = await projectSystemRelativeDir(projectRoot, system);
   throw new Error(
-    `La galería del sistema de diseño ${system} (design-system/${system}/index.html) todavía no se leyó completa en esta sesión del MCP. Llamá a studio_context y después a read_design_system_gallery con system "${system}" (o a read_design_system_file con path "index.html") para leer la galería completa de ${system}, y reintentá write_design.`
+    `La galería del sistema de diseño ${system} (${relativeDir}/index.html) todavía no se leyó completa en esta sesión del MCP. Llamá a studio_context y después a read_design_system_gallery con system "${system}" (o a read_design_system_file con path "index.html") para leer la galería completa de ${system}, y reintentá write_design.`
   );
 }
 
@@ -1280,8 +1313,9 @@ async function enforceReferenceRead(
   const files = [desktop ? "desktop-shell.png" : null, mobile ? "mobile-shell.png" : null]
     .filter((name): name is string => name !== null)
     .join(" y ");
+  const relativeDir = await projectSystemRelativeDir(projectRoot, system);
   throw new Error(
-    `Las imágenes de referencia del shell del sistema de diseño ${system} (${files} en design-system/${system}/reference/) todavía no se leyeron en esta sesión del MCP. Llamá primero a read_design_system_reference con system "${system}" (which "all") para mirar el sidebar de escritorio y la navegación móvil, y reintentá write_design.`
+    `Las imágenes de referencia del shell del sistema de diseño ${system} (${files} en ${relativeDir}/reference/) todavía no se leyeron en esta sesión del MCP. Llamá primero a read_design_system_reference con system "${system}" (which "all") para mirar el sidebar de escritorio y la navegación móvil, y reintentá write_design.`
   );
 }
 
